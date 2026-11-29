@@ -87,7 +87,7 @@
       <TextBlock x:Name="GamepadChargeText" Grid.Row="3" Margin="12,2" Foreground="{StaticResource Secondary}" FontSize="11" Visibility="Collapsed" TextWrapping="Wrap"/>
       <Image x:Name="CompactSnapshot" Grid.Row="0" Visibility="Collapsed" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
       <Path x:Name="FlyingTelegramPlane" Grid.Row="0" Panel.ZIndex="20" Width="20" Height="20" Stretch="Uniform" StrokeThickness="1.4" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed" IsHitTestVisible="False"/>
-      <Border x:Name="ClipboardNotice" Grid.Row="1" Background="#202A33" BorderBrush="#3D5262" BorderThickness="1" CornerRadius="6" Padding="10" Margin="4,8,4,0" Visibility="Collapsed">
+      <Border x:Name="ClipboardNotice" Grid.Row="1" Background="{DynamicResource ControlSurface}" BorderBrush="{DynamicResource PopupBorder}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="4,8,4,0" Visibility="Collapsed">
         <StackPanel>
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Закрыть" Click="DismissClipboardNotice" Padding="6,2"/>
@@ -98,7 +98,7 @@
           <Button x:Name="CopyNoticeTranslation" Content="Скопировать перевод" Click="CopyCurrentTranslation" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="6,3" Visibility="Collapsed"/>
         </StackPanel>
       </Border>
-      <Border x:Name="TelegramNotice" Grid.Row="1" Background="#202A33" BorderBrush="#3D5262" BorderThickness="1" CornerRadius="6" Padding="10" Margin="4,8,4,0" Visibility="Collapsed">
+      <Border x:Name="TelegramNotice" Grid.Row="1" Background="{DynamicResource ControlSurface}" BorderBrush="{DynamicResource PopupBorder}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="4,8,4,0" Visibility="Collapsed">
         <StackPanel>
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Закрыть" Click="DismissTelegramNotice" Padding="6,2"/>
@@ -417,13 +417,13 @@
                 <Grid.RowDefinitions><RowDefinition Height="88"/><RowDefinition Height="56"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <Border Background="{StaticResource Surface}" CornerRadius="6" Padding="12">
+                  <Border Background="{DynamicResource ControlSurface}" CornerRadius="6" Padding="12">
                     <StackPanel><TextBlock Text="Процессор" Foreground="{StaticResource Muted}" FontSize="12"/>
                       <TextBlock x:Name="CpuText" FontSize="24" Margin="0,4,0,0"/>
                       <ProgressBar x:Name="CpuBar" Maximum="100" Margin="0,8,0,0"/>
                     </StackPanel>
                   </Border>
-                  <Border Grid.Column="2" Background="{StaticResource Surface}" CornerRadius="6" Padding="12">
+                  <Border Grid.Column="2" Background="{DynamicResource ControlSurface}" CornerRadius="6" Padding="12">
                     <StackPanel><TextBlock Text="Память" Foreground="{StaticResource Muted}" FontSize="12"/>
                       <TextBlock x:Name="MemoryText" FontSize="13" Margin="0,12,0,8"/>
                       <ProgressBar x:Name="MemoryBar" Maximum="100"/>
@@ -485,14 +485,14 @@
                 <CheckBox x:Name="StayOnTop" Content="Поверх остальных окон" Click="SettingsChanged"/>
                 <CheckBox x:Name="HideFullscreen" Content="Скрывать в полноэкранных приложениях" Click="SettingsChanged"/>
                 <CheckBox x:Name="Autostart" Content="Запускать при входе в Windows" Click="AutostartChanged"/>
-                <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
+                <Border Height="1" Background="{DynamicResource Line}" Margin="0,16"/>
                 <CheckBox x:Name="WatchClipboard" Content="Собирать текст из буфера обмена" Click="ClipboardSettingChanged"/>
                 <TextBlock Text="До 50 записей в памяти. После закрытия история удаляется. Пароли и другой скопированный текст тоже могут попасть в список." Style="{StaticResource MutedText}" FontSize="12"/>
-                <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
+                <Border Height="1" Background="{DynamicResource Line}" Margin="0,16"/>
                 <CheckBox x:Name="WatchDownloads" Content="Следить за папкой загрузок" Click="DownloadsSettingChanged"/>
                 <TextBlock x:Name="DownloadFolderText" Style="{StaticResource MutedText}" Text="Папка не выбрана" FontSize="12"/>
                 <Button Content="Выбрать папку" Click="ChooseDownloadFolder" HorizontalAlignment="Left" Margin="0,12,0,0"/>
-                <Border Height="1" Background="{StaticResource Line}" Margin="0,16"/>
+                <Border Height="1" Background="{DynamicResource Line}" Margin="0,16"/>
                 <TextBlock Text="Ctrl + Alt + Пробел — скрыть или показать остров. Перетаскивайте за часы. Escape — свернуть." Style="{StaticResource MutedText}"/>
                 <WrapPanel Margin="0,16,0,0">
                   <Button Content="Вернуть наверх" Click="ResetPosition" Margin="0,0,8,8"/>
@@ -555,7 +555,7 @@
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="10,10" Margin="0,0,6,6" Height="156">
+                      <Border Background="{DynamicResource ControlSurface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="10,10" Margin="0,0,6,6" Height="156">
                         <Grid>
                         <local:WeatherScene Code="{Binding Code}" Height="48" VerticalAlignment="Bottom"/>
                         <StackPanel VerticalAlignment="Top">

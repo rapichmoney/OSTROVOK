@@ -87,6 +87,14 @@ public sealed partial class MediaService : IDisposable
     }
     public BitmapImage? Artwork { get; private set; }
     internal void SetPreviewArtwork(BitmapImage? image) { Artwork = image; ArtworkReady = true; }
+    internal void CopyPreviewState(MediaService original)
+    {
+        nativeAvailable=original.Available;windowVideoAvailable=false;externalPositionAvailable=false;
+        Source=original.Source;Title=original.Title;Artist=original.Artist;Album=original.Album;IsVideo=original.IsVideo;
+        Duration=original.Duration;Playing=original.Playing;Artwork=original.Artwork;ArtworkReady=original.ArtworkReady;
+        CanPlay=original.CanPlay;CanSeek=original.CanSeek;CanNext=original.CanNext;CanPrevious=original.CanPrevious;
+        clock.Sample(original.Position,Duration,Playing,1,DateTimeOffset.UtcNow,DateTimeOffset.UtcNow);
+    }
     public string? Error { get; private set; }
     public event Action? Updated;
     public IReadOnlyList<GlobalSystemMediaTransportControlsSession> Sessions { get; private set; } = [];

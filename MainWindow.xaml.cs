@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         bool hadSettings = File.Exists(Path.Combine(store.Root, "settings.json"));
         settings = store.Load("settings.json", () => new AppSettings());
         if (!IsolatedMode && settings.OpeningGestureVersion < 1) { settings.ExpandOnClick = true; settings.OpeningGestureVersion = 1; }
+        if (!IsolatedMode && settings.SurfaceStyleVersion < 1) { settings.IdleGlow = false; settings.SurfaceStyleVersion = 1; }
         InitializeWelcomeState(hadSettings);
         settings.NotificationSources = (settings.NotificationSources ?? []).Where(x => Services.NotificationSources.Find(x) != null).Distinct().ToArray();
         settings.AdditionalNotificationApps = (settings.AdditionalNotificationApps ?? []).Where(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 1024).Distinct(StringComparer.OrdinalIgnoreCase).Take(128).ToArray();

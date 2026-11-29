@@ -3,6 +3,7 @@ namespace DesktopIsland.Services;
 public sealed class PausePresentation
 {
     private long? pausedAt;
+    internal void CopyFrom(PausePresentation source)=>pausedAt=source.pausedAt;
     public bool IsActive(bool available, bool playing, long now)
     {
         if (!available || playing) { pausedAt = null; return available; }

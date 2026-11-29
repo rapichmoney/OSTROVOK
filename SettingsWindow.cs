@@ -15,7 +15,6 @@ internal sealed partial class SettingsWindow : Window
     private readonly ContentControl page = new();
     private readonly DispatcherTimer commit = new() { Interval = TimeSpan.FromMilliseconds(140) };
     private readonly DispatcherTimer clockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly TextBlock previewClock = new() { FontSize = 20, FontWeight = FontWeights.SemiBold };
     private readonly IslandMotionPreview preview;
     private ScrollViewer? pageScroll;
     private bool initialized;
@@ -33,7 +32,7 @@ internal sealed partial class SettingsWindow : Window
         this.island = island; this.settings = settings;
         Icon = MainWindow.BrandIcon;
         nativeBrand = new WindowBrand(this);
-        preview = new IslandMotionPreview(previewClock);
+        preview = new IslandMotionPreview(island);
         Title = "Настройки Desktop Island"; Width = 860; Height = 680; MinWidth = 720; MinHeight = 520;
         var work = Services.WindowInterop.WorkArea(new System.Windows.Interop.WindowInteropHelper(island).Handle);
         Width = Math.Min(Width, work.Width); Height = Math.Min(Height, work.Height); MinWidth = Math.Min(MinWidth, work.Width); MinHeight = Math.Min(MinHeight, work.Height);
@@ -70,10 +69,10 @@ internal sealed partial class SettingsWindow : Window
         captionBrush.Changed += (_, _) => ApplyNativeCaptionPalette();
         ApplyIslandPalette();
         commit.Tick += (_, _) => { commit.Stop(); island.ApplyPreferences(); };
-        clockTimer.Tick += (_, _) => { previewClock.Text = DateTime.Now.ToString("HH:mm    d MMMM"); if (discordStatus != null) discordStatus.Text = island.DiscordPresenceStatus; }; clockTimer.Start();
+        clockTimer.Tick += (_, _) => { preview.Refresh();if (discordStatus != null) discordStatus.Text = island.DiscordPresenceStatus; }; clockTimer.Start();
         island.WeatherCitiesUpdated += RefreshWeatherCities;
         StateChanged += (_, _) => island.RefreshSettingsLayer();
-        Closed += (_, _) => { island.WeatherCitiesUpdated -= RefreshWeatherCities; commit.Stop(); clockTimer.Stop(); island.ApplyPreferences(); };
+        Closed += (_, _) => { preview.Dispose();island.WeatherCitiesUpdated -= RefreshWeatherCities; commit.Stop(); clockTimer.Stop(); island.ApplyPreferences(); };
         initialized = true; SelectPage(0);
     }
     private void ApplyNativeCaptionPalette()
@@ -102,18 +101,12 @@ internal sealed partial class SettingsWindow : Window
         ThemeColor(captionBrush, SolidColorBrush.ColorProperty, top);
         sidebar.Background = Paint("Sidebar", Mix(palette.Top, palette.Bottom, .35));
         windowFrame.BorderBrush = Paint("WindowRim", palette.Rim);
-        Paint("ControlSurface", Mix(palette.Top, palette.Bottom, .45));
-        Paint("SelectionSurface", Mix(palette.Top, Colors.White, .16));
-        Paint("HoverSurface", Mix(palette.Top, Colors.White, .22));
-        Paint("InputSurface", palette.Bottom);
-        Paint("SwitchOff", Mix(palette.Top, palette.Bottom, .2));
-        Paint("PopupSurface", palette.Middle);
-        Paint("Line", Mix(palette.Rim, palette.Bottom, .45)); Paint("PopupBorder", Mix(palette.Rim, palette.Bottom, .45));
-        Paint("Accent", Mix(palette.Top, Colors.White, .78));
+        foreach(var (key,color) in ControlPalette.Colors(palette))Paint(key,color);
         Paint("Muted", Color.FromRgb(215, 217, 221));
         Paint("Secondary", Color.FromRgb(230, 232, 235));
         var contrast = ControlContrast.For([palette.Top, palette.Bottom]);
         Paint("SliderRail", contrast.Rail); Paint("SliderInk", contrast.Ink); Paint("SliderRim", contrast.Rim);
+        preview.Refresh();
     }
     private SolidColorBrush Paint(string key, Color color)
     {
@@ -134,7 +127,7 @@ internal sealed partial class SettingsWindow : Window
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
     internal void SelectPage(int index) { int target = Math.Clamp(index, 0, 7); if (navigation.SelectedIndex == target) BuildPage(); else navigation.SelectedIndex = target; }
     private void Changed() { if (!initialized) return; commit.Stop(); commit.Start(); UpdatePreview(); }
-    private void UpdatePreview() { preview.Configure(settings.AnimationStyle, settings.Radius, settings.AnimationSpeed, settings.SpringStrength); previewClock.Text = DateTime.Now.ToString("HH:mm    d MMMM"); }
+    private void UpdatePreview() { preview.Configure(settings.AnimationStyle, settings.Radius, settings.AnimationSpeed, settings.SpringStrength); }
     private void BuildPage()
     {
         weatherCitiesPanel = null;
@@ -163,7 +156,7 @@ internal sealed partial class SettingsWindow : Window
                 Section(content, "Предпросмотр");
                 if (preview.Parent is Panel oldParent) oldParent.Children.Remove(preview);
                 content.Children.Add(preview); UpdatePreview();
-                Hint(content, "Наведите курсор на предпросмотр, чтобы раскрыть остров.");
+                Hint(content, settings.ExpandOnClick ? "Нажмите на предпросмотр, чтобы раскрыть остров." : "Наведите курсор на предпросмотр, чтобы раскрыть остров.");
                 Section(content, "Размер и форма");
                 Toggle(content, "Цвет острова по обложке", settings.ArtworkTint, x => settings.ArtworkTint = x);
                 Toggle(content, "Свечение рамки свёрнутого острова", settings.IdleGlow, x => settings.IdleGlow = x);

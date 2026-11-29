@@ -201,8 +201,12 @@ public partial class MainWindow
                 CaptureVisual(settingsVisual, Path.Combine(output, "settings-artwork-theme.png"));
                 UpdateArtworkMaterial(savedPaletteActive, savedPaletteImage);
                 var previewControl = VisualDescendants<IslandMotionPreview>(settingsVisual).FirstOrDefault();
+                previewControl?.Refresh();await Task.Delay(50);
+                Check("settings preview renders an isolated instance of the real island",previewControl?.UsesRealInterface==true);
+                Check("settings preview matches current content font size and album palette",previewControl?.Example?.AppearancePreviewMatches(this)==true);
+                double previewWidth=previewControl?.Example?.AppearancePreviewWidth??0;
                 previewControl?.Play(); await Task.Delay(150);
-                Check("settings preview plays real spring geometry", previewControl != null && VisualDescendants<System.Windows.Controls.Border>(previewControl).Any(x => x.Width > 280 && x.Width <= 460));
+                Check("settings preview plays real spring geometry",previewControl?.Example?.AppearancePreviewExpanded==true&&Math.Abs(previewControl.Example.AppearancePreviewWidth-previewWidth)>.1);
                 CaptureVisual(settingsVisual, Path.Combine(output, "settings-preview-moving.png"));
                 var toggle = VisualDescendants<System.Windows.Controls.CheckBox>(settingsVisual).FirstOrDefault();
                 if (toggle != null)
@@ -258,7 +262,7 @@ public partial class MainWindow
             Pin.IsChecked = false;
             TryAutoCollapse();
             Check("open sections menu keeps island expanded outside its window", expanded && moreMenu?.IsOpen == true && IslandInteractionActive);
-            Check("sections menu keeps all secondary tools reachable and readable", moreMenu?.Background is SolidColorBrush menuBrush && menuBrush.Color == Color.FromRgb(32, 36, 42) && moreMenu.Items.Count == 10 && moreMenu.Items.OfType<System.Windows.Controls.MenuItem>().Any(x => x.Header?.ToString() == "Уведомления") && moreMenu.Items.OfType<System.Windows.Controls.MenuItem>().All(x => x.Foreground is SolidColorBrush ink && ink.Color == Color.FromRgb(240, 241, 243)));
+            Check("sections menu keeps all secondary tools reachable and readable", moreMenu?.Background is SolidColorBrush menuBrush && ReferenceEquals(menuBrush,FindResource("PopupSurface")) && moreMenu.Items.Count == 10 && moreMenu.Items.OfType<System.Windows.Controls.MenuItem>().Any(x => x.Header?.ToString() == "Уведомления") && moreMenu.Items.OfType<System.Windows.Controls.MenuItem>().All(x => x.Foreground is SolidColorBrush ink && ink.Color == Color.FromRgb(240, 241, 243)));
             if (moreMenu != null) { CaptureVisual(moreMenu, Path.Combine(output, "more-menu.png")); moreMenu.IsOpen = false; }
             Check("closing menu gives pointer time to return to island", IslandInteractionActive);
             Pin.IsChecked = true;

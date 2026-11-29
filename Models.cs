@@ -54,7 +54,8 @@ public sealed class AppSettings
     public double PlayerHeight { get; set; }
     public double Radius { get; set; } = 28;
     public bool ArtworkTint { get; set; } = true;
-    public bool IdleGlow { get; set; } = true;
+    public bool IdleGlow { get; set; }
+    public int SurfaceStyleVersion { get; set; }
     public string InterfaceFont { get; set; } = InterfaceFonts.Aminahs;
     public string AnimationStyle { get; set; } = "Капля";
     public double AnimationSpeed { get; set; } = 100;

@@ -175,7 +175,7 @@ public partial class MainWindow
                 new(colors.Top, 0), new(colors.Middle, .12), new(colors.Bottom, 1)
             }, new Point(0, 0), new Point(0, 1));
             Shell.BorderBrush = new LinearGradientBrush(new GradientStopCollection{new(Color.FromArgb(155,colors.Rim.R,colors.Rim.G,colors.Rim.B),0),new(Color.FromArgb(70,colors.Rim.R,colors.Rim.G,colors.Rim.B),.2),new(Color.FromArgb(45,54,56,61),1)},new Point(0,0),new Point(0,1));
-            Shell.BorderThickness = new Thickness(1);
+            Shell.BorderThickness = new Thickness(0);
             Shell.CornerRadius = new CornerRadius(22);
         }
         else
@@ -187,6 +187,7 @@ public partial class MainWindow
             Shell.Background = new LinearGradientBrush(new GradientStopCollection { new(top, 0), new(middle, .58), new(colored ? tint.Bottom : Color.FromRgb(21, 23, 26), 1) }, new Point(0, 0), new Point(0, 1));
             Shell.BorderBrush = new SolidColorBrush(Color.FromRgb(54, 59, 67));
         }
+        ApplyControlPalette();
         UpdateControlContrast();
         UpdateToolbar();
         preferences?.ApplyIslandPalette();

@@ -10,7 +10,8 @@ internal static class SliderMotion
     {
         var label = new TextBlock { Foreground = Brushes.WhiteSmoke, FontSize = 12 };
         var popup = new Popup { StaysOpen = true, AllowsTransparency = true, Placement = PlacementMode.Top, VerticalOffset = -8,
-            Child = new Border { Background = new SolidColorBrush(Color.FromRgb(53, 61, 68)), BorderBrush = new SolidColorBrush(Color.FromRgb(86, 97, 106)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 4, 8, 4), Child = label } };
+            Child = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 4, 8, 4), Child = label } };
+        var frame=(Border)popup.Child;frame.SetResourceReference(Border.BackgroundProperty,"PopupSurface");frame.SetResourceReference(Border.BorderBrushProperty,"PopupBorder");
         Thumb? current = null;
         TextBlock? volumeLabel = null;
         Brush? volumeInk = null;
@@ -30,7 +31,7 @@ internal static class SliderMotion
             current.RenderTransformOrigin = new Point(.5, .5);
             var scale = new ScaleTransform(1, 1); current.RenderTransform = scale;
             Motion.Tween(scale, ScaleTransform.ScaleXProperty, 1.2, 100); Motion.Tween(scale, ScaleTransform.ScaleYProperty, 1.2, 100);
-            if (slider.Name == "Timeline") { popup.PlacementTarget = current; label.Text = TimeSpan.FromSeconds(slider.Value).ToString(@"m\:ss"); popup.IsOpen = true; }
+            if (slider.Name == "Timeline") { PopupMotion.Bind(frame,slider);popup.PlacementTarget = current; label.Text = TimeSpan.FromSeconds(slider.Value).ToString(@"m\:ss"); popup.IsOpen = true; }
         }));
         slider.ValueChanged += (_, _) => { if (popup.IsOpen) { label.Text = TimeSpan.FromSeconds(slider.Value).ToString(@"m\:ss"); popup.HorizontalOffset = popup.HorizontalOffset == 0 ? .01 : 0; } };
         slider.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, _) => Close()));

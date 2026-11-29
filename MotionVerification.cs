@@ -100,7 +100,12 @@ public partial class MainWindow
             var track = (Track)Timeline.Template.FindName("PART_Track", Timeline);
             Check("slider has visible filled section", track.DecreaseRepeatButton.Opacity == 1);
             var menu = new ContextMenu(); TrackIslandMenu(menu); menu.Items.Add(new MenuItem { Header = "Проверка" }); menu.PlacementTarget = PlayButton; menu.IsOpen = true;
-            await Task.Delay(390); Check("menu animation reaches opaque state", menu.Opacity > .99); menu.IsOpen = false; await Task.Delay(400);
+            menu.ApplyTemplate();var menuSurface=(FrameworkElement)menu.Template.FindName("PopupSurface",menu);
+            await Task.Delay(50);
+            Check("menu animates its content without scaling the popup window",menuSurface.Opacity>0&&menuSurface.Opacity<1&&menu.RenderTransform.Value.IsIdentity&&menuSurface.RenderTransform is TranslateTransform);
+            await Task.Delay(340); Check("menu animation reaches opaque state",menuSurface.Opacity>.99);
+            Check("menu shares its owner palette",ReferenceEquals(menu.Resources["PopupSurface"],FindResource("PopupSurface")));
+            menu.IsOpen = false; await Task.Delay(400);
             Check("closing menu releases island interaction guard", openIslandMenus.Count == 0, $"isOpen={menu.IsOpen}, count={openIslandMenus.Count}");
             SetExpanded(false); await AwaitShellAsync();
             settings.ReadAlong = true; ShowLyrics(fixture, "Текст с таймкодами");

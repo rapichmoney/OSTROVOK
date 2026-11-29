@@ -1,47 +1,59 @@
-using System.Windows.Controls;
+﻿using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace DesktopIsland;
 
-internal sealed class IslandMotionPreview : Border
+internal sealed class IslandMotionPreview : FrameworkElement,IDisposable
 {
-    private readonly Border pill;
-    private readonly TextBlock detail;
-    private readonly DispatcherTimer returnTimer = new() { Interval = TimeSpan.FromMilliseconds(1200) };
-    private string motionStyle = "Капля";
-    private double speed = 100, strength = 60, radius = 28;
-    private bool opened;
-
-    internal IslandMotionPreview(TextBlock clock)
+    private readonly MainWindow original;
+    private MainWindow? example;
+    private VisualBrush? live;
+    private readonly DispatcherTimer returnTimer=new(){Interval=TimeSpan.FromMilliseconds(1600)};
+    private bool rendering,opened;
+    private double lastWidth,lastHeight;
+    internal bool UsesRealInterface=>example?.AppearancePreviewIsolated==true&&live?.Visual==example.Content;
+    internal MainWindow? Example=>example;
+    internal IslandMotionPreview(MainWindow original)
     {
-        Height = 176; Background = new SolidColorBrush(Color.FromRgb(27, 30, 34)); CornerRadius = new CornerRadius(8);
-        clock.FontSize = 13; clock.HorizontalAlignment = HorizontalAlignment.Center; clock.Margin = new Thickness(0, 8, 0, 0);
-        var content = new Grid(); content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) }); content.RowDefinitions.Add(new RowDefinition());
-        content.Children.Add(clock);
-        detail = new TextBlock { Text = "Текст и управление\nпоявляются после оболочки", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(146, 154, 165)), TextAlignment = TextAlignment.Center, Visibility = Visibility.Collapsed, Margin = new Thickness(12, 6, 12, 10), LineHeight = 20 };
-        Grid.SetRow(detail, 1); content.Children.Add(detail);
-        pill = new Border { Width = 280, Height = 38, Background = new SolidColorBrush(Color.FromRgb(24, 26, 29)), BorderBrush = new SolidColorBrush(Color.FromRgb(53, 59, 67)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(18), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = content, ClipToBounds = true };
-        Child = new Grid { Children = { pill } };
-        MouseEnter += (_, _) => { returnTimer.Stop(); Animate(true); };
-        MouseLeave += (_, _) => Animate(false);
-        returnTimer.Tick += (_, _) => { returnTimer.Stop(); if (!IsMouseOver) Animate(false); };
-        Unloaded += (_, _) => { returnTimer.Stop(); pill.BeginAnimation(WidthProperty, null); pill.BeginAnimation(HeightProperty, null); pill.Width = 280; pill.Height = 38; opened = false; detail.Visibility = Visibility.Collapsed; Motion.ClearContentMotion(detail); };
+        this.original=original;Height=216;ClipToBounds=true;
+        System.Windows.Automation.AutomationProperties.SetName(this,"Предпросмотр текущего оформления острова");
+        Loaded+=(_,_)=>Initialize();Unloaded+=(_,_)=>Dispose();
+        MouseEnter+=(_,_)=>{returnTimer.Stop();if(!original.WelcomePresentation.ExpandOnClick)Expand(true);};
+        MouseLeave+=(_,_)=>Expand(false);
+        MouseLeftButtonUp+=(_,e)=>{Expand(!opened);e.Handled=true;};
+        returnTimer.Tick+=(_,_)=>{returnTimer.Stop();if(!IsMouseOver)Expand(false);};
     }
-
-    internal void Configure(string style, double corner, double tempo, double spring) { motionStyle = style; radius = corner; speed = tempo; strength = spring; }
-    internal void Play() { Animate(true, true); returnTimer.Stop(); returnTimer.Start(); }
-    private void Animate(bool expand, bool replay = false)
+    private void Initialize()
     {
-        if (opened == expand && !replay) return;
-        opened = expand;
-        if (replay) { pill.BeginAnimation(WidthProperty, null); pill.BeginAnimation(HeightProperty, null); pill.Width = 280; pill.Height = 38; }
-        double width = expand ? 400 : 280, height = expand ? 118 : 38;
-        detail.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
-        if (expand) Motion.RevealContent(detail, 340, 80);
-        pill.CornerRadius = new CornerRadius(expand ? Math.Clamp(radius, 0, 30) : 18);
-        var plan = MotionDynamics.Plan(motionStyle, expand, speed, strength);
-        Motion.Tween(pill, WidthProperty, width, plan.Width.Duration, plan.Width.Delay, easingOverride: MotionDynamics.SafeGeometry(plan.Width.Easing, pill.Width, width, 200, 460));
-        Motion.Tween(pill, HeightProperty, height, plan.Height.Duration, plan.Height.Delay, easingOverride: MotionDynamics.SafeGeometry(plan.Height.Easing, pill.Height, height, 26, 150));
+        if(example!=null)return;
+        example=new MainWindow(true){Owner=Window.GetWindow(this),Opacity=0,IsHitTestVisible=false,ShowActivated=false,ShowInTaskbar=false,Topmost=false};
+        example.Show();example.RefreshAppearancePreview(original);
+        live=new VisualBrush((Visual)example.Content){Stretch=Stretch.Fill,ViewboxUnits=BrushMappingMode.Absolute};
+        CompositionTarget.Rendering+=Render;rendering=true;InvalidateVisual();
+    }
+    internal void Refresh(){if(IsLoaded&&IsVisible){Initialize();example?.RefreshAppearancePreview(original);InvalidateVisual();}}
+    internal void Configure(string style,double corner,double tempo,double spring)=>Refresh();
+    internal void Play(){Initialize();Expand(true);returnTimer.Stop();returnTimer.Start();}
+    private void Expand(bool value){opened=value;example?.ExpandAppearancePreview(value);InvalidateVisual();}
+    private void Render(object? sender,EventArgs e)
+    {
+        if(example==null||!IsVisible)return;
+        if(lastWidth==example.Width&&lastHeight==example.Height)return;
+        lastWidth=example.Width;lastHeight=example.Height;
+        Height=Math.Clamp(example.Height+40,216,580);InvalidateVisual();
+    }
+    protected override void OnRender(DrawingContext drawing)
+    {
+        drawing.DrawRectangle((Brush)TryFindResource("InputSurface"),null,new Rect(RenderSize));
+        if(example==null||live==null||ActualWidth<1)return;
+        double width=example.Width,height=example.Height,scale=Math.Min(1,Math.Min((ActualWidth-24)/width,(ActualHeight-24)/height));
+        live.Viewbox=new Rect(0,0,width,height);
+        drawing.DrawRectangle(live,null,new Rect((ActualWidth-width*scale)/2,(ActualHeight-height*scale)/2,width*scale,height*scale));
+    }
+    public void Dispose()
+    {
+        returnTimer.Stop();if(rendering){CompositionTarget.Rendering-=Render;rendering=false;}
+        live=null;var closing=example;example=null;closing?.Close();opened=false;lastWidth=lastHeight=0;
     }
 }
