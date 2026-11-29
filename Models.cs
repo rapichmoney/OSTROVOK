@@ -28,6 +28,7 @@ public sealed class AppSettings
     public bool DiscordPresenceEnabled { get; set; }
     public string DiscordApplicationId { get; set; } = Services.DiscordPresenceService.DefaultApplicationId;
     public bool DiscordShowTrack { get; set; } = true;
+    public bool DiscordApplicationActivity { get; set; } = true;
     public int ClipboardFeatureVersion { get; set; }
     public bool ClipboardNotifications { get; set; } = true;
     public bool HoldNoticesOnHover { get; set; }

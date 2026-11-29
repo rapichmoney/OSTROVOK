@@ -21,16 +21,16 @@ public sealed class DiscordPresenceService : IDisposable
         foreach (var rune in text.EnumerateRunes()) { if (bytes + rune.Utf8SequenceLength > 120) break; result.Append(rune.ToString()); bytes += rune.Utf8SequenceLength; }
         return result.ToString();
     }
-    public static RichPresence CreatePresence(bool showTrack, bool available, bool playing, string title, string artist, double position, double duration, DateTime now, string artworkUrl = "", string trackUrl = "", bool video = false,string applicationImage=ApplicationAsset)
+    public static RichPresence CreatePresence(bool showTrack, bool available, bool playing, string title, string artist, double position, double duration, DateTime now, string artworkUrl = "", string trackUrl = "", bool video = false,string applicationImage=ApplicationAsset,bool applicationActivity=false)
     {
-        var presence = new RichPresence { Details = "OSTROVOK", State = "Остров в режиме покоя", Type = ActivityType.Playing };
+        var presence = new RichPresence { Details = "OSTROVOK", State = "Остров в режиме покоя", Type = ActivityType.Playing,StatusDisplay=StatusDisplayType.Name };
         presence.Assets = new Assets { LargeImageKey = applicationImage, LargeImageText = "OSTROVOK · музыка и уведомления на Windows",SmallImageKey=applicationImage,SmallImageText="OSTROVOK включён" };
         var github = new DiscordRPC.Button { Label = "GitHub", Url = "https://github.com/rapichmoney/OSTROVOK" };
         presence.Buttons = [github];
         if (available && showTrack)
         {
             presence.Details = Limit(title); presence.State = Limit((playing ? "" : "На паузе · ") + artist);
-            presence.Type = video ? ActivityType.Watching : ActivityType.Listening;
+            presence.Type = applicationActivity?ActivityType.Playing:video ? ActivityType.Watching : ActivityType.Listening;
             if (video && string.IsNullOrWhiteSpace(artist)) presence.State = playing ? "Видео" : "Видео на паузе";
             bool validCover = Uri.TryCreate(artworkUrl, UriKind.Absolute, out var cover) && cover.Scheme == "https" && (cover.Host.EndsWith(".yandex.net", StringComparison.OrdinalIgnoreCase) || video && cover.Host == "i.ytimg.com" && System.Text.RegularExpressions.Regex.IsMatch(cover.AbsolutePath, "^/vi/[a-zA-Z0-9_-]{11}/hqdefault[.]jpg$")) && string.IsNullOrEmpty(cover.Query) && string.IsNullOrEmpty(cover.UserInfo);
             presence.Assets = new Assets
@@ -47,7 +47,7 @@ public sealed class DiscordPresenceService : IDisposable
         else if (available) presence.State = playing ? "Плеер открыт" : "Музыка на паузе";
         return presence;
     }
-    public void Update(bool enabled, string id, bool showTrack, MediaService media)
+    public void Update(bool enabled, string id, bool showTrack, MediaService media,bool applicationActivity=true)
     {
         id = string.IsNullOrWhiteSpace(id) ? DefaultApplicationId : id.Trim();
         if (!enabled) { Dispose(); Status = "Выключено"; return; }
@@ -79,7 +79,7 @@ public sealed class DiscordPresenceService : IDisposable
             }
             if (Environment.TickCount64 - updatedAt < 5000) return;
             updatedAt = Environment.TickCount64;
-            var presence = CreatePresence(showTrack, media.Available, media.Playing, media.Title, media.Artist, media.Position, media.Duration, DateTime.UtcNow, media.ArtworkUrl, media.TrackPageUrl, media.IsVideo,id==DefaultApplicationId?ApplicationAsset:ApplicationImage);
+            var presence = CreatePresence(showTrack, media.Available, media.Playing, media.Title, media.Artist, media.Position, media.Duration, DateTime.UtcNow, media.ArtworkUrl, media.TrackPageUrl, media.IsVideo,id==DefaultApplicationId?ApplicationAsset:ApplicationImage,applicationActivity);
             client.SetPresence(presence); LastPresence = presence;
         }
         catch (Exception) { Dispose(); Status = "Не удалось подключить RPC. Проверьте Application ID и Discord."; }

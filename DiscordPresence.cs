@@ -6,7 +6,7 @@ public partial class MainWindow
     internal string DiscordPresenceStatus => discordPresence.Status;
     private void UpdateDiscordPresence()
     {
-        if (!IsolatedMode) discordPresence.Update(settings.DiscordPresenceEnabled, settings.DiscordApplicationId, settings.DiscordShowTrack, media);
+        if (!IsolatedMode) discordPresence.Update(settings.DiscordPresenceEnabled, settings.DiscordApplicationId, settings.DiscordShowTrack, media,settings.DiscordApplicationActivity);
         var arguments = Environment.GetCommandLineArgs();
         string? report = arguments.SkipWhile(x => x != "--media-diagnostics").Skip(1).FirstOrDefault();
         if (report != null)

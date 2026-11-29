@@ -144,6 +144,10 @@ internal static class SelfTests
             Check("metadata refresh does not restart track introduction", !intro.Begin("A", 2100) && !intro.IsActive("A", 2100));
             Check("next song gets a separate introduction", intro.Begin("B", 2200) && intro.IsActive("B", 2500) && !intro.IsActive("A", 2500));
             Check("Discord Application ID validates without using account tokens", DiscordPresenceService.ValidApplicationId("123456789012345678") && !DiscordPresenceService.ValidApplicationId("not-an-id"));
+            var applicationPresence=DiscordPresenceService.CreatePresence(true,true,true,"Track","Artist",15,90,DateTime.UtcNow,applicationActivity:true);
+            Check("Discord application mode keeps app identity while preserving track details and time",applicationPresence.Type==DiscordRPC.ActivityType.Playing&&applicationPresence.StatusDisplay==DiscordRPC.StatusDisplayType.Name&&applicationPresence.Details=="Track"&&applicationPresence.State=="Artist"&&applicationPresence.Timestamps!=null&&applicationPresence.Assets.SmallImageKey==DiscordPresenceService.ApplicationAsset);
+            var packageLogos=new[]{"StoreLogo.png","Logo44.png","Logo150.png"};
+            Check("sparse package logos exist beside the executable at their external manifest paths",packageLogos.All(x=>File.Exists(Path.Combine(AppContext.BaseDirectory,"Assets",x))));
             var privatePresence = DiscordPresenceService.CreatePresence(false, true, true, "Private title", "Private artist", 10, 100, DateTime.UtcNow);
             Check("Discord can show island without revealing track metadata", privatePresence.Details == "OSTROVOK" && !privatePresence.State.Contains("Private"));
             var playingPresence = DiscordPresenceService.CreatePresence(true, true, true, "Synthetic title", "Synthetic artist", 10, 100, DateTime.UtcNow);

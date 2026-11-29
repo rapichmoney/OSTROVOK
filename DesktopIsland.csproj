@@ -9,7 +9,9 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <Version>1.0.32</Version>
+    <Version>1.0.33</Version>
+    <Product>OSTROVOK</Product>
+    <Title>OSTROVOK</Title>
     <ApplicationIcon>Assets\Brand\ostrovok.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DefaultItemExcludes>$(DefaultItemExcludes);inspection/**</DefaultItemExcludes>
@@ -28,6 +30,7 @@
     <EmbeddedResource Include="Assets\Brand\ostrovok.ico" />
     <Content Include="Assets\Brand\ostrovok.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\Fonts\OFL-Aminahs.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Package\Assets\*.png" Link="Assets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="DiscordRichPresence" Version="1.6.1.70" />

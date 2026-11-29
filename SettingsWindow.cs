@@ -234,6 +234,7 @@ internal sealed partial class SettingsWindow : Window
                 Section(content, "Discord Rich Presence");
                 Toggle(content, "Показывать OSTROVOK в Discord", settings.DiscordPresenceEnabled, x => settings.DiscordPresenceEnabled = x);
                 Toggle(content, "Показывать песню и исполнителя", settings.DiscordShowTrack, x => settings.DiscordShowTrack = x);
+                Toggle(content, "Показывать как приложение", settings.DiscordApplicationActivity, x => settings.DiscordApplicationActivity = x);
                 content.Children.Add(new TextBlock { Text = "Application ID", Margin = new Thickness(0, 12, 0, 8) });
                 var discordId = new TextBox { Text = settings.DiscordApplicationId, MaxLength = 20, Margin = new Thickness(0, 0, 0, 8) };
                 System.Windows.Automation.AutomationProperties.SetName(discordId, "Discord Application ID");
