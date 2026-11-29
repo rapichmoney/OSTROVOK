@@ -68,6 +68,19 @@ jobs:
           }
           if ($process.ExitCode -ne 0 -or $report.failures -ne 0 -or $report.checks.Count -eq 0) { throw 'Motion checks failed' }
           Write-Output "Passed $($report.checks.Count) interface checks"
+      - name: Check first-run guide
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'welcome-verification'
+          $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
+          $process = Start-Process -FilePath $exe -ArgumentList "--verify-welcome --output `"$output`"" -WindowStyle Hidden -PassThru
+          if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'Welcome checks timed out' }
+          $report = Get-Content -LiteralPath (Join-Path $output 'welcome-report.json') -Raw | ConvertFrom-Json
+          foreach ($check in $report.checks) {
+            if (-not $check.pass) { Write-Output "::error::$($check.name): $($check.detail)" }
+          }
+          if ($process.ExitCode -ne 0 -or $report.failures -ne 0 -or $report.checks.Count -eq 0) { throw 'Welcome checks failed' }
+          Write-Output "Passed $($report.checks.Count) welcome checks"
       - name: Save failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
@@ -76,6 +89,7 @@ jobs:
           path: |
             ${{ runner.temp }}/core-report.json
             ${{ runner.temp }}/motion-verification/motion-report.json
+            ${{ runner.temp }}/welcome-verification/welcome-report.json
           if-no-files-found: ignore
       - name: Publish release
         shell: pwsh

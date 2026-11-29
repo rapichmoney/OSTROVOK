@@ -10,12 +10,17 @@ namespace DesktopIsland;
 internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : FrameworkElement
 {
     private FormattedText? formatted;
+    private FormattedText? mutedText,darkText;
+    private static readonly Brush upcomingInk=new SolidColorBrush(Color.FromRgb(133,141,150));
+    private static readonly Brush markerInk=new SolidColorBrush(Color.FromRgb(20,22,25));
     private Match[] words = [];
     private double measuredWidth, measuredDpi;
     private string measuredKey = "";
     private bool readAlong;
     private int markerStart = -1;
     private int markerRevision;
+    private Rect wordLimit=Rect.Empty;
+    internal int RenderCount {get;private set;}
     internal Rect MarkerBounds => (Rect)GetValue(MarkerProperty);
     internal double MarkerAlpha => (double)GetValue(MarkerAlphaProperty);
     private static readonly DependencyProperty FrameProperty = DependencyProperty.Register("TimingFrame", typeof(ReadAlongFrame), typeof(KaraokeLine), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -37,7 +42,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
     }
     private void ResetMarker()
     {
-        ++markerRevision; markerStart = -1; BeginAnimation(MarkerProperty, null); SetValue(MarkerProperty, Rect.Empty);
+        ++markerRevision; markerStart = -1;wordLimit=Rect.Empty; BeginAnimation(MarkerProperty, null); SetValue(MarkerProperty, Rect.Empty);
         BeginAnimation(MarkerAlphaProperty, null); SetValue(MarkerAlphaProperty, 0d);
         BeginAnimation(PanProperty, null); SetValue(PanProperty, 0d);
     }
@@ -46,6 +51,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
 
     protected override void OnRender(DrawingContext dc)
     {
+        RenderCount++;
         base.OnRender(dc);
         if (ActualWidth < 1 || source.Text.Length == 0 || (!ReadAlong && Progress <= 0)) return;
         dc.PushClip(new RectangleGeometry(new Rect(RenderSize)));
@@ -64,6 +70,12 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
                 new Typeface(source.FontFamily, source.FontStyle, source.FontWeight, source.FontStretch), source.FontSize, Brushes.White, dpi);
             formatted.MaxTextWidth = singleLine ? Math.Max(ActualWidth, formatted.WidthIncludingTrailingWhitespace + 1) : ActualWidth;
             formatted.LineHeight = singleLine ? source.FontSize * 1.5 : 24;
+            FormattedText Copy(Brush brush)
+            {
+                var copy=new FormattedText(text,CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,new Typeface(source.FontFamily,source.FontStyle,source.FontWeight,source.FontStretch),source.FontSize,brush,dpi);
+                copy.MaxTextWidth=formatted.MaxTextWidth;copy.LineHeight=formatted.LineHeight;return copy;
+            }
+            mutedText=Copy(upcomingInk);darkText=Copy(markerInk);
             words = Regex.Matches(text, @"\S+").Cast<Match>().ToArray();
         }
         double characters = ReadAlong && WordPosition is double timed ? timed : Progress * text.Length;
@@ -72,7 +84,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         var origin = new Point(0, firstBaseline - formatted.Baseline + (singleLine ? source.TranslatePoint(new Point(), this).Y : 0));
         if (singleLine && ReadAlong)
         {
-            formatted.SetForegroundBrush(new SolidColorBrush(Color.FromRgb(133, 141, 150))); dc.DrawText(formatted, origin); formatted.SetForegroundBrush(Brushes.White);
+            dc.DrawText(mutedText!,origin);
         }
         if (ReadAlong)
         {
@@ -89,7 +101,10 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
                 DrawMarker(dc, origin); return;
             }
             if (start > text.Length - length || formatted.BuildHighlightGeometry(origin, start, length) is not Geometry geometry) return;
-            var target = geometry.Bounds; target.Inflate(2, 1);
+            var target = geometry.Bounds;
+            double height=Math.Min(target.Height,source.FontSize*1.25);
+            target=new Rect(target.X-.5,target.Y+(target.Height-height)/2,target.Width+1,height);
+            wordLimit=target;
             if (markerStart != start || ((Rect)GetValue(MarkerProperty)).IsEmpty)
             {
                 markerStart = start; var from = (Rect)GetValue(MarkerProperty);
@@ -129,9 +144,10 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
     {
         var marker = (Rect)GetValue(MarkerProperty); double alpha = (double)GetValue(MarkerAlphaProperty);
         if (marker.IsEmpty || alpha <= 0 || formatted == null) return;
-        dc.PushOpacity(alpha); dc.DrawRoundedRectangle(Brushes.WhiteSmoke, null, marker, 4, 4);
-        dc.PushClip(new RectangleGeometry(marker, 4, 4));
-        formatted.SetForegroundBrush(new SolidColorBrush(Color.FromRgb(20, 22, 25))); dc.DrawText(formatted, origin);
-        dc.Pop(); dc.Pop(); formatted.SetForegroundBrush(Brushes.White);
+        dc.PushClip(new RectangleGeometry(wordLimit,3,3));
+        dc.PushOpacity(alpha); dc.DrawRoundedRectangle(Brushes.WhiteSmoke, null, marker, 3, 3);
+        dc.PushClip(new RectangleGeometry(marker, 3, 3));
+        dc.DrawText(darkText!,origin);
+        dc.Pop(); dc.Pop();dc.Pop();
     }
 }

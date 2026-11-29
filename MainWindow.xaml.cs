@@ -36,7 +36,9 @@ public partial class MainWindow : Window
     private bool ready, expanded, closing, clipboardRegistered, hotkeyRegistered, seeking, updatingPlayers, ticking;
     private bool readingClipboard;
     private bool updatingVolume;
-    private bool suppressHover = App.VerificationMode;
+    private bool suppressHover;
+    private readonly bool demonstration;
+    private bool IsolatedMode => App.VerificationMode || demonstration;
     private string lastClipboard = "", previousBattery = "", previousNetwork = "";
     private int tickCount;
     private Point dragStart;
@@ -45,9 +47,11 @@ public partial class MainWindow : Window
     private string? verificationRoot;
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-    public MainWindow()
+    public MainWindow() : this(false) { }
+    internal MainWindow(bool demonstration)
     {
-        if (App.VerificationMode) verificationRoot = Path.Combine(Path.GetTempPath(), "DesktopIsland-ui-" + Guid.NewGuid().ToString("N"));
+        this.demonstration = demonstration; suppressHover = IsolatedMode;
+        if (IsolatedMode) verificationRoot = Path.Combine(Path.GetTempPath(), "DesktopIsland-ui-" + Guid.NewGuid().ToString("N"));
         store = new LocalStore(verificationRoot);
         InitializeComponent();
         Icon = BrandIcon;
@@ -57,12 +61,16 @@ public partial class MainWindow : Window
         downloads = new DownloadsService(Dispatcher);
         store.Error += message => AddActivity("Хранилище", message);
         downloads.Activity += (title, detail) => AddActivity(title, detail, true);
+        bool hadSettings = File.Exists(Path.Combine(store.Root, "settings.json"));
         settings = store.Load("settings.json", () => new AppSettings());
+        if (!IsolatedMode && settings.OpeningGestureVersion < 1) { settings.ExpandOnClick = true; settings.OpeningGestureVersion = 1; }
+        InitializeWelcomeState(hadSettings);
         settings.NotificationSources = (settings.NotificationSources ?? []).Where(x => Services.NotificationSources.Find(x) != null).Distinct().ToArray();
         settings.AdditionalNotificationApps = (settings.AdditionalNotificationApps ?? []).Where(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 1024).Distinct(StringComparer.OrdinalIgnoreCase).Take(128).ToArray();
         WeatherCityList.Normalize(settings);
-        if (!App.VerificationMode && settings.ClipboardFeatureVersion < 1) { settings.ClipboardEnabled = true; settings.ClipboardFeatureVersion = 1; }
-        Motion.Reduced = settings.ReducedMotion; LessMotion.IsChecked = settings.ReducedMotion;
+        if (!IsolatedMode && settings.ClipboardFeatureVersion < 1) { settings.ClipboardEnabled = true; settings.ClipboardFeatureVersion = 1; }
+        if (!demonstration) Motion.Reduced = settings.ReducedMotion;
+        LessMotion.IsChecked = demonstration ? Motion.Reduced : settings.ReducedMotion;
         Notes.Text = store.LoadText("notes.txt");
         foreach (var path in store.Load("files.json", () => Array.Empty<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase)) files.Add(new ShelfItem { Path = path });
         foreach (var address in store.Load("links.json", () => Array.Empty<string>()).Where(ShelfItem.IsWebLink).Distinct(StringComparer.OrdinalIgnoreCase)) files.Add(new ShelfItem { Path = address });
@@ -74,7 +82,7 @@ public partial class MainWindow : Window
         HideFullscreen.IsChecked = settings.HideInFullscreen; WatchClipboard.IsChecked = settings.ClipboardEnabled;
         WatchDownloads.IsChecked = settings.DownloadsEnabled; DownloadFolderText.Text = string.IsNullOrEmpty(settings.DownloadFolder) ? "Папка не выбрана" : settings.DownloadFolder;
         Topmost = settings.Topmost;
-        if (!App.VerificationMode)
+        if (!IsolatedMode)
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey);
             Autostart.IsChecked = key?.GetValue("DesktopIsland") is string;
@@ -101,7 +109,7 @@ public partial class MainWindow : Window
         handle = new WindowInteropHelper(this).Handle;
         WindowInterop.HideFromAltTab(handle);
         source = HwndSource.FromHwnd(handle); source?.AddHook(WindowMessage);
-        if (App.VerificationMode) return;
+        if (IsolatedMode) return;
         hotkeyRegistered = WindowInterop.RegisterHotKey(handle, WindowInterop.HotkeyId, 0x4003, 0x20);
         if (!hotkeyRegistered) AddActivity("Горячая клавиша", "Ctrl + Alt + Пробел занята другим приложением. Остров можно открыть через трей.");
         UpdateClipboardListener();
@@ -114,6 +122,7 @@ public partial class MainWindow : Window
         menu.Items.Add("Показать остров", null, (_, _) => Dispatcher.Invoke(Reveal));
         menu.Items.Add("Скрыть остров", null, (_, _) => Dispatcher.Invoke(HideAnimated));
         menu.Items.Add("Настройки", null, (_, _) => Dispatcher.Invoke(() => OpenPreferences()));
+        menu.Items.Add("Знакомство с OSTROVOK", null, (_, _) => Dispatcher.Invoke(() => ShowWelcome()));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Выйти", null, (_, _) => Dispatcher.Invoke(Close));
         tray.ContextMenuStrip = menu;
@@ -122,6 +131,7 @@ public partial class MainWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        if (demonstration) { timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); return; }
         InitializeIdleGlow();
         if (settings.Left is double left && settings.Top is double top && double.IsFinite(left) && double.IsFinite(top))
         {
@@ -137,7 +147,19 @@ public partial class MainWindow : Window
         if (settings.DownloadsEnabled) StartDownloads();
         RefreshSystem(); RefreshVolume(); UpdateClock(); RefreshIdleContent(); timer.Start();
         InitializeDeviceNotices();
-        if (App.VerificationMode) { if (Environment.GetCommandLineArgs().Contains("--showcase-weather")) await CaptureWeatherShowcaseAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase-update") || Environment.GetCommandLineArgs().Contains("--showcase-readalong")) await CaptureUpdateShowcaseAsync(); else if (Environment.GetCommandLineArgs().Contains("--verify-motion")) await VerifyMotionAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase")) await CaptureShowcaseAsync(); else await VerifyUiAsync(); return; }
+        if(IsolatedMode&&Environment.GetCommandLineArgs().Contains("--preview-ui-patterns")){timer.Stop();lyricTimer.Stop();leaveTimer.Stop();Opacity=0;IsHitTestVisible=false;LoadWelcomeReviewPreferences();_ = RunCoreMotionPreviewAsync();return;}
+        if (IsolatedMode && Environment.GetCommandLineArgs().Contains("--preview-welcome"))
+        {
+            timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); Opacity = 0; IsHitTestVisible = false;
+            LoadWelcomeReviewPreferences();
+            ShowWelcome(true); welcome!.Closed += (_, _) => Application.Current.Shutdown();
+            if (Environment.GetCommandLineArgs().Contains("--verify-welcome-live")) await VerifyWelcomeLiveAsync();
+
+            else if (Environment.GetCommandLineArgs().Contains("--record-welcome")) _ = RecordWelcomeTimelineAsync();
+            return;
+        }
+        if (IsolatedMode) { if (Environment.GetCommandLineArgs().Contains("--verify-welcome")) await VerifyWelcomeAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase-weather")) await CaptureWeatherShowcaseAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase-update") || Environment.GetCommandLineArgs().Contains("--showcase-readalong")) await CaptureUpdateShowcaseAsync(); else if (Environment.GetCommandLineArgs().Contains("--verify-motion")) await VerifyMotionAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase")) await CaptureShowcaseAsync(); else await VerifyUiAsync(); return; }
+        if (firstWelcomePending || Environment.GetCommandLineArgs().Contains("--welcome")) ShowWelcome();
         if (Environment.GetCommandLineArgs().Contains("--connect-telegram"))
         {
             Reveal(); OpenPreferences(7);
@@ -160,7 +182,7 @@ public partial class MainWindow : Window
 
     private async void Tick(object? sender, EventArgs e)
     {
-        if (closing || ticking) return;
+        if (closing || ticking || draggingWindow) return;
         ticking = true;
         try
         {
@@ -168,8 +190,8 @@ public partial class MainWindow : Window
             UpdateClock(); CheckReminders(); downloads.Tick();
             RefreshIdleContent();
             UpdateDiscordPresence();
-            if (!App.VerificationMode) _ = RefreshYandexPlaybackAsync();
-            if (tickCount % 60 == 0 && !App.VerificationMode) _ = LoadWeatherAsync();
+            if (!IsolatedMode) _ = RefreshYandexPlaybackAsync();
+            if (tickCount % 60 == 0 && !IsolatedMode) _ = LoadWeatherAsync();
             if (++tickCount % 2 == 0)
             {
                 RefreshSystem(); RefreshVolume();
@@ -212,16 +234,10 @@ public partial class MainWindow : Window
     public void Reveal() { collapseUntilPointerLeaves = false; bool wasHidden = !IsVisible || hiding; ++hideRevision; hiding = false; BeginAnimation(OpacityProperty, null); BeginAnimation(TopProperty, null); Motion.ClearContentMotion(Shell); ClearCollapseFrame(); Opacity = 1; Show(); IsHitTestVisible = true; SelectOpeningTab(); SetExpanded(true); if (wasHidden) AnimateRevealShell(); Activate(); }
     private void SelectOpeningTab() { if (!expanded && (settings.OpeningTab == "Всегда первая вкладка" || settings.OpeningTab == "Плеер, если играет музыка" && media.Available)) Navigation.SelectedIndex = 0; }
     private void Expand(object sender, MouseEventArgs e) { if (suppressHover || collapseUntilPointerLeaves) return; leaveTimer.Stop(); if (!expanded && HasCompactNotification) { if (settings.HoldNoticesOnHover) PauseCompactNotificationTimers(); return; } if (!expanded && CompactEdgeAt(e.GetPosition(this).X)) return; if (!settings.ExpandOnClick && !draggingWindow) { SelectOpeningTab(); SetExpanded(true); } }
-    private void Collapse(object sender, MouseEventArgs e) { collapseUntilPointerLeaves = false; if (suppressHover) return; if (!expanded && HasCompactNotification) { if (settings.HoldNoticesOnHover) ResumeCompactNotificationTimers(); return; } leaveTimer.Start(); }
+    private void Collapse(object sender, MouseEventArgs e) { collapseUntilPointerLeaves = false; if (suppressHover||draggingWindow) return; if (!expanded && HasCompactNotification) { if (settings.HoldNoticesOnHover) ResumeCompactNotificationTimers(); return; } leaveTimer.Start(); }
     private void MoveIsland(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton != MouseButton.Left) return;
-        leaveTimer.Stop(); if (shellMoving) StopShellMotion(true);
-        var previous = new Point(Left, Top); bool wasCompact = !expanded;
-        draggingWindow = true; try { DragMove(); } finally { draggingWindow = false; }
-        if ((previous - new Point(Left, Top)).Length > 3) { settings.Detached = true; ApplyShellAppearance(); }
-        else if (wasCompact && settings.ExpandOnClick) { SelectOpeningTab(); SetExpanded(true); }
-        ClampToMonitor(); SaveSettings();
+        BeginIslandMove(e);
     }
     private void ResetPosition(object sender, RoutedEventArgs e)
     {
@@ -234,6 +250,7 @@ public partial class MainWindow : Window
     }
     private void WindowKeyDown(object sender, KeyEventArgs e)
     {
+        if(moveGesture&&e.Key==Key.Escape){FinishIslandMove(true);e.Handled=true;return;}
         if (e.Key == Key.Escape) { Pin.IsChecked = false; settings.Pinned = false; SetExpanded(false); SaveSettings(); e.Handled = true; }
     }
     private void Navigate(object sender, SelectionChangedEventArgs e)
@@ -243,7 +260,7 @@ public partial class MainWindow : Window
         if (ready && !TabEnabled(Navigation.SelectedIndex)) { Navigation.SelectedIndex = 0; return; }
         int previousPage = ContentTabs.SelectedIndex;
         var outgoingPage = previousPage != Navigation.SelectedIndex ? CapturePageForTransition() : null;
-        if (ready && Navigation.SelectedIndex == 9 && !App.VerificationMode) { Navigation.SelectedIndex = 0; OpenPreferences(); return; }
+        if (ready && Navigation.SelectedIndex == 9 && !IsolatedMode) { Navigation.SelectedIndex = 0; OpenPreferences(); return; }
         if (!navigatingForClipboard) clipboardReturnTab = null;
         if (Navigation.SelectedIndex is >= 0 and <= 11 && Navigation.SelectedIndex != 2 && Navigation.SelectedIndex != 9) lastNonClipboardTab = Navigation.SelectedIndex;
         ContentTabs.SelectedIndex = Navigation.SelectedIndex;
@@ -262,6 +279,7 @@ public partial class MainWindow : Window
     private void UpdateMedia()
     {
         if (closing) return;
+        if(draggingWindow){dragMediaPending=true;return;}
         var trackKey = media.Source + "\n" + media.Title + "\n" + media.Artist;
         bool previouslyAvailable = MediaPanel.Visibility == Visibility.Visible;
         bool trackChanged = trackKey != displayedTrack;
@@ -289,15 +307,18 @@ public partial class MainWindow : Window
         }
         else if (Players.SelectedItem as string != media.Source) { updatingPlayers = true; Players.SelectedItem = media.Source; updatingPlayers = false; }
         RefreshIdleContent(); UpdateToolbar(); UpdateYandexRating();
-        if (!App.VerificationMode) _ = RefreshYandexPlaybackAsync();
+        if (!IsolatedMode) _ = RefreshYandexPlaybackAsync();
         RefreshTrackLyrics();
         TryCommitTrackVisual();
+        RefreshLoadingShapes();
+        if (!demonstration) WelcomeMediaUpdated?.Invoke();
         if (expanded && Navigation.SelectedIndex == 0 && previouslyAvailable != media.Available) AnimateExpansion(true);
     }
     private static string FormatTime(double seconds) => seconds >= 3600 ? TimeSpan.FromSeconds(seconds).ToString(@"h\:mm\:ss") : TimeSpan.FromSeconds(seconds).ToString(@"m\:ss");
     private async void SelectPlayer(object sender, SelectionChangedEventArgs e) { if (updatingPlayers || Players.SelectedItem is not string id) return; media.SelectedSource = id; await media.RefreshAsync(); }
     private async Task MediaCommand(string command, double seconds = 0)
     {
+        if (demonstration) { WelcomeExampleCommand(command, seconds); return; }
         bool success = command == "seek" ? await SeekSelectedPlayerAsync(seconds) : await CommandSelectedPlayerAsync(command);
         if (!success) Status.Text = media.Error ?? "Плеер не выполнил команду";
         await media.RefreshAsync();
@@ -325,19 +346,20 @@ public partial class MainWindow : Window
         VolumeText.ToolTip = Volume.ToolTip;
         IdleVolume.Value = audio.Volume * 100; IdleVolume.IsEnabled = audio.Available; IdleVolumeText.Text = $"{audio.Volume * 100:0}%";
         VolumeText.Text = playerAvailable ? $"{playerVolume * 100:0}%" : IsYandexSelected ? "Нет связи" : "Нет устройства";
-        VolumeGlyph.Data = Geometry.Parse(playerMuted ? "M 2,8 L 7,8 L 13,3 L 13,21 L 7,16 L 2,16 Z M 17,8 L 23,16 M 23,8 L 17,16" : "M 2,8 L 7,8 L 13,3 L 13,21 L 7,16 L 2,16 Z M 17,7 C 21,10 21,14 17,17");
+        AudioIconMorph.Set(VolumeGlyph,playerMuted);
         MuteButton.ToolTip = playerMuted ? "Включить звук" : "Выключить звук";
         System.Windows.Automation.AutomationProperties.SetName(MuteButton, (string)MuteButton.ToolTip); updatingVolume = false;
     }
     private void VolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!ready || updatingVolume) return;
+        if (demonstration) { VolumeText.Text = $"{e.NewValue:0}%"; return; }
         if (ReferenceEquals(sender, Volume) && HasYandexVolume) { QueueYandexVolume(e.NewValue / 100); VolumeText.Text = $"{e.NewValue:0}%"; return; }
         if (!audio.SetVolume((float)(e.NewValue / 100))) Status.Text = "Не удалось изменить громкость: " + audio.Error;
         updatingVolume = true; IdleVolume.Value = e.NewValue; if (!IsYandexSelected) Volume.Value = e.NewValue; updatingVolume = false;
         IdleVolumeText.Text = $"{e.NewValue:0}%"; if (!IsYandexSelected) VolumeText.Text = IdleVolumeText.Text;
     }
-    private void ToggleMute(object sender, RoutedEventArgs e) { if (HasYandexVolume) { QueueYandexVolume((yandexPlayback?.Volume ?? 0) > .001 ? 0 : lastYandexVolume); return; } if (!audio.SetMuted(!audio.Muted)) Status.Text = audio.Error; RefreshVolume(); }
+    private void ToggleMute(object sender, RoutedEventArgs e) { if(demonstration){welcomeExampleMuted=!welcomeExampleMuted;WelcomeExampleMute(welcomeExampleMuted);return;} if (HasYandexVolume) { QueueYandexVolume((yandexPlayback?.Volume ?? 0) > .001 ? 0 : lastYandexVolume); return; } if (!audio.SetMuted(!audio.Muted)) Status.Text = audio.Error; RefreshVolume(); }
 
     private void ReceiveFiles(object sender, DragEventArgs e)
     {
@@ -466,9 +488,10 @@ public partial class MainWindow : Window
 
     private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if(message==0x0201)RememberIslandPress(hwnd,lParam);
         if (message == 0x0219 && wParam.ToInt64() is 7 or 0x8000 or 0x8004) UsbDevicesChanged();
-        if (message is 0x007E or 0x02E0) Dispatcher.BeginInvoke(new Action(() => { if (closing) return; StopShellMotion(true); ApplyShellAppearance(); AnimateExpansion(expanded); ClampToMonitor(); }));
-        if (message == WindowInterop.ClipboardMessage && settings.ClipboardEnabled && !App.VerificationMode) _ = ReadClipboardAsync();
+        if (message is 0x007E or 0x02E0) Dispatcher.BeginInvoke(new Action(() => { if (closing || draggingWindow) return; StopShellMotion(true); ApplyShellAppearance(); AnimateExpansion(expanded); ClampToMonitor(); }));
+        if (message == WindowInterop.ClipboardMessage && settings.ClipboardEnabled && !IsolatedMode) _ = ReadClipboardAsync();
         if (message == WindowInterop.HotkeyMessage && wParam.ToInt32() == WindowInterop.HotkeyId) { if (IsVisible && !hiding) HideAnimated(); else Reveal(); handled = true; }
         return IntPtr.Zero;
     }
@@ -499,7 +522,7 @@ public partial class MainWindow : Window
     }
     private void UpdateClipboardListener()
     {
-        if (handle == IntPtr.Zero || App.VerificationMode) return;
+        if (handle == IntPtr.Zero || IsolatedMode) return;
         if (settings.ClipboardEnabled && !clipboardRegistered)
         {
             clipboardRegistered = WindowInterop.AddClipboardFormatListener(handle);
@@ -556,7 +579,7 @@ public partial class MainWindow : Window
     }
     private void AutostartChanged(object sender, RoutedEventArgs e)
     {
-        if (App.VerificationMode) return;
+        if (IsolatedMode) return;
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
@@ -580,6 +603,7 @@ public partial class MainWindow : Window
     }
     private void Open(string path)
     {
+        if (demonstration) return;
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
         catch (Exception ex) { AddActivity("Не удалось открыть", ex.Message); }
     }
@@ -598,7 +622,7 @@ public partial class MainWindow : Window
         {
             e.Cancel = true; NotesState.Text = "Не удалось сохранить. Скопируйте текст перед закрытием."; Navigation.SelectedIndex = 3; Reveal(); return;
         }
-        closing = true; CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
+        closing = true;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
         StopDeviceNotices();
         StopShellMotion(true);
         StopLyrics();
@@ -609,7 +633,10 @@ public partial class MainWindow : Window
         telegramNotifications.Dispose(); telegramNoticeTimer.Stop(); telegramQueue.Clear();
         notificationHistory.Clear();
         media.Dispose(); discordPresence.Dispose();
+        surfaceAudio.Dispose();
+        welcomeProbe?.Dispose();
         preferences?.Close();
+        welcome?.Close();
         SaveSettings(); downloads.Dispose();
         if (clipboardRegistered) WindowInterop.RemoveClipboardFormatListener(handle);
         if (hotkeyRegistered) WindowInterop.UnregisterHotKey(handle, WindowInterop.HotkeyId);

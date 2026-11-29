@@ -15,6 +15,8 @@ public partial class MainWindow
     private readonly DispatcherTimer deviceNoticeTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool usbScanning, usbScanAgain, deviceNoticeActive, deviceNoticeWasVisible, deviceNoticePaused;
     private int usbRetries;
+    private bool deviceNoticeVpn,deviceNoticeConnected;
+    private string deviceNoticeName="";
     private bool DeviceNoticeVisible => deviceNoticeActive && !UpdateNoticeActive && !telegramNoticeActive && !(clipboardNoticeActive && settings.ClipboardNotifications);
 
     private void InitializeDeviceNotices()
@@ -27,14 +29,15 @@ public partial class MainWindow
             await ScanUsbAsync();
             if (!closing && usbRetries-- > 0) { usbDebounce.Interval = TimeSpan.FromSeconds(2); usbDebounce.Start(); }
         };
-        if (App.VerificationMode) return;
+        if (IsolatedMode) return;
+        InitializeVpnNotices();
         usbPoll.Start();
         _ = ScanUsbAsync();
     }
 
     private void UsbDevicesChanged()
     {
-        if (closing || App.VerificationMode) return;
+        if (closing || IsolatedMode) return;
         usbRetries = 3;
         usbDebounce.Stop(); usbDebounce.Interval = TimeSpan.FromMilliseconds(650); usbDebounce.Start();
     }
@@ -64,6 +67,7 @@ public partial class MainWindow
     {
         if (closing) return;
         deviceNoticeTimer.Stop(); deviceNoticeActive = true;
+        deviceNoticeVpn=false;
         App.Diagnostics?.Event(DiagnosticEvent.UsbNoticeShown, DiagnosticArea.Devices, usbConnections.Count);
         UpdateClipboardNoticeVisibility();
     }
@@ -80,7 +84,7 @@ public partial class MainWindow
             if (IsLoaded && !expanded && !HasCompactNotification) UpdateCompactNotification(true);
         }
         if (arrived > 0) ShowIphoneNotice();
-        else if (usbConnections.Count == 0 && deviceNoticeActive) DismissDeviceNotice(this, EventArgs.Empty);
+        else if (usbConnections.Count == 0 && deviceNoticeActive&&!deviceNoticeVpn) DismissDeviceNotice(this, EventArgs.Empty);
     }
 
     private void OpenIphoneStatus(object sender, RoutedEventArgs e)
@@ -100,21 +104,23 @@ public partial class MainWindow
         StopTelegramPlaneFlight(); StopCompactTransition();
         Motion.ClearContentMotion(CompactCardTitle); Motion.ClearContentMotion(CompactCardText); Motion.ClearContentMotion(CompactCardIcon);
         PolishedMotion.CancelSwap(CompactCardTitle); PolishedMotion.CancelSwap(CompactCardText);
-        CompactCardTitle.Text = "iPhone подключён";
-        CompactCardText.Text = "По USB";
-        CompactCardIcon.Data = Geometry.Parse("M 7,1 L 17,1 Q 20,1 20,4 L 20,22 Q 20,25 17,25 L 7,25 Q 4,25 4,22 L 4,4 Q 4,1 7,1 Z M 9,4 L 15,4 M 10,22 L 14,22");
+        CompactCardTitle.Text = deviceNoticeVpn?deviceNoticeConnected?"VPN подключён":"VPN отключён":"iPhone подключён";
+        CompactCardText.Text = deviceNoticeVpn?deviceNoticeName:"По USB";
+        if(InlineVpnNotice)CompactCardTitle.Text+=" · "+deviceNoticeName;
+        CompactCardIcon.Data = Geometry.Parse(deviceNoticeVpn?"M 5,11 L 19,11 L 19,23 L 5,23 Z M 8,11 L 8,7 A 4,4 0 0 1 16,7 L 16,11 M 12,16 L 12,19":"M 7,1 L 17,1 Q 20,1 20,4 L 20,22 Q 20,25 17,25 L 7,25 Q 4,25 4,22 L 4,4 Q 4,1 7,1 Z M 9,4 L 15,4 M 10,22 L 14,22");
         CompactCardIcon.Stroke = (Brush)FindResource("Ink"); CompactCardIcon.Fill = Brushes.Transparent;
         CompactCardIcon.StrokeDashArray = null; CompactCardIcon.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, null); CompactCardIcon.StrokeDashOffset = 0;
         CompactCardGhostIcon.BeginAnimation(OpacityProperty, null); CompactCardGhostIcon.Opacity = 0;
         CompactCardAction.Visibility = Visibility.Collapsed;
         NoticeQueueCount.Text = ""; NoticeLifetime.Visibility = Visibility.Collapsed;
         NoticeLifetimeScale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null); noticeLifetimeClock = null;
-        compactNotificationWidth = 360; compactNoticeSignature = "iphone-usb";
-        if (!deviceNoticeTimer.IsEnabled && !deviceNoticePaused) deviceNoticeTimer.Start();
+        compactNotificationWidth = deviceNoticeVpn?440:360; compactNoticeSignature = deviceNoticeVpn?"vpn-state":"iphone-usb";
+        if (!deviceNoticeTimer.IsEnabled && !deviceNoticePaused&&!deviceNoticeVpn) deviceNoticeTimer.Start();
     }
 
     private void StopDeviceNotices()
     {
+        StopVpnNotices();
         usbPoll.Stop(); usbDebounce.Stop(); deviceNoticeTimer.Stop(); usbCancellation.Cancel();
         usbCancellation.Dispose();
     }

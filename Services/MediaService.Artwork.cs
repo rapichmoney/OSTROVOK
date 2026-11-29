@@ -6,12 +6,13 @@ namespace DesktopIsland.Services;
 
 public sealed partial class MediaService
 {
-    private static readonly HttpClient artworkHttp = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly HttpClient artworkHttp = new(new SocketsHttpHandler{ConnectTimeout=TimeSpan.FromSeconds(3),PooledConnectionLifetime=TimeSpan.FromMinutes(2)}) { Timeout = TimeSpan.FromSeconds(8) };
     private string requestedArtwork = "";
     private string artworkOwner = "", completedNativeArtwork = "";
     private long artworkRevision, nextArtworkRetry;
     private int artworkFailures;
     private bool nativeArtworkLoading;
+    internal string ArtworkError {get;private set;}="";
     private CancellationTokenSource? artworkCancellation;
     internal Func<Uri, CancellationToken, Task<byte[]>> FetchArtwork { get; set; } = (uri, token) => artworkHttp.GetByteArrayAsync(uri, token);
     internal Func<long> ArtworkNow { get; set; } = () => Environment.TickCount64;
@@ -25,7 +26,7 @@ public sealed partial class MediaService
         nextArtworkRetry = 0; artworkFailures = 0;
         Artwork = null; ArtworkReady = true;
     }
-    private bool PreferNativeArtwork => Source == "ru.yandex.desktop.music" && lastNativeState is { } state && state.TrackId == nativeTrackId && state.Title == Title && state.Artist == Artist && ValidNativeArtwork(state.ArtworkUrl);
+    private bool PreferNativeArtwork => Source == "ru.yandex.desktop.music" && lastNativeState is { } state && state.TrackId == nativeTrackId && state.Title == Title && state.Artist == Artist && ValidNativeArtwork(state.ArtworkUrl) && (completedNativeArtwork.Length>0||nativeArtworkLoading||artworkFailures==0);
     private static bool ValidNativeArtwork(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https" && uri.Host.EndsWith(".yandex.net", StringComparison.OrdinalIgnoreCase);
     private async void LoadYouTubeArtwork(string id)
     {
@@ -51,7 +52,6 @@ public sealed partial class MediaService
         var token = artworkCancellation.Token;
         long revision = ++artworkRevision;
         requestedArtwork = request;
-        if (completedNativeArtwork.Length == 0) Artwork = null;
         nativeArtworkLoading = true;
         bool current() => !disposed && revision == artworkRevision && requestedArtwork == request && artworkOwner == owner && Source == "ru.yandex.desktop.music" && nativeTrackId == state.TrackId && Title == state.Title && Artist == state.Artist;
         try
@@ -60,13 +60,14 @@ public sealed partial class MediaService
             using var stream = new MemoryStream(bytes);
             var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.DecodePixelWidth = 240; image.StreamSource = stream; image.EndInit(); image.Freeze();
             if (!current()) return;
-            completedNativeArtwork = request; artworkFailures = 0;
+            completedNativeArtwork = request; artworkFailures = 0;ArtworkError="";
             Artwork = image; ArtworkReady = true; Updated?.Invoke();
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or InvalidOperationException or NotSupportedException or ArgumentException)
         {
             if (current())
             {
+                ArtworkError=ex.GetType().Name+(ex is HttpRequestException httpError?" "+httpError.StatusCode:"");
                 nextArtworkRetry = ArtworkNow() + Math.Min(30000, 2000 * (1 << Math.Min(4, artworkFailures++)));
                 ArtworkReady = true; Updated?.Invoke();
             }

@@ -11,9 +11,18 @@ public partial class MainWindow
     private double heldWindowWidth, heldWindowHeight, heldContentScale = 1;
     private int trackVisualRevision;
     private string CurrentVisualKey => media.Source + "\n" + media.Title + "\n" + media.Artist;
+    private void RefreshLoadingShapes()
+    {
+        bool visible=media.Available&&Navigation.SelectedIndex==0;
+        bool metadataLoading=!media.ArtworkReady||trackVisualPending;
+        SkeletonLoading.Set(ArtworkViewport,visible&&!media.ArtworkReady&&Artwork.Source==null,"art");
+        SkeletonLoading.Set(TrackTitle,visible&&metadataLoading&&string.IsNullOrWhiteSpace(media.Title),"title");
+        SkeletonLoading.Set(TrackArtist,visible&&metadataLoading&&string.IsNullOrWhiteSpace(media.Artist),"artist");
+        SkeletonLoading.Set(LyricsScroll,visible&&lyricsLoading&&lyricViews.Count==0,"lyrics");
+    }
     private void BeginTrackVisualHold(string key, bool verification = false)
     {
-        if ((!verification && App.VerificationMode) || !IsLoaded || HasCompactNotification || Shell.ActualWidth < 1 || Shell.ActualHeight < 1) return;
+        if ((!verification && IsolatedMode) || !IsLoaded || HasCompactNotification || Shell.ActualWidth < 1 || Shell.ActualHeight < 1) return;
         if (!trackVisualPending)
         {
             heldWindowWidth = Width; heldWindowHeight = Height; heldContentScale = ExpandedUiScale;

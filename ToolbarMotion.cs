@@ -8,12 +8,14 @@ public partial class MainWindow
 {
     private int animatedTab = -1;
     private string animatedCaption = "", animatedFont = "";
+    private double ToolbarIconWidth=>toolbar.Count(x=>TabEnabled(x.Key))>8?22:26;
     private void AnimateToolbarSelection()
     {
         if (!IsLoaded || !TopNavigation.IsVisible) return;
         int selected = Navigation.SelectedIndex;
         if (!toolbar.ContainsKey(selected)) { ToolbarIndicator.Visibility = Visibility.Collapsed; return; }
-        bool changed = animatedTab != selected || animatedCaption != toolbar[selected].Label.Text || animatedFont != FontFamily.Source;
+        bool changed = toolbarStructureChanged || animatedTab != selected || animatedCaption != toolbar[selected].Label.Text || animatedFont != FontFamily.Source;
+        toolbarStructureChanged=false;
         animatedCaption = toolbar[selected].Label.Text; animatedFont = FontFamily.Source;
         int previous = animatedTab; animatedTab = selected;
         double targetX = Math.Max(TopNavigation.Margin.Left, TopNavigation.TranslatePoint(new Point(0, 0), ToolbarIndicatorLayer).X);
@@ -23,20 +25,20 @@ public partial class MainWindow
         var palette = CompactMaterialColors();
         ToolbarIndicator.Background = new SolidColorBrush(Color.FromRgb((byte)(palette.Top.R * .7 + 255 * .12), (byte)(palette.Top.G * .7 + 255 * .12), (byte)(palette.Top.B * .7 + 255 * .12)));
         ToolbarIndicator.BorderBrush = new SolidColorBrush(Color.FromArgb(90, palette.Rim.R, palette.Rim.G, palette.Rim.B));
-        double selectedWidth = 26;
+        double selectedWidth = ToolbarIconWidth;
         foreach (var (index, item) in toolbar.Where(x => TabEnabled(x.Key)))
         {
             var label = item.Label; var button = item.Button;
             if (index == selected) label.Visibility = Visibility.Visible;
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double width = index == selected ? 26 + 8 + label.DesiredSize.Width : 26;
+            double width = index == selected ? ToolbarIconWidth + 8 + label.DesiredSize.Width : ToolbarIconWidth;
             if (index == selected) selectedWidth = width;
             if (toolbar.Keys.Where(TabEnabled).TakeWhile(x => x != selected).Contains(index)) targetX += width;
             button.HorizontalContentAlignment = HorizontalAlignment.Left; button.ClipToBounds = true;
             button.BorderThickness = new Thickness(0); button.Background = Brushes.Transparent;
             Motion.RefreshButtonBackground(button);
             if (index == selected) { label.Visibility = Visibility.Visible; label.Opacity = 1; }
-            if (changed)
+            if (changed&&!tabVisibilityMoving.Contains(index))
             {
                 if (double.IsNaN(button.Width)) button.Width = button.ActualWidth;
                 Motion.Tween(button, WidthProperty, width, previous < 0 ? 0 : duration, completed: () =>

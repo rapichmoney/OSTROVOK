@@ -16,7 +16,7 @@ public partial class MainWindow
         Directory.CreateDirectory(output);
         try
         {
-            timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); Pin.IsChecked = true;
+            timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); settings.Pinned = true; Pin.IsChecked = true;
             Motion.VerificationOverride = true; settings.InterfaceFont = InterfaceFonts.Aminahs;
             var immediate = new Border { Opacity = .8 };
             Motion.Tween(immediate, OpacityProperty, .1, 300);
@@ -54,6 +54,10 @@ public partial class MainWindow
             Check("word transition first frame retains previous marker position", !markerBefore.IsEmpty && Math.Abs(lyricFills[0].MarkerBounds.Left - markerBefore.Left) < 1);
             await Task.Delay(150); Capture(Path.Combine(output, "read-along-word-after.png"));
             Check("source word transition reaches the next word", lyricFills[0].MarkerBounds.Left > markerBefore.Left + 2 && lyricFills[0].TimingFrame?.Start == 6);
+            Check("Read Along word capsule stays within a compact height",lyricFills[0].MarkerBounds.Height<=lyricViews[0].FontSize*1.25+.1);
+            await Task.Delay(160);int settledRenders=lyricFills[0].RenderCount;
+            for(int i=0;i<20;i++){UpdateExpandedLyricProgress(.95);await Task.Delay(16);}
+            Check("Read Along does not redraw unchanged words every frame",lyricFills[0].RenderCount-settledRenders<=2,"extra renders="+(lyricFills[0].RenderCount-settledRenders));
             settings.ReadAlongAdjustment = .4;
             UpdateLyricPosition(2.8);
             Check("word offset applies across line boundaries", currentLyricIndex == 1);
@@ -125,8 +129,17 @@ public partial class MainWindow
             Check("hidden tabs are absent from toolbar", toolbar.Where(x => settings.HiddenTabs.Contains(x.Key)).All(x => x.Value.Button.Visibility == Visibility.Collapsed));
             Navigation.SelectedIndex = 3; await Task.Delay(100);
             Check("hidden tabs cannot become active", Navigation.SelectedIndex == 0);
-            settings.HiddenTabs = []; ApplyTabVisibility(); await Task.Delay(520);
+            settings.HiddenTabs = []; ApplyTabVisibility();
+            Check("restored tabs begin by opening a space in the toolbar",toolbar[1].Button.Visibility==Visibility.Visible&&toolbar[1].Button.Width<1);
+            await Task.Delay(120);
+            Check("restored tabs pass through intermediate width and vertical position",toolbar[1].Button.Width>0&&toolbar[1].Button.Width<ToolbarIconWidth&&toolbar[1].Button.RenderTransform is TranslateTransform insertion&&insertion.Y<0);
+            await Task.Delay(400);
             Check("restoring tabs restores navigation", toolbar.Values.All(x => x.Button.Visibility == Visibility.Visible));
+            Check("restoring every tool also restores its toolbar icon",CustomTabs.All(x=>toolbar.ContainsKey(x.Id)));
+            ChooseAudioOutput(AudioOutputButton,new RoutedEventArgs());await Task.Delay(500);
+            var outputMenu=ContextMenuService.GetContextMenu(AudioOutputButton);
+            Check("audio output picker exposes available devices and a settings fallback",outputMenu is {IsOpen:true}&&outputMenu.Items.OfType<MenuItem>().Any(x=>x.IsCheckable)&&outputMenu.Items.OfType<MenuItem>().Any(x=>x.Header?.ToString()=="Настройки звука Windows"));
+            if(outputMenu!=null)outputMenu.IsOpen=false;
             SetExpanded(true); await AwaitShellAsync();
             double outgoingHeight = Height;
             SetExpanded(false);

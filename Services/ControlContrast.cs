@@ -4,6 +4,15 @@ namespace DesktopIsland.Services;
 
 internal static class ControlContrast
 {
+    internal static Color AccentFor(Color color)
+    {
+        double peak=Math.Max(1,(int)Math.Max(color.R,Math.Max(color.G,color.B)));
+        double minimum=Math.Min(color.R,Math.Min(color.G,color.B)),chroma=peak-minimum;
+        if(chroma<8)return Color.FromRgb(224,228,233);
+        double saturation=Math.Clamp(chroma/peak*1.3,.32,.45),floor=230*(1-saturation);
+        byte Channel(byte value)=>(byte)Math.Clamp(floor+(value-minimum)/chroma*(230-floor),0,255);
+        return Color.FromRgb(Channel(color.R),Channel(color.G),Channel(color.B));
+    }
     internal static double Ratio(Color a, Color b)
     {
         static double L(Color color)

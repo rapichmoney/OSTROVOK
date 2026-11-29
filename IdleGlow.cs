@@ -11,7 +11,7 @@ public partial class MainWindow
     private IdleGlowWindow? idleGlow;
     private void InitializeIdleGlow()
     {
-        if (App.VerificationMode) return;
+        if (IsolatedMode) return;
         LocationChanged += (_, _) => UpdateIdleGlow();
         SizeChanged += (_, _) => UpdateIdleGlow();
         IsVisibleChanged += (_, _) => UpdateIdleGlow();
@@ -19,8 +19,8 @@ public partial class MainWindow
     }
     private void UpdateIdleGlow()
     {
-        if (App.VerificationMode || !IsLoaded || handle == IntPtr.Zero) return;
-        bool visible = !closing && !hiding && Opacity > .99 && IsVisible && !expanded && !shellMoving && settings.IdleGlow && !(preferences?.IsVisible == true && preferences.WindowState != WindowState.Minimized);
+        if (IsolatedMode || !IsLoaded || handle == IntPtr.Zero) return;
+        bool visible = !closing && !hiding && !draggingWindow && Opacity > .99 && IsVisible && !expanded && !shellMoving && settings.IdleGlow && !(preferences?.IsVisible == true && preferences.WindowState != WindowState.Minimized) && !(welcome?.IsVisible == true && welcome.WindowState != WindowState.Minimized);
         if (!visible) { idleGlow?.Hide(); return; }
         idleGlow ??= new IdleGlowWindow { Owner = this };
         idleGlow.Follow(this);
@@ -31,7 +31,7 @@ public partial class MainWindow
 internal sealed class IdleGlowWindow : Window
 {
     private readonly Grid surface = new();
-    private readonly Border halo = new() { Background = Brushes.White, CornerRadius = new CornerRadius(22), Margin = new Thickness(20), Effect = new DropShadowEffect { Color = Colors.White, ShadowDepth = 0, BlurRadius = 22, Opacity = .68 } };
+    private readonly Border halo = new() { Background = Brushes.White, CornerRadius = new CornerRadius(22), Margin = new Thickness(20), Effect = new DropShadowEffect { Color = Colors.White, ShadowDepth = 0, BlurRadius = 12, Opacity = .16 } };
     public IdleGlowWindow()
     {
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;

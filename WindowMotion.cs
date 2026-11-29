@@ -27,7 +27,7 @@ public partial class MainWindow
         double targetTop = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - targetHeight));
         expanded = value;
         if (value) StopCompactTransition();
-        HeaderRow.Height = new GridLength(value ? 64 : HasCompactNotification ? 62 : 34);
+        HeaderRow.Height = new GridLength(value ? 64 : HasCompactNotification ? CompactNoticeRowHeight : 34);
         compactNoticeGeometryActive = HasCompactNotification;
         MoveHandle.Visibility = HeightHandle.Visibility = ExpandedWidthHandle.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
         CompactLeftHandle.Visibility = CompactRightHandle.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
@@ -102,7 +102,7 @@ public partial class MainWindow
         ClearCollapseFrame();
         if (!value)
         {
-            HeaderRow.Height = new GridLength(HasCompactNotification ? 62 : 34);
+            HeaderRow.Height = new GridLength(HasCompactNotification ? CompactNoticeRowHeight : 34);
             TopNavigation.Visibility = ToolbarIndicatorLayer.Visibility = Visibility.Collapsed;
             UpdateCompactNotification(false);
             Motion.ClearContentMotion(HasCompactNotification ? (FrameworkElement)CompactCard : Header);

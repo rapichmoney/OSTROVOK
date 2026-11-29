@@ -262,6 +262,7 @@ internal sealed partial class SettingsWindow : Window
                 Action(content, "Проверить обновления", async () => { await island.CheckAppUpdatesAsync(true); BuildPage(); });
                 if (island.UpdateStatus.StartsWith("Доступна", StringComparison.Ordinal)) Action(content, "Скачать и установить", async () => await island.InstallAppUpdateAsync());
                 Section(content, "Версия"); Hint(content, "OSTROVOK " + typeof(App).Assembly.GetName().Version!.ToString(3) + " · Windows x64");
+                Action(content, "Знакомство с OSTROVOK", () => { Hide(); island.ShowWelcome(); });
                 Hint(content, "Код приложения написан отдельно. Данные и настройки Dyland не импортируются.");
                 Section(content, "Журнал и сбои");
                 Hint(content, "Журнал работы и отчёты о сбоях сохраняются только на этом ПК. Автоотправки нет.");

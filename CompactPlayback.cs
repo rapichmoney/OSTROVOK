@@ -5,10 +5,21 @@ namespace DesktopIsland;
 
 public partial class MainWindow
 {
+    private readonly Services.LoopbackAudio surfaceAudio=new();
+    private long audioVisualAt;
+    private void UpdateAudioVisualization()
+    {
+        long now=Environment.TickCount64;double dt=Math.Clamp((now-audioVisualAt)/1000d,0,.05);audioVisualAt=now;
+        bool active=Motion.Enabled&&IsVisible&&!closing&&!hiding&&!draggingWindow&&!expanded&&Header.IsVisible&&media.Playing&&!IsolatedMode;
+        surfaceAudio.SetActive(active);
+        if(active&&surfaceAudio.Ready)UpdateMeasuredEqualizer(surfaceAudio,dt);
+    }
     private string measuredCompactLine = "";
     private double measuredCompactLineWidth, measuredCompactDpi;
     private readonly RectangleGeometry compactLyricClip = new();
     private bool compactPlaybackPlaying, equalizerAnimating;
+    private Color? equalizerTint;
+    private bool equalizerMeasured;
     private string CompactTrackCaption => string.IsNullOrWhiteSpace(media.Artist) ? media.Title : media.Title + " · " + media.Artist;
     private bool HasTimedCompactLyrics => !IsTrackIntroduction && settings.LyricsOnCompact && !settings.MiniMode && lyricsResult?.Synced == true && currentLyricIndex >= 0 && currentLyricIndex < lyricsResult.Lines.Length && !string.IsNullOrWhiteSpace(lyricsResult.Lines[currentLyricIndex].Text);
 
@@ -26,6 +37,7 @@ public partial class MainWindow
         IdleClockDial.Visibility = Visibility.Collapsed;
         CompactArtwork.Source = artwork;
         UpdateArtworkMaterial(active, artwork);
+        UpdateEqualizerTint();
         CompactTrack.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
         CompactTrack.Foreground = (Brush)FindResource(active && HasTimedCompactLyrics ? "Muted" : active ? "Ink" : "Secondary");
         if (active)
@@ -40,6 +52,8 @@ public partial class MainWindow
 
     private void UpdateCompactEqualizer()
     {
+        if(equalizerMeasured&&surfaceAudio.Ready&&compactPlaybackPlaying&&Header.IsVisible&&!expanded)return;
+        equalizerMeasured=false;
         bool animate = compactPlaybackPlaying && Header.IsVisible && !expanded && !closing && Motion.Enabled;
         if (animate == equalizerAnimating) return;
         equalizerAnimating = animate;
@@ -60,8 +74,34 @@ public partial class MainWindow
         }
     }
 
+    private void UpdateEqualizerTint()
+    {
+        var target=artworkColor is Color color?Services.ControlContrast.AccentFor(color):Color.FromRgb(224,228,233);
+        if(equalizerTint==target)return;equalizerTint=target;
+        foreach(var bar in CompactPlaybackBars.Children.OfType<System.Windows.Shapes.Rectangle>())
+        {
+            if(bar.Fill is not SolidColorBrush brush||brush.IsFrozen){brush=new SolidColorBrush((bar.Fill as SolidColorBrush)?.Color??target);bar.Fill=brush;}
+            PolishedMotion.Color(brush,target,650);
+        }
+    }
+
+    private void UpdateMeasuredEqualizer(Services.LoopbackAudio source,double dt)
+    {
+        int index=0;
+        foreach(var bar in CompactPlaybackBars.Children.OfType<System.Windows.Shapes.Rectangle>())
+        {
+            var transform=(ScaleTransform)bar.RenderTransform;
+            if(!equalizerMeasured){double current=transform.ScaleY;transform.BeginAnimation(ScaleTransform.ScaleYProperty,null);transform.ScaleY=current;}
+            double target=.13+source.Band(index++)*.87;
+            transform.ScaleY+=(target-transform.ScaleY)*(1-Math.Exp(-dt*18));
+        }
+        equalizerMeasured=true;equalizerAnimating=false;
+    }
+
     private void RenderCompactLyrics(object? sender, EventArgs e)
     {
+        UpdateAudioVisualization();
+        if(draggingWindow)return;
         UpdateTrackIntroduction();
         if (!expanded && Header.IsVisible && CompactClockGroup.IsVisible) UpdateIdleClockHands(DateTime.Now);
         if (!closing && expanded && Navigation.SelectedIndex == 0 && media.Available && lyricsResult?.Synced == true)
@@ -99,7 +139,6 @@ public partial class MainWindow
             CompactLyricFill.Visibility = Visibility.Collapsed; CompactTrack.Opacity = 0;
             var frame = Services.ReadAlongTiming.At(line, end, time);
             compactReadAlong.ReadAlong = true; compactReadAlong.TimingFrame = frame; compactReadAlong.WordPosition = frame.Position;
-            compactReadAlong.Progress = end > line.Seconds ? (time - line.Seconds) / (end - line.Seconds) : 1;
             compactReadAlong.ToolTip = line.Words?.Length > 0 ? "Read Along: метки слов из источника" : "Read Along: приблизительно по таймкодам строки";
             compactReadAlong.Visibility = Visibility.Visible; return;
         }

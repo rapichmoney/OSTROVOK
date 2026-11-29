@@ -67,6 +67,7 @@ public partial class MainWindow
     }
     private async void RateYandexTrack(object sender, System.Windows.RoutedEventArgs e)
     {
+        if (demonstration) { WelcomeExampleCommand((sender as System.Windows.Controls.Button)?.Tag as string ?? "like"); return; }
         if (!IsYandexSelected || ratingYandex || yandexPlayback == null) return;
         string? command = (sender as System.Windows.Controls.Button)?.Tag as string;
         if (command is not ("like" or "dislike")) return;

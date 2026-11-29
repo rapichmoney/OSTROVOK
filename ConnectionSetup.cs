@@ -10,7 +10,8 @@ public partial class MainWindow
     internal string ConnectionSummary => connectionSummary;
     internal async Task AutoConnectAsync(bool manual)
     {
-        if (App.VerificationMode || settingUp || closing || (!manual && !settings.AutoSetup)) return;
+        if (IsolatedMode || settingUp || closing || (!manual && !settings.AutoSetup)) return;
+        if (!manual && firstWelcomePending) return;
         settingUp = true;
         try
         {

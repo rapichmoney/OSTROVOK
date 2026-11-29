@@ -46,10 +46,13 @@ public partial class MainWindow
         AddTab(1, "Файлы", "M 2,6 L 10,6 L 12,9 L 22,9 L 22,21 L 2,21 Z");
         AddTab(2, "Буфер", "M 8,4 L 5,4 L 5,22 L 21,22 L 21,4 L 18,4 M 9,2 L 17,2 L 17,6 L 9,6 Z");
         AddTab(3, "Заметки", "M 4,20 L 6,14 L 17,3 L 21,7 L 10,18 Z M 15,5 L 19,9");
+        AddTab(4, "Задачи", "M 3,6 L 5,8 L 9,3 M 12,6 L 22,6 M 3,16 L 5,18 L 9,13 M 12,16 L 22,16");
         AddTab(5, "Календарь", "M 3,5 L 21,5 L 21,22 L 3,22 Z M 3,10 L 21,10 M 7,2 L 7,7 M 17,2 L 17,7");
         AddTab(10, "Погода", "M 6,18 C 0,18 0,10 6,10 C 7,2 17,2 18,10 C 25,10 25,18 18,18 Z");
         AddTab(8, "События", "M 12,2 A 10,10 0 1 0 12,22 A 10,10 0 1 0 12,2 M 7,9 L 17,9 M 7,14 L 14,14");
         AddTab(7, "Монитор", "M 2,3 L 22,3 L 22,19 L 2,19 Z M 8,22 L 16,22 M 5,13 L 8,13 L 10,7 L 14,16 L 16,11 L 19,11");
+        AddTab(6, "Загрузки", "M 12,2 L 12,16 M 7,11 L 12,16 L 17,11 M 3,17 L 3,22 L 21,22 L 21,17");
+        AddTab(11, "Уведомления", "M 5,16 L 5,10 A 7,7 0 0 1 19,10 L 19,16 L 22,19 L 2,19 Z M 9,22 L 15,22");
         var more = IconButton("Разделы", "M 3,3 L 9,3 L 9,9 L 3,9 Z M 15,3 L 21,3 L 21,9 L 15,9 Z M 3,15 L 9,15 L 9,21 L 3,21 Z M 15,15 L 21,15 L 21,21 L 15,21 Z", false);
         sectionsButton = more; sectionsLabel = null;
         more.Click += (_, _) =>
@@ -67,7 +70,16 @@ public partial class MainWindow
             more.ContextMenu = menu; menu.PlacementTarget = more; menu.IsOpen = true;
         };
         var pin = IconButton("Закрепить раскрытый остров", "M 8,3 L 16,3 L 15,9 L 19,14 L 5,14 L 9,9 Z M 12,14 L 12,23", false);
-        pin.Click += (_, _) => { Pin.IsChecked = Pin.IsChecked != true; settings.Pinned = Pin.IsChecked == true; SaveSettings(); };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(pin,"PinExpanded");
+        pin.Click += (_, _) => {
+            Pin.IsChecked = Pin.IsChecked != true; settings.Pinned = Pin.IsChecked == true; SaveSettings();
+            pin.Background=settings.Pinned?(Brush)FindResource("SelectionSurface"):Brushes.Transparent;
+            Motion.RefreshButtonBackground(pin);
+            System.Windows.Automation.AutomationProperties.SetItemStatus(pin,settings.Pinned?"Закреплён":"Откреплён");
+            var spring=new CubicBezierEase(.34,1.56,.64,1);
+            if(pin.Content is System.Windows.Shapes.Path glyph){glyph.Stroke=(Brush)FindResource(settings.Pinned?"Accent":"Ink");var rotation=new RotateTransform(settings.Pinned?-18:18);glyph.RenderTransformOrigin=new Point(.5,.5);glyph.RenderTransform=rotation;Motion.Tween(rotation,RotateTransform.AngleProperty,0,380,easingOverride:spring);}
+            var press=new ScaleTransform(.82,.82);pin.RenderTransformOrigin=new Point(.5,.5);pin.RenderTransform=press;Motion.Tween(press,ScaleTransform.ScaleXProperty,1,380,easingOverride:spring);Motion.Tween(press,ScaleTransform.ScaleYProperty,1,380,easingOverride:spring);
+        };
         DockPanel.SetDock(pin, Dock.Right); TopNavigation.Children.Add(pin);
         var gear = IconButton("Настройки", "M 9,2 L 15,2 L 16,6 L 20,8 L 23,12 L 20,16 L 16,18 L 15,22 L 9,22 L 8,18 L 4,16 L 1,12 L 4,8 L 8,6 Z M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8", false);
         if (gear.Content is System.Windows.Shapes.Path cog)
@@ -110,7 +122,7 @@ public partial class MainWindow
     private void AddTab(int index, string title, string geometry)
     {
         var button = IconButton(title, geometry, false); var icon = (System.Windows.Shapes.Path)button.Content;
-        button.Content = null;
+        button.Content = null; button.MinWidth=22; button.Padding=new Thickness(4,8,4,8);
         var label = new TextBlock { Text = title, FontSize = 12, FontWeight = FontWeights.Medium, Margin = new Thickness(8, 0, 0, 0), Visibility = Visibility.Visible, VerticalAlignment = VerticalAlignment.Center };
         var stack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; stack.Children.Add(icon); stack.Children.Add(label); button.Content = stack;
         button.Click += (_, _) => Navigation.SelectedIndex = index;
@@ -160,9 +172,9 @@ public partial class MainWindow
             var colors = CompactMaterialColors();
             Shell.Background = new LinearGradientBrush(new GradientStopCollection
             {
-                new(colors.Top, 0), new(colors.Middle, .32), new(colors.Bottom, 1)
+                new(colors.Top, 0), new(colors.Middle, .12), new(colors.Bottom, 1)
             }, new Point(0, 0), new Point(0, 1));
-            Shell.BorderBrush = new LinearGradientBrush(colors.Rim, Color.FromRgb(54, 56, 61), new Point(0, 0), new Point(0, 1));
+            Shell.BorderBrush = new LinearGradientBrush(new GradientStopCollection{new(Color.FromArgb(155,colors.Rim.R,colors.Rim.G,colors.Rim.B),0),new(Color.FromArgb(70,colors.Rim.R,colors.Rim.G,colors.Rim.B),.2),new(Color.FromArgb(45,54,56,61),1)},new Point(0,0),new Point(0,1));
             Shell.BorderThickness = new Thickness(1);
             Shell.CornerRadius = new CornerRadius(22);
         }
@@ -172,7 +184,7 @@ public partial class MainWindow
             bool colored = paletteActive && settings.ArtworkTint && artworkColor != null;
             Color top = colored ? tint.Top : Color.FromRgb(33, 36, 40);
             Color middle = colored ? Color.FromRgb((byte)((tint.Middle.R + 24) / 2), (byte)((tint.Middle.G + 26) / 2), (byte)((tint.Middle.B + 29) / 2)) : Color.FromRgb(24, 26, 29);
-            Shell.Background = new LinearGradientBrush(new GradientStopCollection { new(top, 0), new(middle, .58), new(Color.FromRgb(21, 23, 26), 1) }, new Point(0, 0), new Point(0, 1));
+            Shell.Background = new LinearGradientBrush(new GradientStopCollection { new(top, 0), new(middle, .58), new(colored ? tint.Bottom : Color.FromRgb(21, 23, 26), 1) }, new Point(0, 0), new Point(0, 1));
             Shell.BorderBrush = new SolidColorBrush(Color.FromRgb(54, 59, 67));
         }
         UpdateControlContrast();
@@ -190,6 +202,7 @@ public partial class MainWindow
     }
     private void RefreshIdleContent()
     {
+        if(draggingWindow)return;
         bool wasActive = compactMusicActive;
         compactMusicActive = pausePresentation.IsActive(media.Available && !string.IsNullOrWhiteSpace(media.Title), media.Playing, Environment.TickCount64);
         if (!compactMusicActive) { stableMusicWidth.Resolve(0, 0, false); CancelTrackVisualHold(); }
@@ -204,7 +217,7 @@ public partial class MainWindow
         string compactText = compactMusicActive && !settings.MiniMode ? CompactTrackCaption : "";
         if (compactMusicActive && settings.LyricsOnCompact && HasTimedCompactLyrics && !settings.MiniMode)
             compactText = lyricsResult!.Lines[currentLyricIndex].Text;
-        UpdateCompactText(compactText);
+        UpdateCompactText(compactText,compactMusicActive&&!settings.MiniMode&&!HasTimedCompactLyrics);
         CompactWeather.Text = forecast != null ? $"{forecast.Temperature:0}°" : "";
         CompactWeather.Visibility = settings.ShowWeather && !settings.MiniMode && forecast != null ? Visibility.Visible : Visibility.Collapsed;
         CompactWeatherGroup.Visibility = CompactWeather.Visibility;
@@ -279,7 +292,7 @@ public partial class MainWindow
     internal void ShowDataFolder() => OpenDataFolder(this, new RoutedEventArgs());
     internal void ShowDiagnosticsFolder()
     {
-        if (App.VerificationMode) return;
+        if (IsolatedMode) return;
         try
         {
             string folder = App.Diagnostics?.Root ?? DiagnosticLog.DefaultRoot;

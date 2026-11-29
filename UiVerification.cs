@@ -49,7 +49,8 @@ public partial class MainWindow
             Check("window animation clocks released", !HasAnimatedProperties);
             Check("only current toolbar tab shows a caption", toolbar.All(x => x.Value.Label.Visibility == (x.Key == Navigation.SelectedIndex ? Visibility.Visible : Visibility.Collapsed)));
             Check("captioned toolbar fits window", TopNavigation.ActualWidth <= Shell.ActualWidth - 28);
-            Check("header exposes eight tabs and three utility actions", toolbar.Count == 8 && TopNavigation.Children.OfType<System.Windows.Controls.Button>().Count() == 11);
+            Check("header exposes all configurable tabs and three utility actions",toolbar.Count==CustomTabs.Length+1&&TopNavigation.Children.OfType<System.Windows.Controls.Button>().Count()==CustomTabs.Length+4);
+            Check("every enabled toolbar icon fits inside the navigation row",toolbar.Values.Where(x=>x.Button.IsVisible).All(x=>x.Button.ActualWidth>=ToolbarIconWidth-.5&&x.Button.TranslatePoint(new Point(),TopNavigation).X+x.Button.ActualWidth<=TopNavigation.ActualWidth+.5));
             Navigation.SelectedIndex = 0; UpdateToolbar();
             Check("selected tab uses current island palette", ToolbarIndicator.Visibility == Visibility.Visible && ToolbarIndicator.Background is SolidColorBrush selectedTab && selectedTab.Color.A == 255);
             toolbar[0].Button.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.Controls.Control.MouseDoubleClickEvent });
@@ -385,7 +386,7 @@ public partial class MainWindow
             var tintedMaterial = CompactMaterialColors();
             Check("compact material follows warm artwork while keeping white text readable", tintedMaterial.Top.R > tintedMaterial.Top.B && ContrastRatio(tintedMaterial.Top, Color.FromRgb(240, 241, 243)) >= 4.5);
             settings.ArtworkTint = false; UpdateArtworkMaterial(true, Artwork.Source);
-            Check("artwork tint can be disabled without changing player state", CompactMaterialColors().Top == Color.FromRgb(64, 64, 66) && CompactArtworkFrame.IsVisible);
+            Check("artwork tint can be disabled without changing player state", CompactMaterialColors().Top == Color.FromRgb(39, 40, 42) && CompactArtworkFrame.IsVisible);
             settings.ArtworkTint = true; UpdateArtworkMaterial(true, Artwork.Source); await Task.Delay(350);
             Capture(Path.Combine(output, "compact-karaoke.png"));
             pausePresentation.IsActive(true, true, Environment.TickCount64);
@@ -429,11 +430,13 @@ public partial class MainWindow
             Check("ready lyrics finish loading without hiding island", !trackVisualPending && TrackVisualSnapshot.Source == null && Shell.Opacity == 1);
             ShowLyrics(new Services.LyricsResult("Интро", [new Services.LyricLine(10, "Первая строка")]), "Интро"); UpdateLyricPosition(0); RefreshIdleContent();
             Check("intro shows track title and artist before first timed line", CompactTrack.Text == CompactTrackCaption && CompactTrack.Text.Contains(media.Artist) && !HasTimedCompactLyrics);
+            Check("compact caption keeps the artist in a separate muted text run",compactCaptionStyled&&CompactTrack.Inlines.LastInline is System.Windows.Documents.Run artistRun&&artistRun.Text==" · "+media.Artist&&Math.Abs(artistRun.Foreground.Opacity-.42)<.001);
             ShowLyrics(new Services.LyricsResult("Пустое интро", [new Services.LyricLine(0, ""), new Services.LyricLine(10, "Первая строка")]), "Пустое интро"); UpdateLyricPosition(1); RefreshIdleContent();
             Check("empty timed line keeps track caption visible", CompactTrack.Text == CompactTrackCaption && !HasTimedCompactLyrics);
             await Task.Delay(1050); UpdateTrackIntroduction();
             UpdateLyricPosition(11); RefreshIdleContent();
             Check("first sung line replaces caption when its time arrives", CompactTrack.Text == "Первая строка" && HasTimedCompactLyrics);
+            Check("timed lyrics clear the artist-specific text styling",!compactCaptionStyled&&CompactTrack.Inlines.Count==1);
             typeof(Services.MediaService).GetProperty(nameof(media.Title))!.SetValue(media, originalTitle);
             CancelTrackVisualHold();
             SetExpanded(true); await AwaitShellAsync(); LayoutSyntheticPlayer();
@@ -529,7 +532,7 @@ public partial class MainWindow
             SetExpanded(false); await AwaitShellAsync();
             Check("Telegram uses two-line compact card without track overlap", CompactCard.IsVisible && CompactCardTitle.Text.Contains("Telegram") && Header.Visibility == Visibility.Collapsed && !CompactTelegramHost.IsVisible && CompactTrack.Visibility == Visibility.Collapsed && Math.Abs(Height - CompactPresentationHeight) < .1);
             FlyTelegramPlane(); await Task.Delay(210);
-            Check("Telegram plane flies visibly across a separate overlay", planeFlying && FlyingTelegramPlane.IsVisible && FlyingTelegramPlane.RenderTransform is TransformGroup flight && flight.Children.OfType<TranslateTransform>().Any(x => x.HasAnimatedProperties && x.X > 24) && flight.Children.OfType<RotateTransform>().Any(x => x.HasAnimatedProperties));
+            Check("Telegram uses the official logo without a flying overlay", !planeFlying && !FlyingTelegramPlane.IsVisible && CompactCardBrand.Source!=null);
             Capture(Path.Combine(output, "telegram-plane-in-flight.png"));
             await Task.Delay(1100);
             Check("Telegram plane lands and releases its animation clocks", !planeFlying && !FlyingTelegramPlane.IsVisible && ReferenceEquals(FlyingTelegramPlane.RenderTransform, Transform.Identity) && !CompactCardIcon.HasAnimatedProperties);

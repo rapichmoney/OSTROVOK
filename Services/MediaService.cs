@@ -7,6 +7,9 @@ namespace DesktopIsland.Services;
 
 public sealed partial class MediaService : IDisposable
 {
+    private readonly bool nativeOnly;
+    public MediaService() : this(false) { }
+    public MediaService(bool nativeOnly) { this.nativeOnly = nativeOnly; }
     private GlobalSystemMediaTransportControlsSessionManager? manager;
     private GlobalSystemMediaTransportControlsSession? session;
     private string lastTrack = "";
@@ -83,6 +86,7 @@ public sealed partial class MediaService : IDisposable
         }
     }
     public BitmapImage? Artwork { get; private set; }
+    internal void SetPreviewArtwork(BitmapImage? image) { Artwork = image; ArtworkReady = true; }
     public string? Error { get; private set; }
     public event Action? Updated;
     public IReadOnlyList<GlobalSystemMediaTransportControlsSession> Sessions { get; private set; } = [];
@@ -122,7 +126,7 @@ public sealed partial class MediaService : IDisposable
                 .ThenByDescending(x => x.Session.SourceAppUserModelId == Source)
                 .ThenByDescending(x => ReferenceEquals(x.Session, manager.GetCurrentSession()))
                 .Select(x => x.Session).FirstOrDefault();
-            var browserVideo = App.SelfTestMode || App.VerificationMode ? null : await YouTubeBrowserBridge.Shared.ReadAsync();
+            var browserVideo = nativeOnly || App.SelfTestMode || App.VerificationMode ? null : await YouTubeBrowserBridge.Shared.ReadAsync();
             if (revision != nativeRevision) { refreshPending = true; return; }
             bool nativeMusicPlaying = lastNativeState is { Playing: true } && Environment.TickCount64 - nativeMetadataAt < 8000;
             if (nativeMusicPlaying && Source != "ru.yandex.desktop.music" && !candidates.Any(x => x.Priority == 3 && x.Session.SourceAppUserModelId != "ru.yandex.desktop.music"))

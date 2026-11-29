@@ -1,10 +1,15 @@
-﻿# Сторонние компоненты
+# Сторонние компоненты
 
 - **DiscordRichPresence 1.6.1.70** — Copyright Lachee. MIT. [Исходный код и лицензия](https://github.com/Lachee/discord-rpc-csharp/blob/master/LICENSE).
+- **NAudio.Wasapi / NAudio.Core 2.4.0** — Copyright Mark Heath. MIT. [Исходный код](https://github.com/naudio/NAudio). Текст лицензии: `Licenses/NAudio-MIT.txt`.
 - **Newtonsoft.Json 13.0.1** — Copyright James Newton-King. MIT. [Лицензия](https://github.com/JamesNK/Newtonsoft.Json/blob/master/LICENSE.md).
 - **Aminahs Schoolbook Sans Serif Bd** — встроенный шрифт. Уведомление и текст лицензии находятся в `Assets/Fonts/OFL-Aminahs.txt` и включены в сборку.
 
 Тексты лицензий библиотек включены в папку `Licenses`.
+
+## Обложки учебного примера
+
+В знакомстве используются обложка GTA VI — Big Baby Tape из открытого плеера и обложка REVENGE — XXXTENTACION из [каталога Apple Music](https://music.apple.com/us/song/1274653781). Обложки принадлежат их правообладателям и не входят в лицензию MIT исходного кода. Аудиозаписи не включены.
 
 Названия Яндекс Музыки, Telegram и Discord принадлежат соответствующим владельцам.
 

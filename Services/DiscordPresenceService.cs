@@ -6,6 +6,7 @@ namespace DesktopIsland.Services;
 public sealed class DiscordPresenceService : IDisposable
 {
     public const string DefaultApplicationId = "1572368124349784084";
+    public const string ApplicationImage = "https://raw.githubusercontent.com/rapichmoney/OSTROVOK/main/Assets/Brand/ostrovok.png";
     private DiscordRpcClient? client;
     private string applicationId = "";
     private long updatedAt;
@@ -21,7 +22,7 @@ public sealed class DiscordPresenceService : IDisposable
     public static RichPresence CreatePresence(bool showTrack, bool available, bool playing, string title, string artist, double position, double duration, DateTime now, string artworkUrl = "", string trackUrl = "", bool video = false)
     {
         var presence = new RichPresence { Details = "OSTROVOK", State = "Остров в режиме покоя", Type = ActivityType.Playing };
-        presence.Assets = new Assets { LargeImageKey = "ostrovok", LargeImageText = "OSTROVOK · музыка и уведомления на Windows" };
+        presence.Assets = new Assets { LargeImageKey = ApplicationImage, LargeImageText = "OSTROVOK · музыка и уведомления на Windows",SmallImageKey=ApplicationImage,SmallImageText="OSTROVOK включён" };
         var github = new DiscordRPC.Button { Label = "GitHub", Url = "https://github.com/rapichmoney/OSTROVOK" };
         presence.Buttons = [github];
         if (available && showTrack)
@@ -32,8 +33,8 @@ public sealed class DiscordPresenceService : IDisposable
             bool validCover = Uri.TryCreate(artworkUrl, UriKind.Absolute, out var cover) && cover.Scheme == "https" && (cover.Host.EndsWith(".yandex.net", StringComparison.OrdinalIgnoreCase) || video && cover.Host == "i.ytimg.com" && System.Text.RegularExpressions.Regex.IsMatch(cover.AbsolutePath, "^/vi/[a-zA-Z0-9_-]{11}/hqdefault[.]jpg$")) && string.IsNullOrEmpty(cover.Query) && string.IsNullOrEmpty(cover.UserInfo);
             presence.Assets = new Assets
             {
-                LargeImageKey = validCover ? artworkUrl : "ostrovok", LargeImageText = Limit(title + " · " + artist),
-                SmallImageKey = validCover ? "ostrovok" : null, SmallImageText = validCover ? playing ? "Воспроизводится · OSTROVOK" : "На паузе · OSTROVOK" : null
+                LargeImageKey = validCover ? artworkUrl : ApplicationImage, LargeImageText = Limit(title + " · " + artist),
+                SmallImageKey = ApplicationImage, SmallImageText = playing ? "OSTROVOK · воспроизведение" : "OSTROVOK · на паузе"
             };
             if (Uri.TryCreate(trackUrl, UriKind.Absolute, out var page) && page.Scheme == "https" && page.Host == "music.yandex.ru" && page.AbsolutePath.StartsWith("/track/", StringComparison.Ordinal) && page.AbsolutePath[7..].Length > 0 && page.AbsolutePath[7..].All(char.IsAsciiDigit) && string.IsNullOrEmpty(page.Query) && string.IsNullOrEmpty(page.UserInfo))
                 presence.Buttons = [new DiscordRPC.Button { Label = "Открыть трек", Url = trackUrl }, github];

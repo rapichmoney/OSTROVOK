@@ -71,6 +71,7 @@
         <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
         <Path x:Name="CompactCardGhostIcon" Grid.RowSpan="2" Width="20" Height="20" Margin="2,0,0,0" HorizontalAlignment="Left" Stretch="Uniform" Stroke="{StaticResource Accent}" StrokeThickness="1.4" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False"/>
         <Path x:Name="CompactCardIcon" Grid.RowSpan="2" Width="20" Height="20" Margin="2,0,0,0" HorizontalAlignment="Left" Stretch="Uniform" Stroke="{StaticResource Accent}" StrokeThickness="1.4" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+        <local:UpdateProgressRing x:Name="UpdateRing" Grid.RowSpan="2" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
         <Image x:Name="CompactCardBrand" Grid.RowSpan="2" Width="28" Height="28" Margin="0,0,0,0" HorizontalAlignment="Left" Stretch="Uniform" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False"/>
         <TextBlock x:Name="CompactCardTitle" Grid.Column="1" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
         <TextBlock x:Name="CompactCardText" Grid.Row="1" Grid.Column="1" FontSize="13" Foreground="{StaticResource Secondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
@@ -191,7 +192,7 @@
                 </Grid>
                 <Grid Grid.Row="3" Margin="0,8,0,0">
   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-  <Button x:Name="MuteButton" Click="ToggleMute" Style="{StaticResource QuietButton}" Padding="0,6,12,6" AutomationProperties.Name="Выключить звук"><Path x:Name="VolumeGlyph" Data="M 2,8 L 7,8 L 13,3 L 13,21 L 7,16 L 2,16 Z M 17,7 C 21,10 21,14 17,17" Stroke="{StaticResource Secondary}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform"/></Button>
+  <StackPanel Orientation="Horizontal"><Button x:Name="MuteButton" Click="ToggleMute" Style="{StaticResource QuietButton}" Padding="0,6,3,6" AutomationProperties.Name="Выключить звук"><Path x:Name="VolumeGlyph" Data="M 2,8 L 7,8 L 13,3 L 13,21 L 7,16 L 2,16 Z M 17,7 C 21,10 21,14 17,17" Stroke="{StaticResource Secondary}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform"/></Button><Button Click="ChooseAudioOutput" Style="{StaticResource QuietButton}" Padding="4,8,8,8" AutomationProperties.Name="Устройство вывода звука" ToolTip="Переключить устройство вывода"><Path Data="M 2,4 L 6,8 L 10,4" Stroke="{StaticResource Secondary}" StrokeThickness="1.5" Width="10" Height="7" Stretch="Uniform"/></Button></StackPanel>
   <Slider x:Name="Volume" Grid.Column="1" Minimum="0" Maximum="100" ValueChanged="VolumeChanged" AutomationProperties.AutomationId="Volume"/>
   <TextBlock x:Name="VolumeText" Grid.Column="2" Margin="12,0,0,0" MinWidth="34" FontSize="11" Foreground="#929AA5" VerticalAlignment="Center" TextAlignment="Right"/>
 </Grid>
@@ -206,7 +207,7 @@
                   <TextBlock x:Name="HomeDate" Foreground="{StaticResource Secondary}" FontSize="12"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
-                  <Button Click="OpenSound" Background="Transparent" BorderThickness="0" Padding="0,6" HorizontalContentAlignment="Stretch" ToolTip="Настройки звука Windows">
+                  <Button x:Name="AudioOutputButton" Click="ChooseAudioOutput" Background="Transparent" BorderThickness="0" Padding="0,6" HorizontalContentAlignment="Stretch" ToolTip="Переключить устройство вывода" AutomationProperties.Name="Устройство вывода звука">
                     <TextBlock x:Name="AudioDeviceText" Text="Устройство вывода Windows" TextTrimming="CharacterEllipsis" MaxWidth="226" FontSize="12"/>
                   </Button>
                   <DockPanel>
@@ -575,7 +576,7 @@
           <TabItem>
             <Grid>
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-              <DockPanel><Button DockPanel.Dock="Right" Content="Источники" Click="OpenNotificationSettings"/><TextBlock Text="Уведомления" Style="{StaticResource Heading}" VerticalAlignment="Center"/></DockPanel>
+              <DockPanel><Button x:Name="NotificationSourcesButton" DockPanel.Dock="Right" Content="Источники" Click="OpenNotificationSettings"/><TextBlock Text="Уведомления" Style="{StaticResource Heading}" VerticalAlignment="Center"/></DockPanel>
               <TextBlock Grid.Row="1" Text="Новые уведомления Windows. История хранится до закрытия OSTROVOK." Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12" Margin="0,10,0,12"/>
               <ComboBox x:Name="NotificationFilter" Grid.Row="2" SelectionChanged="NotificationFilterChanged" Margin="0,0,0,12" AutomationProperties.Name="Источник уведомлений"/>
               <ListBox x:Name="NotificationList" Grid.Row="3" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.AutomationId="NotificationHistory">
@@ -586,7 +587,7 @@
                 </StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
               </ListBox>
               <TextBlock x:Name="NotificationEmpty" Grid.Row="3" Text="Новых уведомлений пока нет" Foreground="{StaticResource Muted}" TextWrapping="Wrap" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,20" IsHitTestVisible="False"/>
-              <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0"><Button Content="Открыть источник" Click="OpenSelectedNotification" Margin="0,0,8,0"/><Button Content="Очистить" Click="ClearNotificationHistory"/></StackPanel>
+              <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0"><Button Content="Открыть источник" Click="OpenSelectedNotification" Margin="0,0,8,0"/><Button x:Name="ClearNotificationHistoryButton" Content="Очистить" Click="ClearNotificationHistory"/></StackPanel>
             </Grid>
           </TabItem>
         </local:ContentPages>

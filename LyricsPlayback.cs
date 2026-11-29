@@ -33,15 +33,15 @@ public partial class MainWindow
         CompactTextContent.Children.Add(compactReadAlong);
         lyricTimer.Tick += (_, _) => UpdateLyricPosition(media.Position);
         lyricTimer.Start();
-        if (!App.VerificationMode) CompositionTarget.Rendering += RenderCompactLyrics;
+        if (!IsolatedMode) CompositionTarget.Rendering += RenderCompactLyrics;
         Header.IsVisibleChanged += (_, _) => UpdateCompactEqualizer();
-        LyricsScroll.IsVisibleChanged += (_, _) => QueueCurrentLyricScroll();
+        LyricsScroll.IsVisibleChanged += (_, _) => {QueueCurrentLyricScroll();RefreshLoadingShapes();};
         LyricsScroll.SizeChanged += (_, _) => QueueCurrentLyricScroll();
         InitializeLyricsInteraction();
     }
     private void RefreshTrackLyrics(bool force = false)
     {
-        if (App.VerificationMode && !force) return;
+        if (IsolatedMode && !force) return;
         if (media.IsVideo)
         {
             requestedLyricsKey = ""; ++lyricsRevision; lyricCancellation?.Cancel();
@@ -118,6 +118,7 @@ public partial class MainWindow
     {
         PrepareLyricsScrollForTrack();
         lyricsLoading = loading;
+        if(!loading)SkeletonLoading.Set(LyricsScroll,false,"lyrics");
         if (!loading) lyricsReadyVisualKey = CurrentVisualKey;
         LyricMotion.Stop(LyricsScroll);
         lyricsResult = result; currentLyricIndex = -1; lyricViews.Clear(); lyricFills.Clear(); LyricsLines.Children.Clear();
@@ -130,6 +131,7 @@ public partial class MainWindow
             foreach (var line in result.Lines)
             {
                 var view = new TextBlock { Text = line.Text.Length == 0 ? " " : line.Text, FontSize = 16, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(181, 189, 198)), Margin = new Thickness(0, 8, 0, 8), LineHeight = 24 };
+                view.CacheMode=new BitmapCache(Math.Max(1,ExpandedUiScale)){EnableClearType=false,SnapsToDevicePixels=true};
                 System.Windows.Automation.AutomationProperties.SetAutomationId(view, "LyricLine-" + lyricViews.Count);
                 System.Windows.Automation.AutomationProperties.SetHelpText(view, line.Seconds.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
                 view.Cursor = CanSeekSelectedPlayer ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow;
@@ -144,12 +146,14 @@ public partial class MainWindow
             }
         }
         else if (!string.IsNullOrWhiteSpace(result?.PlainText)) LyricsLines.Children.Add(new TextBlock { Text = result.PlainText, TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(188, 188, 188)), LineHeight = 22 });
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(RefreshLoadingShapes));
         if (!manualLyricsScroll) LyricsScroll.ScrollToHome();
         if (!loading) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryCommitTrackVisual));
-        if (!App.VerificationMode && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available) AnimateExpansion(true);
+        if (!IsolatedMode && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available) AnimateExpansion(true);
     }
     private void UpdateLyricPosition(double position)
     {
+        if(draggingWindow)return;
         UpdateTrackIntroduction();
         if (closing) return;
         if (media.Available && !seeking)
@@ -196,7 +200,7 @@ public partial class MainWindow
         var frame = ReadAlongTiming.At(line, end, time);
         lyricFills[currentLyricIndex].TimingFrame = frame;
         lyricFills[currentLyricIndex].WordPosition = frame.Position;
-        lyricFills[currentLyricIndex].Progress = end > line.Seconds ? (time - line.Seconds) / (end - line.Seconds) : 1;
+        if(!settings.ReadAlong)lyricFills[currentLyricIndex].Progress = end > line.Seconds ? (time - line.Seconds) / (end - line.Seconds) : 1;
         if (settings.ReadAlong) LyricsStatus.ToolTip = lyricsResult.Status + (line.Words?.Length > 0 ? "\nRead Along: метки слов из источника" : "\nRead Along: приблизительно по таймкодам строки");
     }
     private void QueueCurrentLyricScroll(bool immediate = false)

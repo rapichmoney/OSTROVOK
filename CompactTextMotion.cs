@@ -6,9 +6,11 @@ namespace DesktopIsland;
 public partial class MainWindow
 {
     private int compactTextRevision;
-    private void UpdateCompactText(string text)
+    private bool compactCaptionStyled;
+    private void UpdateCompactText(string text, bool caption = false)
     {
-        if (CompactTrack.Text == text) return;
+        bool styled=caption&&!string.IsNullOrWhiteSpace(media.Artist);
+        if (CompactTrack.Text == text&&compactCaptionStyled==styled) return;
         int revision = ++compactTextRevision;
         bool animate = Motion.Enabled && !expanded && Header.IsVisible && !HasCompactNotification && CompactTrack.Text.Length > 0 && text.Length > 0 && CompactTextContent.ActualWidth > 1 && CompactTextContent.ActualHeight > 1;
         CompactTextSnapshot.BeginAnimation(OpacityProperty, null);
@@ -21,14 +23,24 @@ public partial class MainWindow
             image.Render(CompactTextContent); image.Freeze();
             CompactTextSnapshot.Source = image; CompactTextSnapshot.Visibility = Visibility.Visible; CompactTextSnapshot.Opacity = 1;
         }
-        CompactTrack.Text = text; CompactLyricFill.Visibility = Visibility.Collapsed;
+        CompactTrack.Text = text;compactCaptionStyled=styled;
+        if(styled)
+        {
+            CompactTrack.Inlines.Clear();
+            CompactTrack.Inlines.Add(new System.Windows.Documents.Run(media.Title));
+            var artistBrush=((Brush)FindResource("Ink")).CloneCurrentValue();artistBrush.Opacity=.42;
+            CompactTrack.Inlines.Add(new System.Windows.Documents.Run(" · "+media.Artist){Foreground=artistBrush});
+        }
+        CompactLyricFill.Visibility = Visibility.Collapsed;
         if (compactReadAlong != null) compactReadAlong.Visibility = Visibility.Collapsed; CompactTrack.Opacity = 1;
         if (animate)
         {
-            Motion.Enter(CompactTextContent, 14, 380);
-            var outgoing = new TranslateTransform(); CompactTextSnapshot.RenderTransform = outgoing;
-            Motion.Tween(outgoing, TranslateTransform.YProperty, -14, 380);
-            Motion.Tween(CompactTextSnapshot, OpacityProperty, 0, 180, completed: () =>
+            // Keep both lines on one baseline; delay the incoming layer until the
+            // outgoing text has faded, rather than showing two stacked rows.
+            CompactTextContent.Opacity=0;
+            CompactTextSnapshot.RenderTransform=Transform.Identity;
+            Motion.Tween(CompactTextContent,OpacityProperty,1,240,90);
+            Motion.Tween(CompactTextSnapshot, OpacityProperty, 0, 110, completed: () =>
             {
                 if (revision != compactTextRevision) return;
                 CompactTextSnapshot.Source = null; CompactTextSnapshot.Visibility = Visibility.Collapsed;

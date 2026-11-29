@@ -16,6 +16,8 @@ public abstract class Observable : INotifyPropertyChanged
 
 public sealed class AppSettings
 {
+    public int? WelcomeVersion { get; set; }
+    public int WelcomeStep { get; set; }
     public double? Left { get; set; }
     public double? Top { get; set; }
     public bool Pinned { get; set; }
@@ -37,7 +39,9 @@ public sealed class AppSettings
     public bool Topmost { get; set; } = true;
     public bool StartWithWindows { get; set; }
     public bool ReducedMotion { get; set; }
-    public bool ExpandOnClick { get; set; }
+    public bool ExpandOnClick { get; set; } = true;
+    public int OpeningGestureVersion { get; set; }
+    public bool VpnNotifications { get; set; } = true;
     public string OpeningTab { get; set; } = "Последняя вкладка";
     public bool MiniMode { get; set; }
     public bool ShowKeyboard { get; set; } = true;
@@ -51,7 +55,7 @@ public sealed class AppSettings
     public double Radius { get; set; } = 28;
     public bool ArtworkTint { get; set; } = true;
     public bool IdleGlow { get; set; } = true;
-    public string InterfaceFont { get; set; } = "Segoe UI";
+    public string InterfaceFont { get; set; } = InterfaceFonts.Aminahs;
     public string AnimationStyle { get; set; } = "Капля";
     public double AnimationSpeed { get; set; } = 100;
     public double SpringStrength { get; set; } = 60;

@@ -18,6 +18,12 @@ internal static class SelfTests
             var store = new LocalStore(root);
             NotificationTests.Run(Check);
             await ArtworkTests.RunAsync(Check);
+            Check("VPN detection recognizes routed clients and excludes ordinary LAN and Teredo",VpnConnections.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Tunnel,"sing-tun Tunnel")&&VpnConnections.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,"WireGuard Tunnel")&&!VpnConnections.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,"Realtek Gaming GbE")&&!VpnConnections.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Tunnel,"Teredo Tunneling"));
+            var vpnTracker=new VpnConnections();Check("initial disconnected VPN state stays quiet",vpnTracker.Observe([])==null);
+            var existingVpn=new VpnConnections();Check("an already connected VPN on startup does not announce a new connection",existingVpn.Observe([new("existing","Existing tunnel")])==null&&existingVpn.Observe([new("existing","Existing tunnel")])==null);
+            Check("a VPN connection produces its real name once",vpnTracker.Observe([new("test","Test tunnel")]) is {Connected:true,Name:"Test tunnel"}&&vpnTracker.Observe([new("test","Test tunnel")])==null);
+            Check("VPN disconnect produces a single state change",vpnTracker.Observe([]) is {Connected:false,Name:"Test tunnel"}&&vpnTracker.Observe([])==null);
+            if(args.Contains("--vpn-current")){var active=VpnConnections.Read();Check("current VPN adapters are observed without changing the network",true,"count="+active.Length+"; names="+string.Join(";",active.Select(x=>x.Name)));}
             var phones = new UsbIphoneConnections();
             Check("USB startup announces an already connected iPhone and retains its presence", phones.Observe(["USB\\VID_05AC&PID_12A8\\A"]) == 1 && phones.Count == 1);
             Check("USB interfaces and repeated Windows events do not duplicate notifications", phones.Observe(["usb\\vid_05ac&pid_12a8\\a", "USB\\VID_05AC&PID_12A8\\A"]) == 0);
@@ -145,12 +151,12 @@ internal static class SelfTests
             var pausedPresence = DiscordPresenceService.CreatePresence(true, true, false, "Synthetic title", "Synthetic artist", 10, 100, DateTime.UtcNow);
             Check("Discord pause does not keep a running playback timer", pausedPresence.State.StartsWith("На паузе") && pausedPresence.Timestamps == null);
             var coverPresence = DiscordPresenceService.CreatePresence(true, true, true, "Track", "Artist", 10, 100, DateTime.UtcNow, "https://avatars.yandex.net/get-music-content/album/400x400", "https://music.yandex.ru/track/123");
-            Check("Discord cover and song link use current public music metadata", coverPresence.Assets.LargeImageKey.StartsWith("https://avatars.yandex.net/") && coverPresence.Assets.SmallImageKey == "ostrovok" && coverPresence.Buttons.First().Url == "https://music.yandex.ru/track/123");
+            Check("Discord cover and song link use current public music metadata", coverPresence.Assets.LargeImageKey.StartsWith("https://avatars.yandex.net/") && coverPresence.Assets.SmallImageKey == DiscordPresenceService.ApplicationImage && coverPresence.Buttons.First().Url == "https://music.yandex.ru/track/123");
             Check("Discord includes a GitHub shortcut within its two button limit", coverPresence.Buttons.Length == 2 && coverPresence.Buttons.Last().Label == "GitHub" && coverPresence.Buttons.Last().Url == "https://github.com/rapichmoney/OSTROVOK");
             var hiddenCover = DiscordPresenceService.CreatePresence(false, true, true, "Private title", "Private artist", 10, 100, DateTime.UtcNow, "https://avatars.yandex.net/get-music-content/private/400x400", "https://music.yandex.ru/track/123");
-            Check("Discord private mode hides artwork song link and image tooltip", hiddenCover.Assets.LargeImageKey == "ostrovok" && !hiddenCover.Assets.LargeImageText.Contains("Private") && !hiddenCover.Buttons.Any(x => x.Url.Contains("/track/")));
+            Check("Discord private mode hides artwork song link and image tooltip", hiddenCover.Assets.LargeImageKey == DiscordPresenceService.ApplicationImage && !hiddenCover.Assets.LargeImageText.Contains("Private") && !hiddenCover.Buttons.Any(x => x.Url.Contains("/track/")));
             var invalidCover = DiscordPresenceService.CreatePresence(true, true, false, "Track", "Artist", 10, 100, DateTime.UtcNow, "https://localhost/image?token=private", "https://example.com/track/123");
-            Check("Discord rejects private or unrelated image and track URLs", invalidCover.Assets.LargeImageKey == "ostrovok" && invalidCover.Buttons.Single().Label == "GitHub");
+            Check("Discord rejects private or unrelated image and track URLs", invalidCover.Assets.LargeImageKey == DiscordPresenceService.ApplicationImage && invalidCover.Buttons.Single().Label == "GitHub");
             var stableWidth = new StableMusicWidth();
             Check("first music title can start compact", stableWidth.Resolve(220, 544, true) == 220);
             Check("timed lyrics widen current music session", stableWidth.Resolve(544, 544, true) == 544);
@@ -164,7 +170,7 @@ internal static class SelfTests
                 fallback.UpdateNativePlayback(new YandexLyricsBridge.PlaybackState(8, .46, "test", false, false, true, true, "Synthetic", "Test", 128, false));
                 Check("native paused position accepts backwards seek", fallback.Position == 8 && !fallback.Playing && fallback.Duration == 128);
             }
-            if (args.Contains("--yandex-playback"))
+            if (args.Contains("--yandex-playback")||args.Contains("--artwork-current"))
             {
                 var liveBridge = new YandexLyricsBridge();
                 var liveState = await liveBridge.PlaybackAsync();
@@ -174,6 +180,11 @@ internal static class SelfTests
                     using var liveMedia = new MediaService { SelectedSource = "ru.yandex.desktop.music" };
                     await liveMedia.InitializeAsync(); liveMedia.UpdateNativePlayback(liveState); await liveMedia.RefreshAsync();
                     Check("native playback status survives a Windows media refresh", liveMedia.Source != "ru.yandex.desktop.music" || liveMedia.Playing == liveState.Playing);
+                    if(args.Contains("--artwork-current"))
+                    {
+                        for(int attempt=0;attempt<90&&liveMedia.Artwork==null;attempt++){await Task.Delay(100);liveMedia.UpdateNativePlayback(liveState);}
+                        Check("current player artwork loads into the CSharp media service",liveMedia.Artwork!=null,$"title={liveMedia.Title}; source={liveMedia.Source}; urlAvailable={!string.IsNullOrEmpty(liveState.ArtworkUrl)}; ready={liveMedia.ArtworkReady}; error={liveMedia.ArtworkError}; width={liveMedia.Artwork?.PixelWidth}");
+                    }
                 }
             }
             foreach (var backdrop in new[] { new[] { Color.FromRgb(24, 26, 29), Color.FromRgb(75, 78, 84) }, new[] { Color.FromRgb(230, 230, 230), Colors.White }, new[] { Color.FromRgb(106, 65, 95), Color.FromRgb(21, 23, 26) } })
@@ -213,12 +224,30 @@ internal static class SelfTests
             Check("native memory metrics", monitor.MemoryTotal > 0 && monitor.MemoryUsed <= monitor.MemoryTotal && monitor.MemoryPercent is >= 0 and <= 100);
             Check("native CPU sample is bounded", monitor.Cpu is >= 0 and <= 100);
             var audio = new AudioService();
+            BeatDetectorTests.Run(Check);
             bool audioReady = audio.Refresh();
             if (!audioReady && args.Contains("--allow-missing-audio") && audio.Error.Contains("0x80070490", StringComparison.OrdinalIgnoreCase))
                 Check("missing audio endpoint is reported as unavailable", !audio.Available, "No render device on this test host; volume hardware check omitted.");
             else
                 Check("read Windows audio endpoint without changing volume", audioReady && audio.Volume is >= 0 and <= 1, audio.Error);
             using var media = new MediaService(); await media.InitializeAsync();
+            if(args.Contains("--audio-output-current"))
+            {
+                var outputs=await AudioOutputs.ListAsync();
+                Check("active audio outputs have unique endpoint IDs and a selected default",outputs.Length>0&&outputs.Select(x=>x.Id).Distinct().Count()==outputs.Length&&outputs.Count(x=>x.Selected)==1,"outputs="+outputs.Length);
+                var selected=outputs.SingleOrDefault(x=>x.Selected);
+                Check("output selection API accepts the existing default without rerouting sound",selected!=null&&AudioOutputs.Select(selected.Id),"");
+            }
+            if(args.Contains("--loopback-current"))
+            {
+                using var loopback=new LoopbackAudio();loopback.SetActive(true);await Task.Delay(1500);
+                using var process=System.Diagnostics.Process.GetCurrentProcess();var cpu=process.TotalProcessorTime;var watch=System.Diagnostics.Stopwatch.StartNew();double maximum=0;
+                for(int i=0;i<100;i++){await Task.Delay(50);loopback.SetActive(true);maximum=Math.Max(maximum,loopback.Level);}
+                process.Refresh();
+                Check("WASAPI loopback receives real output samples without a microphone",loopback.Ready&&loopback.Samples>0,$"samples={loopback.Samples}; beats={loopback.Beats}; maxLevel={maximum:0.000}; oneCoreCpuPercent={(process.TotalProcessorTime-cpu).TotalSeconds/watch.Elapsed.TotalSeconds*100:0.00}; error={loopback.Error}");
+                loopback.SetActive(false);await Task.Delay(400);
+                Check("disabling loopback releases capture and resets its level",!loopback.Ready&&loopback.Level==0,"");
+            }
             if (args.Contains("--media-current"))
                 Check("current media snapshot", true, $"available={media.Available}, playing={media.Playing}, video={media.IsVideo}, title={media.Title}, artist={media.Artist}, source={media.Source}, sessions={media.Sessions.Count}");
             Check("Windows media API initializes", media.Error == null, media.Error ?? $"sessions={media.Sessions.Count}");

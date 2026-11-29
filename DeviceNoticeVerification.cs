@@ -38,6 +38,20 @@ public partial class MainWindow
         check("clicking phone status reopens its static notification", DeviceNoticeVisible && CompactCardTitle.Text == "iPhone подключён" && !CompactCardIcon.HasAnimatedProperties, "");
         ApplyUsbSnapshot([]); UpdateLayout();
         check("unplugging clears both status icon and stale connection notice", usbConnections.Count == 0 && UsbPhoneStatus.Visibility == Visibility.Collapsed && !deviceNoticeActive && Header.IsVisible, "");
+        ApplyVpnSnapshot([]);
+        ApplyVpnSnapshot([new DesktopIsland.Services.VpnConnection("test-vpn","Test tunnel")]);UpdateLayout();
+        check("VPN connection appears as a compact lock status with its connection name",DeviceNoticeVisible&&deviceNoticeVpn&&CompactCardTitle.Text.Contains("VPN подключён")&&CompactCardTitle.Text.Contains("Test tunnel")&&Height<=CompactHeight+.1&&CompactCardText.Visibility==Visibility.Collapsed,"");
+        DismissDeviceNotice(this,EventArgs.Empty);ApplyVpnSnapshot([new DesktopIsland.Services.VpnConnection("test-vpn","Test tunnel")]);
+        check("a repeated VPN snapshot does not repeat the banner",!deviceNoticeActive,"");
+        ApplyVpnSnapshot([]);UpdateLayout();
+        check("VPN disconnect restores a matching status banner",DeviceNoticeVisible&&CompactCardTitle.Text.Contains("VPN отключён"),"");
+        Capture(Path.Combine(output,"vpn-disconnected.png"));DismissDeviceNotice(this,EventArgs.Empty);
+        ApplyVpnSnapshot([new DesktopIsland.Services.VpnConnection("test-vpn","Test tunnel")]);
+        SetExpanded(true);await AwaitShellAsync();PauseCompactNotificationTimers();
+        check("hover and expanded playback cannot pause the five-second VPN notification",deviceNoticeTimer.IsEnabled,"");
+        watch.Restart();while(deviceNoticeActive&&watch.Elapsed<TimeSpan.FromSeconds(6))await Task.Delay(50);
+        check("VPN banner expires while the pointer remains over expanded playback",!deviceNoticeActive&&!CompactCard.IsVisible&&expanded,watch.Elapsed.TotalSeconds.ToString("0.00"));
+        ResumeCompactNotificationTimers();
         Motion.Reduced = reduced;
     }
 }

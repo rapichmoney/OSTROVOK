@@ -128,7 +128,7 @@ public partial class MainWindow
             if (!ReferenceEquals(noticeEntry, entry) || closing) return;
             try
             {
-                string current = App.VerificationMode ? verificationClipboardText ?? "" : System.Windows.Clipboard.GetText();
+                string current = IsolatedMode ? verificationClipboardText ?? "" : System.Windows.Clipboard.GetText();
                 if (current != entry.Text)
                 {
                     ShowClipboardNotice(entry, "Перевод на " + language + " готов", "Буфер уже изменён. Перевод доступен в истории.", 5); return;
@@ -136,12 +136,12 @@ public partial class MainWindow
                 string previous = lastClipboard; lastClipboard = entry.Translation;
                 try
                 {
-                    if (App.VerificationMode) verificationClipboardText = entry.Translation;
+                    if (IsolatedMode) verificationClipboardText = entry.Translation;
                     else System.Windows.Clipboard.SetText(entry.Translation);
                 }
                 catch { lastClipboard = previous; throw; }
                 translationGate.Reset();
-                bool pasted = pasteTarget != null && settings.AutoPasteDoubleCopy && !App.VerificationMode && await pasteTarget.TryPasteAsync(entry.Translation, token);
+                bool pasted = pasteTarget != null && settings.AutoPasteDoubleCopy && !IsolatedMode && await pasteTarget.TryPasteAsync(entry.Translation, token);
                 if (pasteTarget != null && settings.AutoPasteDoubleCopy) lastAutoPasteSucceeded = pasted;
                 ShowClipboardNotice(entry, "На " + language + (pasted ? " · вставлено" : " · скопировано"), entry.Translation, 5); return;
             }

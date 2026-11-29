@@ -19,7 +19,7 @@ public partial class MainWindow
         foreach (var source in NotificationSources.All) NotificationFilter.Items.Add(source.Name);
         NotificationFilter.Items.Add("Другие приложения Windows");
         NotificationFilter.SelectedIndex = 0;
-        telegramNotifications.SourceEnabled = (source, appId) => NotificationSources.Enabled(settings, source, appId);
+        telegramNotifications.SourceEnabled = (source, appId) => NotificationSources.Enabled(settings, source, appId) || source=="windows"&&DefaultNotificationBrowser.Matches(appId,telegramNotifications.ObservedApplications.FirstOrDefault(x=>x.Id==appId)?.Name??"");
         UpdateNotificationPresentation();
     }
 
@@ -52,7 +52,7 @@ public partial class MainWindow
 
     private void ClearNotificationHistory(object sender, RoutedEventArgs e)
     {
-        notificationHistory.Clear(); RefreshNotificationFilter();
+        PolishedMotion.Swap(NotificationList,()=>{notificationHistory.Clear();RefreshNotificationFilter();},420,0);
     }
     private void OpenNotificationSettings(object sender, RoutedEventArgs e) => OpenPreferences(7);
     private void OpenSelectedNotification(object sender, RoutedEventArgs e)

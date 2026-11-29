@@ -11,7 +11,7 @@ public partial class App
     {
         var args = Environment.GetCommandLineArgs();
         diagnosticProbe = args.Contains("--diagnostics-probe");
-        bool isolated = args.Any(x => x is "--self-test" or "--repair-yandex" || x.StartsWith("--verify-", StringComparison.Ordinal) || x.StartsWith("--showcase", StringComparison.Ordinal));
+        bool isolated = args.Any(x => x is "--self-test" or "--repair-yandex" or "--preview-welcome" or "--preview-ui-patterns" || x.StartsWith("--verify-", StringComparison.Ordinal) || x.StartsWith("--showcase", StringComparison.Ordinal));
         if (isolated && !diagnosticProbe) return;
         string root = diagnosticProbe ? args.SkipWhile(x => x != "--diagnostics-root").Skip(1).First() : DiagnosticLog.DefaultRoot;
         Diagnostics = new DiagnosticLog(root);

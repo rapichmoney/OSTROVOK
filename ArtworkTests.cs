@@ -9,6 +9,15 @@ internal static class ArtworkTests
 {
     internal static async Task RunAsync(Action<string, bool, string> check)
     {
+        var colored=new byte[16*16*4];
+        for(int i=0;i<256;i++){colored[i*4]=colored[i*4+1]=colored[i*4+2]=190;colored[i*4+3]=255;if(i<64){colored[i*4]=25;colored[i*4+1]=30;colored[i*4+2]=175;}}
+        var redCover=BitmapSource.Create(16,16,96,96,PixelFormats.Bgra32,null,colored,64);
+        var dominant=MainWindow.SampleArtworkColor(redCover);
+        check("cover accent keeps its red hue instead of averaging with a gray background",dominant is Color red&&red.R>red.G*1.5&&red.R>red.B*1.5,dominant?.ToString()??"");
+        var accent=ControlContrast.AccentFor(dominant??Colors.Gray);
+        check("colored playback bars retain visible saturation on a dark island",accent.R-accent.G>65&&ControlContrast.Ratio(accent,Color.FromRgb(25,25,25))>=4.5,accent.ToString());
+        var neutral=ControlContrast.AccentFor(Colors.Gray);
+        check("monochrome artwork does not invent a saturated playback accent",Math.Abs(neutral.R-neutral.B)<12,neutral.ToString());
         byte[] Image(byte red)
         {
             var bitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 0, 0, red, 255 }, 4);
@@ -40,8 +49,15 @@ internal static class ArtworkTests
         var retry = State("retry", "Retry"); media.UpdateNativePlayback(retry); await Drain();
         media.UpdateNativePlayback(retry);
         check("failed cover requests are throttled rather than retried every media poll", attempts == 1 && media.ArtworkReady && media.Artwork == null, "");
+        using var fallbackStream=new MemoryStream(Image(180));var decodedFallback=new BitmapImage();decodedFallback.BeginInit();decodedFallback.CacheOption=BitmapCacheOption.OnLoad;decodedFallback.StreamSource=fallbackStream;decodedFallback.EndInit();decodedFallback.Freeze();media.SetPreviewArtwork(decodedFallback);
+        var fallbackImage=media.Artwork;
         now += 2001; media.UpdateNativePlayback(retry); await Drain();
         check("failed covers recover automatically on the same track without a restart", attempts == 2 && Pixel(media.Artwork) == 150, "");
+        var delayedRetry=new TaskCompletionSource<byte[]>();media.FetchArtwork=(_,_)=>Task.FromException<byte[]>(new System.Net.Http.HttpRequestException("fixture"));
+        var retained=State("retained","Retained fallback");media.UpdateNativePlayback(retained);await Drain();
+        media.SetPreviewArtwork(fallbackImage);media.FetchArtwork=(_,_)=>delayedRetry.Task;now+=30001;media.UpdateNativePlayback(retained);
+        check("retrying the same track retains its Windows fallback artwork",ReferenceEquals(media.Artwork,fallbackImage),"");
+        delayedRetry.SetResult(Image(170));await Drain();
         media.UpdateNativePlayback(retry with { Title = "Changed title", ArtworkUrl = "" });
         check("reused track IDs with changed metadata clear stale artwork", media.Artwork == null && media.Title == "Changed title", "");
     }

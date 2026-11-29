@@ -11,13 +11,14 @@ public partial class MainWindow
     private readonly AppUpdateService appUpdates = new();
     private AppRelease? availableRelease;
     private bool checkingUpdate, installingUpdate;
+    private int updateDownloadPercent;
     private DateTime nextUpdateCheck = DateTime.UtcNow.AddSeconds(8), postponeUpdateUntil;
     private string updateDetail = "", updateStatus = "Проверка обновлений ещё не выполнялась";
     private bool UpdateNoticeActive => availableRelease != null && (installingUpdate || DateTime.UtcNow >= postponeUpdateUntil && !telegramNoticeActive && !clipboardNoticeActive);
     internal string UpdateStatus => updateStatus;
     internal async Task CheckAppUpdatesAsync(bool manual = false)
     {
-        if (App.VerificationMode || checkingUpdate || installingUpdate || closing || !manual && !settings.CheckUpdates) return;
+        if (IsolatedMode || checkingUpdate || installingUpdate || closing || !manual && !settings.CheckUpdates) return;
         checkingUpdate = true; nextUpdateCheck = DateTime.UtcNow.AddHours(4);
         App.Diagnostics?.Event(DiagnosticEvent.UpdateCheckStarted, DiagnosticArea.Updates);
         try
@@ -48,6 +49,9 @@ public partial class MainWindow
         CompactCardIcon.Data = Geometry.Parse("M 12,2 L 12,17 M 6,11 L 12,17 L 18,11 M 3,20 L 3,23 L 21,23 L 21,20");
         CompactCardIcon.Stroke = (Brush)FindResource("Ink"); CompactCardIcon.Fill = Brushes.Transparent;
         CompactCardIcon.Opacity = 1; CompactCardIcon.StrokeDashArray = null; CompactCardIcon.RenderTransform = Transform.Identity;
+        UpdateRing.Visibility=installingUpdate?Visibility.Visible:Visibility.Collapsed;
+        CompactCardIcon.Visibility=installingUpdate?Visibility.Collapsed:Visibility.Visible;
+        if(installingUpdate)UpdateRing.SetProgress(updateDownloadPercent);
         CompactCardAction.Content = installingUpdate ? "Установка…" : "Обновить"; CompactCardAction.IsEnabled = !installingUpdate;
         UpdateLaterButton.Visibility = Visibility.Visible; UpdateLaterButton.IsEnabled = !installingUpdate;
         NoticeQueueCount.Text = ""; NoticeLifetime.Visibility = Visibility.Collapsed;
@@ -59,8 +63,8 @@ public partial class MainWindow
     }
     internal async Task InstallAppUpdateAsync()
     {
-        if (installingUpdate || availableRelease == null || App.VerificationMode) return;
-        installingUpdate = true; UpdateCompactNotification(true);
+        if (installingUpdate || availableRelease == null || IsolatedMode) return;
+        installingUpdate = true; updateDownloadPercent=0; UpdateRing.Progress=0; UpdateCompactNotification(true);
         App.Diagnostics?.Event(DiagnosticEvent.UpdateInstallStarted, DiagnosticArea.Updates);
         try
         {
@@ -71,6 +75,7 @@ public partial class MainWindow
             var progress = new Progress<int>(percent =>
             {
                 if (percent == last || closing) return; last = percent;
+                updateDownloadPercent=percent;
                 updateDetail = percent < 100 ? "Скачивание: " + percent + "%" : "Проверяем архив и версию приложения…";
                 UpdateCompactNotification(false);
             });

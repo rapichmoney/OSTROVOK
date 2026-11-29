@@ -203,13 +203,13 @@ public static class Motion
         if (shift.IsFrozen) { shift = shift.Clone(); knob.RenderTransform = shift; }
         double target = check.IsChecked == true ? 18 : 0;
         if (instant || !Enabled) { shift.BeginAnimation(TranslateTransform.XProperty, null); shift.X = target; }
-        else Tween(shift, TranslateTransform.XProperty, target, 280);
+        else Tween(shift, TranslateTransform.XProperty, target, 200,easingOverride:new CubicBezierEase(.34,1.56,.64,1));
         if (check.Template.FindName("SwitchTrack", check) is Border track)
         {
             var color = ((SolidColorBrush)check.FindResource(check.IsChecked == true ? "Accent" : "SwitchOff")).Color;
             var from = (track.Background as SolidColorBrush)?.Color ?? color;
             var brush = new SolidColorBrush(from); track.Background = brush;
-            PolishedMotion.Color(brush, color, instant ? 0 : 280);
+            PolishedMotion.Color(brush, color, instant ? 0 : 200);
         }
     }
 }
