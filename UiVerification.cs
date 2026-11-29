@@ -208,6 +208,7 @@ public partial class MainWindow
                 previewControl?.Refresh();await Task.Delay(50);
                 Check("settings preview renders an isolated instance of the real island",previewControl?.UsesRealInterface==true);
                 Check("settings preview matches current content font size and album palette",previewControl?.Example?.AppearancePreviewMatches(this)==true);
+                if(previewControl?.Example is MainWindow previewExample){previewExample.ExpandAppearancePreview(false);await previewExample.AwaitShellAsync();}
                 double previewWidth=previewControl?.Example?.AppearancePreviewWidth??0;
                 previewControl?.Play(); await Task.Delay(150);
                 Check("settings preview plays real spring geometry",previewControl?.Example?.AppearancePreviewExpanded==true&&Math.Abs(previewControl.Example.AppearancePreviewWidth-previewWidth)>.1);
@@ -296,7 +297,7 @@ public partial class MainWindow
             Check("next line uses server word times on the existing renderer",currentLyricIndex==1&&lyricsResult?.Lines[1].Words?[0].Seconds==3);
             ShowLyrics(syntheticLyrics,syntheticLyrics.Status);UpdateLyricPosition(1.5);
             UpdateLyricPosition(4);
-            Check("timed lyric advances and releases previous highlight", currentLyricIndex == 1 && lyricViews[0].FontWeight == FontWeights.Normal && lyricViews[1].FontWeight == FontWeights.SemiBold);
+            Check("timed lyric advances without changing glyph weight and reflowing lines", currentLyricIndex == 1 && lyricViews[0].FontWeight == FontWeights.SemiBold && lyricViews[1].FontWeight == FontWeights.SemiBold);
             UpdateLyricPosition(1.25);
             Check("backwards seek moves lyric highlight backwards", currentLyricIndex == 0);
             Navigation.SelectedIndex = 0; await AwaitShellAsync();
@@ -454,6 +455,13 @@ public partial class MainWindow
             UpdateLyricPosition(11); RefreshIdleContent();
             Check("first sung line replaces caption when its time arrives", CompactTrack.Text == "Первая строка" && HasTimedCompactLyrics);
             Check("timed lyrics clear the artist-specific text styling",!compactCaptionStyled&&CompactTrack.Inlines.Count==1);
+            ShowLyrics(new Services.LyricsResult("Метки модели",[new(1,"Прочитанная строка",1.5),new(2,"Следующая строка",2.5)]),"Метки модели");
+            UpdateLyricPosition(1.6);RefreshIdleContent();
+            Check("model gaps keep the read lyric instead of flashing the title",currentLyricIndex==0&&HasTimedCompactLyrics&&CompactTrack.Text=="Прочитанная строка"&&!compactCaptionStyled);
+            UpdateLyricPosition(2);RefreshIdleContent();
+            Check("the next model lyric replaces the held line at its start",currentLyricIndex==1&&CompactTrack.Text=="Следующая строка");
+            UpdateLyricPosition(2.6);RefreshIdleContent();
+            Check("the actual final outro can restore the track caption",!HasTimedCompactLyrics&&compactCaptionStyled);
             typeof(Services.MediaService).GetProperty(nameof(media.Title))!.SetValue(media, originalTitle);
             CancelTrackVisualHold();
             SetExpanded(true); await AwaitShellAsync(); LayoutSyntheticPlayer();

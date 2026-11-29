@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+import time
 from pathlib import Path
 from device_auth import DeviceRegistry,AccessDenied
 from test_metadata_api import Signer
@@ -8,7 +9,8 @@ from test_metadata_api import Signer
 
 class DeviceLimits(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory();self.registry=DeviceRegistry(Path(self.temp.name));self.signer=Signer()
+        now=time.time()
+        self.temp=tempfile.TemporaryDirectory();self.registry=DeviceRegistry(Path(self.temp.name),clock=lambda:now);self.signer=Signer()
         self.body=json.dumps({"publicKey":__import__("base64").b64encode(self.signer.public).decode()}).encode()
     def tearDown(self):self.temp.cleanup()
     def register(self,address="test-ip"):
@@ -21,7 +23,7 @@ class DeviceLimits(unittest.TestCase):
         with self.assertRaises(AccessDenied):self.registry.authenticate("POST","/v1/devices/register",self.signer.headers("/v1/devices/register",self.body),self.body,"test-ip",Signer().public)
     def test_computations_have_per_device_quotas(self):
         device=self.register()
-        for _ in range(8):self.registry.allow_computation(device,"test-ip")
+        for _ in range(60):self.registry.allow_computation(device,"test-ip")
         with self.assertRaises(AccessDenied) as error:self.registry.allow_computation(device,"test-ip")
         self.assertEqual(error.exception.status,429)
     def test_bad_authentication_attempts_are_rate_limited(self):

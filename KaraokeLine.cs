@@ -20,6 +20,9 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
     private int markerStart = -1;
     private int markerRevision;
     private Rect wordLimit=Rect.Empty;
+    private readonly Dictionary<(int Start,int Length),Geometry> highlights=new();
+    private Point highlightOrigin;
+    internal int GeometryBuildCount {get;private set;}
     internal int RenderCount {get;private set;}
     internal Rect MarkerBounds => (Rect)GetValue(MarkerProperty);
     internal double MarkerAlpha => (double)GetValue(MarkerAlphaProperty);
@@ -65,7 +68,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         string key = source.FontFamily.Source + source.FontSize + source.FontWeight + text;
         if (formatted == null || measuredWidth != ActualWidth || measuredDpi != dpi || measuredKey != key)
         {
-            measuredKey = key; measuredWidth = ActualWidth; measuredDpi = dpi; ResetMarker();
+            measuredKey = key; measuredWidth = ActualWidth; measuredDpi = dpi; ResetMarker();highlights.Clear();
             formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(source.FontFamily, source.FontStyle, source.FontWeight, source.FontStretch), source.FontSize, Brushes.White, dpi);
             formatted.MaxTextWidth = singleLine ? Math.Max(ActualWidth, formatted.WidthIncludingTrailingWhitespace + 1) : ActualWidth;
@@ -82,6 +85,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         double rows = singleLine ? 1 : Math.Max(1, Math.Round(source.ActualHeight / source.LineHeight));
         double firstBaseline = source.BaselineOffset - (rows - 1) * (singleLine ? 0 : source.LineHeight);
         var origin = new Point(0, firstBaseline - formatted.Baseline + (singleLine ? source.TranslatePoint(new Point(), this).Y : 0));
+        if(highlightOrigin!=origin){highlightOrigin=origin;highlights.Clear();}
         if (singleLine && ReadAlong)
         {
             dc.DrawText(mutedText!,origin);
@@ -93,14 +97,14 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
             var word = characters >= 0 ? words.FirstOrDefault(x => x.Index + x.Length > characters) ?? words[^1] : null;
             int start = frame?.Start ?? word?.Index ?? -1, length = frame?.Length ?? word?.Length ?? 0;
             int read = frame?.ReadThrough ?? Math.Max(0, start);
-            if (read > 0 && formatted.BuildHighlightGeometry(origin, 0, Math.Min(text.Length, read)) is Geometry played)
+            if (read > 0 && Highlight(origin, 0, Math.Min(text.Length, read)) is Geometry played)
             { dc.PushClip(played); dc.DrawText(formatted, origin); dc.Pop(); }
             if (start < 0 || length <= 0)
             {
                 if (markerStart >= 0) { markerStart = -1; Motion.Tween(this, MarkerAlphaProperty, 0, 80); }
                 DrawMarker(dc, origin); return;
             }
-            if (start > text.Length - length || formatted.BuildHighlightGeometry(origin, start, length) is not Geometry geometry) return;
+            if (start > text.Length - length || Highlight(origin, start, length) is not Geometry geometry) return;
             var target = geometry.Bounds;
             double height=Math.Min(target.Height,source.FontSize*1.25);
             target=new Rect(target.X-.5,target.Y+(target.Height-height)/2,target.Width+1,height);
@@ -108,7 +112,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
             if (markerStart != start || ((Rect)GetValue(MarkerProperty)).IsEmpty)
             {
                 markerStart = start; var from = (Rect)GetValue(MarkerProperty);
-                double travel = frame != null ? Math.Clamp(frame.Duration * 180, 28, 100) : WordPosition.HasValue ? 100 : 220;
+                double travel = frame != null ? Math.Clamp(frame.Duration * 300, 85, 155) : WordPosition.HasValue ? 120 : 220;
                 int revision = ++markerRevision;
                 BeginAnimation(MarkerProperty, null);
                 if (Motion.Enabled && !from.IsEmpty && Math.Abs(from.Y - target.Y) < 12)
@@ -139,6 +143,14 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
             if (!bounds.IsEmpty) clip.Children.Add(new RectangleGeometry(new Rect(bounds.X, bounds.Y, bounds.Width * (characters - complete), bounds.Height)));
         }
         dc.PushClip(clip); dc.DrawText(formatted, origin); dc.Pop();
+    }
+    private Geometry? Highlight(Point origin,int start,int length)
+    {
+        if(highlights.TryGetValue((start,length),out var geometry))return geometry;
+        geometry=formatted!.BuildHighlightGeometry(origin,start,length);
+        if(geometry==null)return null;
+        if(geometry.CanFreeze)geometry.Freeze();
+        highlights[(start,length)]=geometry;GeometryBuildCount++;return geometry;
     }
     private void DrawMarker(DrawingContext dc, Point origin)
     {

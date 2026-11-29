@@ -23,8 +23,8 @@ internal sealed class IslandMotionPreview : FrameworkElement,IDisposable
         System.Windows.Automation.AutomationProperties.SetName(this,"Предпросмотр текущего оформления острова");
         Loaded+=(_,_)=>Initialize();Unloaded+=(_,_)=>Dispose();
         MouseEnter+=(_,_)=>{returnTimer.Stop();if(!original.WelcomePresentation.ExpandOnClick)Expand(true);};
-        MouseLeave+=(_,_)=>Expand(false);
-        MouseLeftButtonUp+=(_,e)=>{Expand(!opened);e.Handled=true;};
+        MouseLeave+=(_,_)=>{if(!returnTimer.IsEnabled&&!original.WelcomePresentation.ExpandOnClick)Expand(false);};
+        MouseLeftButtonUp+=(_,e)=>{returnTimer.Stop();Expand(!opened);e.Handled=true;};
         returnTimer.Tick+=(_,_)=>{returnTimer.Stop();if(!IsMouseOver)Expand(false);};
     }
     private void Initialize()

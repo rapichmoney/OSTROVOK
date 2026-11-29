@@ -1,5 +1,6 @@
 import unittest
 from alignment import edition_key, validated_line
+from provider import TrackProcessor
 
 
 class AlignmentContract(unittest.TestCase):
@@ -29,6 +30,39 @@ class AlignmentContract(unittest.TestCase):
         line = {"start": 0., "end": 2., "text": "😀 Test"}
         result = validated_line(line, {"words": [{"word": "😀", "start": 0., "end": .4}, {"word": "Test", "start": .5, "end": 1.}]}, 0.)
         self.assertEqual(result[1]["start"], 3)
+
+    def test_fragments_are_published_before_later_lines_are_aligned(self):
+        from types import SimpleNamespace
+        source=[{"start":float(i*2),"end":float(i*2+2),"text":"Hello"} for i in range(4)]
+        class Samples:
+            def __len__(self):return 16000*8
+            def __getitem__(self,value):return self
+        processor=TrackProcessor(".")
+        processor.source=SimpleNamespace(fetch=lambda track:(Samples(),source,"","en"))
+        events=[];fragments=[]
+        def align(samples,lines,offset,language):
+            line=lines[0];events.append(line["start"])
+            if line["start"]==4:return []
+            return [{**line,"words":[{"seconds":line["start"],"endSeconds":line["start"]+1,"start":0,"length":5}]}]
+        processor.aligner=SimpleNamespace(align=align)
+        def publish(result):
+            fragments.append(result)
+            if len(fragments)==1:self.assertEqual(events,[0,2])
+        final=processor.resolve(self.track,publish)
+        self.assertEqual(len(final["lines"]),4)
+        self.assertEqual(fragments[0]["lines"][0],final["lines"][0])
+        self.assertEqual(fragments[0]["lines"][3]["words"],[])
+        self.assertEqual(final["lines"][2]["words"],[])
+        self.assertEqual(final["coverage"],.75)
+
+    def test_plain_text_uses_complete_alignment_without_invented_partial_times(self):
+        from types import SimpleNamespace
+        processor=TrackProcessor(".");processor.source=SimpleNamespace(fetch=lambda track:([],[],"Hello","en"))
+        model=SimpleNamespace(align=lambda *args,**kwargs:SimpleNamespace(to_dict=lambda:{"segments":[{"start":0,"end":1,"text":"Hello","words":[{"start":0,"end":1,"word":"Hello"}]}]}))
+        processor.aligner=SimpleNamespace(model=model)
+        fragments=[];result=processor.resolve(self.track,fragments.append)
+        self.assertEqual(fragments,[])
+        self.assertEqual(result["lines"][0]["words"][0]["seconds"],0)
 
 
 if __name__ == "__main__":

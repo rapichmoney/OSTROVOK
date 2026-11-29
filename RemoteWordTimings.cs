@@ -24,6 +24,7 @@ public partial class MainWindow
     private static readonly HttpClient localTimingHttp=new(new SocketsHttpHandler{UseProxy=false}){Timeout=TimeSpan.FromSeconds(15)};
     private readonly PendingWordTimings pendingWordTimings=new();
     private string remoteTimingRequest="";
+    private int remoteTimingLyricsRevision=-1;
     private LyricsResult? remoteTimingResult;
     private bool applyingRemoteTiming;
     private string RemoteTimingKey=>media.Source+"\n"+media.TrackPageUrl+"\n"+media.Title+"\n"+media.Artist+"\n"+media.Duration.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
@@ -31,16 +32,16 @@ public partial class MainWindow
     {
         if(IsolatedMode||closing||applyingRemoteTiming||localLyrics||!settings.LyricsEnabled||media.Source!="ru.yandex.desktop.music"||!media.Available)return;
         string key=RemoteTimingKey;
-        if(remoteTimingRequest==key)
+        if(remoteTimingRequest==key&&remoteTimingLyricsRevision==lyricsRevision)
         {
-            if(remoteTimingResult!=null&&lyricsResult?.Status!=remoteTimingResult.Status)pendingWordTimings.Stage(key,lyricsResult,remoteTimingResult,media.Position);
+            if(remoteTimingResult!=null)pendingWordTimings.Stage(key,lyricsResult,remoteTimingResult,media.Position);
             return;
         }
         var connection=store.Load("word-timing-server.json",()=>new WordTimingConnection());
         if(!connection.Enabled)return;
         string id=media.TrackPageUrl.Split('/').LastOrDefault()??"";
         if(id.Length==0||!id.All(char.IsAsciiDigit))return;
-        remoteTimingRequest=key;remoteTimingResult=null;pendingWordTimings.Clear();
+        remoteTimingRequest=key;remoteTimingLyricsRevision=lyricsRevision;remoteTimingResult=null;pendingWordTimings.Clear();
         var track=new LyricTrack(media.Title,media.Artist,media.Album,media.Duration);
         _=ReceiveRemoteWordTimingsAsync(key,id,track,connection,lyricCancellation?.Token??CancellationToken.None);
     }
@@ -49,7 +50,15 @@ public partial class MainWindow
         try
         {
             var http=Uri.TryCreate(connection.Endpoint,UriKind.Absolute,out var address)&&address.IsLoopback?localTimingHttp:timingHttp;
-            var result=await Task.Run(()=>new WordTimingClient(http,store).ResolveAsync(id,track,connection,cancellation),cancellation);
+            var result=await Task.Run(()=>new WordTimingClient(http,store).ResolveAsync(id,track,connection,cancellation,async partial=>
+            {
+                await Dispatcher.InvokeAsync(()=>
+                {
+                    if(closing||cancellation.IsCancellationRequested||RemoteTimingKey!=key||localLyrics)return;
+                    remoteTimingResult=partial;
+                    pendingWordTimings.Stage(key,lyricsResult,partial,media.Position);
+                });
+            }),cancellation);
             if(result==null||closing||cancellation.IsCancellationRequested||RemoteTimingKey!=key||localLyrics)return;
             remoteTimingResult=result;
             pendingWordTimings.Stage(key,lyricsResult,result,media.Position);
@@ -73,6 +82,21 @@ public partial class MainWindow
         {
             applyingRemoteTiming=true;
             try{ShowLyrics(ready,ready.Status);}finally{applyingRemoteTiming=false;}
+        }
+        serverWordTimingsVisible=true;
+        UpdateWordTimingIndicator();
+    }
+    private void UpdateWordTimingIndicator()
+    {
+        bool ready=lyricsResult?.ServerWordsComplete==true&&!media.IsVideo;
+        int count=lyricsResult?.Lines.Count(line=>line.Words?.Length>0)??0;
+        string tooltip=$"Метки слов рассчитаны моделью.\nСтрок с метками: {count}.";
+        foreach(var mark in new[]{WordTimingMark,CompactWordTimingMark})
+        {
+            bool showing=mark.Visibility==Visibility.Visible;
+            mark.ToolTip=tooltip;
+            mark.Visibility=ready?Visibility.Visible:Visibility.Collapsed;
+            if(ready&&!showing){mark.Opacity=0;Motion.Tween(mark,OpacityProperty,.85,220);}
         }
     }
 }

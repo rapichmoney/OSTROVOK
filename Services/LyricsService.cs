@@ -14,7 +14,7 @@ public sealed record LyricTrack(string Title, string Artist, string Album, doubl
 {
     public string Key => $"{Title.Trim()}\n{Artist.Trim()}\n{Album.Trim()}\n{Math.Round(Duration)}";
 }
-public sealed record LyricsResult(string Status, LyricLine[] Lines, string PlainText = "", long? RecordId = null, bool Instrumental = false)
+public sealed record LyricsResult(string Status, LyricLine[] Lines, string PlainText = "", long? RecordId = null, bool Instrumental = false, bool ServerWordsComplete = false)
 {
     public bool Synced => Lines.Length > 0;
 }
@@ -169,5 +169,20 @@ public sealed class LyricsService
         double time = position + adjustment; int low = 0, high = lines.Count - 1, answer = -1;
         while (low <= high) { int middle = (low + high) / 2; if (lines[middle].Seconds <= time) { answer = middle; low = middle + 1; } else high = middle - 1; }
         return answer >= 0 && lines[answer].EndSeconds is double end && time >= end ? -1 : answer;
+    }
+    public static int DisplayLineAt(IReadOnlyList<LyricLine> lines,double position,double adjustment=0)
+    {
+        int active=LineAt(lines,position,adjustment);
+        if(active>=0&&!string.IsNullOrWhiteSpace(lines[active].Text))return active;
+        double time=position+adjustment;int previous=-1;bool upcoming=false;
+        for(int i=0;i<lines.Count;i++)
+        {
+            if(string.IsNullOrWhiteSpace(lines[i].Text))continue;
+            if(lines[i].Seconds<=time)previous=i;
+            else{upcoming=true;break;}
+        }
+        // Vocal gaps do not mean the song has lost its lyrics. Keep the read line
+        // until another sung line starts; intro and final outro keep the caption.
+        return upcoming?previous:-1;
     }
 }

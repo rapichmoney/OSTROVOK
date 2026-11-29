@@ -10,6 +10,8 @@ import base64
 import hashlib
 import secrets
 import time
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from device_auth import signing_message
@@ -126,6 +128,56 @@ class MetadataApi(unittest.TestCase):
 
     def test_identifies_different_recording_durations(self):
         self.assertNotEqual(self.api.key_for(self.track), self.api.key_for({**self.track, "duration": 95}))
+
+    def test_running_fragments_wake_a_signed_long_poll_before_completion(self):
+        track={**self.track,"id":"700"};key=self.api.key_for(track)
+        first={"track":track,"lines":[{"start":0,"end":5,"text":"Hello","words":[{"seconds":0,"endSeconds":1,"start":0,"length":5}]}]}
+        with self.api.database() as db:
+            db.execute("INSERT INTO tracks VALUES (?,'running',?,?)",(key,json.dumps(first),time.time()))
+        initial=self.post({"track":track})[1]
+        path="/v1/resolve?after="+initial["revision"]+"&wait=12"
+        raw=json.dumps({"track":track}).encode();observed=threading.Event();original=self.api.snapshot
+        def reading(value):
+            result=original(value)
+            if value==key:observed.set()
+            return result
+        with patch.object(self.api,"snapshot",side_effect=reading),ThreadPoolExecutor(max_workers=1) as executor:
+            request=executor.submit(self.send_raw,path,raw,self.signer.headers(path,raw))
+            self.assertTrue(observed.wait(3))
+            self.assertFalse(request.done())
+            second={**first,"lines":first["lines"]+[{"start":5,"end":10,"text":"World","words":[]}]}
+            self.api.save_result(key,"running",second)
+            status,response=request.result(timeout=3)
+        self.assertEqual((status,response["status"]),(200,"running"))
+        self.assertNotEqual(initial["revision"],response["revision"])
+        self.assertEqual(response["result"]["lines"][0],first["lines"][0])
+        size=self.api.JOBS.qsize()
+        self.api.save_result(key,"ready",second)
+        cached=self.post({"track":track})[1]
+        self.assertEqual(cached["status"],"ready")
+        self.assertEqual(self.api.JOBS.qsize(),size)
+
+    def test_long_poll_parameters_are_bounded_and_bound_to_the_signature(self):
+        raw=json.dumps({"track":self.track}).encode()
+        for query in ("?after=bad&wait=12","?after="+"a"*16+"&wait=900","?after="+"a"*16+"&wait=1&wait=2"):
+            path="/v1/resolve"+query
+            self.assertEqual(self.send_raw(path,raw,self.signer.headers(path,raw))[0],400)
+        original="/v1/resolve?after="+"a"*16+"&wait=1"
+        changed=original[:-1]+"2"
+        self.assertEqual(self.send_raw(changed,raw,self.signer.headers(original,raw))[0],401)
+
+    def test_long_poll_timeout_and_capacity_do_not_create_duplicate_jobs(self):
+        track={**self.track,"id":"701"};key=self.api.key_for(track)
+        with self.api.database() as db:
+            db.execute("INSERT INTO tracks VALUES (?,'running',NULL,?)",(key,time.time()))
+        initial=self.api.snapshot(key)
+        self.assertEqual(self.api.wait_for_result(key,initial["revision"],.01),initial)
+        acquired=[]
+        try:
+            while self.api.WAITERS.acquire(blocking=False):acquired.append(True)
+            self.assertEqual(self.api.wait_for_result(key,initial["revision"],12),initial)
+        finally:
+            for _ in acquired:self.api.WAITERS.release()
 
 
 if __name__ == "__main__":

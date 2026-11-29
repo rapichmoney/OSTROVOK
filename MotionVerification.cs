@@ -11,6 +11,7 @@ public partial class MainWindow
     private async Task VerifyMotionAsync()
     {
         var checks = new List<object>(); int failures = 0;
+        var lyricFrameTimes=new List<double>();
         void Check(string name, bool pass, string? detail = null) { checks.Add(new { name, pass, detail }); if (!pass) failures++; }
         string output = Environment.GetCommandLineArgs().SkipWhile(x => x != "--output").Skip(1).FirstOrDefault() ?? Path.Combine(store.Root, "motion");
         Directory.CreateDirectory(output);
@@ -55,6 +56,19 @@ public partial class MainWindow
             await Task.Delay(150); Capture(Path.Combine(output, "read-along-word-after.png"));
             Check("source word transition reaches the next word", lyricFills[0].MarkerBounds.Left > markerBefore.Left + 2 && lyricFills[0].TimingFrame?.Start == 6);
             Check("Read Along word capsule stays within a compact height",lyricFills[0].MarkerBounds.Height<=lyricViews[0].FontSize*1.25+.1);
+            int geometryBefore=lyricFills[0].GeometryBuildCount;
+            for(int frame=0;frame<24;frame++){UpdateExpandedLyricProgress(.91+frame*.001);lyricFills[0].InvalidateVisual();UpdateLayout();new System.Windows.Media.Imaging.RenderTargetBitmap(440,620,96,96,System.Windows.Media.PixelFormats.Pbgra32).Render(lyricFills[0]);}
+            Check("word animation reuses shaped glyph contours between frames",lyricFills[0].GeometryBuildCount-geometryBefore<=2);
+            var lyricWatch=System.Diagnostics.Stopwatch.StartNew();TimeSpan lastFrame=TimeSpan.MinValue;
+            EventHandler sampleLyrics=(_,args)=>
+            {
+                if(args is not RenderingEventArgs frame||frame.RenderingTime==lastFrame)return;
+                lastFrame=frame.RenderingTime;lyricFrameTimes.Add(lyricWatch.Elapsed.TotalMilliseconds);
+                UpdateExpandedLyricProgress(.9+lyricWatch.Elapsed.TotalSeconds*.3);
+            };
+            CompositionTarget.Rendering+=sampleLyrics;
+            try{await Task.Delay(1200);}finally{CompositionTarget.Rendering-=sampleLyrics;}
+            var lineSizes=lyricViews.Select(view=>view.ActualHeight).ToArray();
             await Task.Delay(160);int settledRenders=lyricFills[0].RenderCount;
             for(int i=0;i<20;i++){UpdateExpandedLyricProgress(.95);await Task.Delay(16);}
             Check("Read Along does not redraw unchanged words every frame",lyricFills[0].RenderCount-settledRenders<=2,"extra renders="+(lyricFills[0].RenderCount-settledRenders));
@@ -62,6 +76,14 @@ public partial class MainWindow
             UpdateLyricPosition(2.8);
             Check("word offset applies across line boundaries", currentLyricIndex == 1);
             Check("outgoing line releases its active word during the line fade", lyricFills[0].TimingFrame is { Active: false } && lyricFills[0].TimingFrame!.ReadThrough == fixture.Lines[0].Text.Length);
+            UpdateLayout();Check("line changes preserve measured text heights",lineSizes.SequenceEqual(lyricViews.Select(view=>view.ActualHeight)));
+            CommitRemoteWordTimings(fixture with{ServerWordsComplete=false});
+            Check("partial acoustic results do not claim completed model synchronization",WordTimingMark.Visibility==Visibility.Collapsed&&CompactWordTimingMark.Visibility==Visibility.Collapsed);
+            CommitRemoteWordTimings(fixture with{ServerWordsComplete=true});
+            Check("completed acoustic words display the small functional verification mark",WordTimingMark.Visibility==Visibility.Visible&&CompactWordTimingMark.Visibility==Visibility.Visible);
+            await Task.Delay(240);Capture(Path.Combine(output,"word-timing-verified.png"));
+            ShowLyrics(fixture,fixture.Status);
+            Check("a new lyric selection clears the previous recording verification mark",WordTimingMark.Visibility==Visibility.Collapsed&&CompactWordTimingMark.Visibility==Visibility.Collapsed);
             settings.ReadAlongAdjustment = 0; UpdateLyricPosition(.3);
             lyricFills[0].Progress = .6; await Task.Delay(360); Capture(Path.Combine(output, "read-along.png"));
             settings.ReadAlong = false; foreach (var fill in lyricFills) fill.ReadAlong = false;
@@ -202,7 +224,9 @@ public partial class MainWindow
             Check("verification never opens browser connection", App.VerificationMode);
         }
         catch (Exception ex) { failures++; checks.Add(new { name = "exception", pass = false, detail = ex.ToString() }); }
-        File.WriteAllText(Path.Combine(output, "motion-report.json"), JsonSerializer.Serialize(new { failures, checks }, new JsonSerializerOptions { WriteIndented = true }));
+        var intervals=lyricFrameTimes.Zip(lyricFrameTimes.Skip(1),(first,next)=>next-first).Order().ToArray();
+        var lyricFrames=new{count=lyricFrameTimes.Count,averageFps=lyricFrameTimes.Count>1?(lyricFrameTimes.Count-1)*1000/(lyricFrameTimes[^1]-lyricFrameTimes[0]):0,p95Milliseconds=intervals.Length>0?intervals[(int)((intervals.Length-1)*.95)]:0};
+        File.WriteAllText(Path.Combine(output, "motion-report.json"), JsonSerializer.Serialize(new { failures, checks,lyricFrames }, new JsonSerializerOptions { WriteIndented = true }));
         Application.Current.Shutdown(failures == 0 ? 0 : 1);
     }
 }

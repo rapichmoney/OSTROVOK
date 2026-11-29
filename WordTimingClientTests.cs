@@ -20,6 +20,10 @@ internal static class WordTimingClientTests
         check("ready server response supplies validated source word offsets",result?.Lines[1].Words?[1] is {Start:7,Seconds:6,EndSeconds:7},"");
         handler.Fail=true;var cached=await service.ResolveAsync("123",track,connection,default);
         check("client reuses downloaded timings without a network call",cached?.Lines.Length==2&&handler.Calls==1&&handler.Registrations==1,"");
+        string cachedPath=Directory.GetFiles(Path.Combine(local.Root,"word-timings"),"*.json").Single();
+        local.Save(Path.GetRelativePath(local.Root,cachedPath),cached! with{ServerWordsComplete=false});
+        var migrated=await service.ResolveAsync("123",track,connection,default);
+        check("completed caches from earlier versions acquire the synchronization indicator without recalculation",migrated?.ServerWordsComplete==true&&handler.Calls==1,"");
         check("timing requests use a device signature without a shared bearer token",handler.SignedRequests==2,"");
         using var wrong=JsonDocument.Parse(payload.Replace("\"id\":\"123\"","\"id\":\"999\""));
         check("server result must match the exact requested recording",WordTimingClient.ParseResult(wrong.RootElement.GetProperty("result"),"123",30)==null,"");
@@ -27,17 +31,41 @@ internal static class WordTimingClientTests
         check("invalid word spans cannot reach the renderer",WordTimingClient.ParseResult(invalid.RootElement.GetProperty("result"),"123",30)==null,"");
         using var reversed=JsonDocument.Parse(payload.Replace("\"start\":7","\"start\":0"));
         check("overlapping word spans cannot make the highlight move backwards",WordTimingClient.ParseResult(reversed.RootElement.GetProperty("result"),"123",30)==null,"");
+        using var prepared=JsonDocument.Parse(payload);
+        string first=JsonSerializer.Serialize(new{status="running",revision="1111111111111111",result=prepared.RootElement.GetProperty("result")});
+        var progressiveHandler=new Handler(payload){Responses=new Queue<string>([first,payload])};
+        using var progressiveHttp=new HttpClient(progressiveHandler);
+        var partialStore=new LocalStore(Path.Combine(root,"progressive-timing"));
+        bool receivedWhileRunning=false;LyricsResult? fragment=null;
+        var completed=await new WordTimingClient(progressiveHttp,partialStore).ResolveAsync("123",track,connection,default,update=>
+        {
+            fragment=update;
+            receivedWhileRunning=progressiveHandler.Calls==1&&!Directory.Exists(Path.Combine(partialStore.Root,"word-timings"));
+            return Task.CompletedTask;
+        });
+        check("running words reach the client before completion without poisoning the full cache",receivedWhileRunning&&fragment?.ServerWordsComplete==false&&completed?.ServerWordsComplete==true,"");
+        check("next signed request waits for the server revision instead of polling every ten seconds",progressiveHandler.LastQuery=="?after=1111111111111111&wait=12","");
+        using var noWords=JsonDocument.Parse(payload.Replace("\"words\":[{\"seconds\":5,\"endSeconds\":6,\"start\":0,\"length\":6},{\"seconds\":6,\"endSeconds\":7,\"start\":7,\"length\":6}]","\"words\":[]"));
+        var grid=WordTimingClient.ParseResult(noWords.RootElement.GetProperty("result"),"123",30,complete:false);
+        check("partial results retain the entire line grid while future words remain unprocessed",grid?.Lines.Length==2&&grid.Lines[1].Words?.Length==0&&!grid.ServerWordsComplete,"");
+        using var cancellation=new System.Threading.CancellationTokenSource();
+        var cancelHandler=new Handler(payload){Responses=new Queue<string>([first,payload])};using var cancelHttp=new HttpClient(cancelHandler);
+        bool canceled=false;
+        try{await new WordTimingClient(cancelHttp,new LocalStore(Path.Combine(root,"cancel-progressive"))).ResolveAsync("123",track,connection,cancellation.Token,update=>{cancellation.Cancel();return Task.CompletedTask;});}
+        catch(OperationCanceledException){canceled=true;}
+        check("changing the song cancels a running fragment subscription before the next request",canceled&&cancelHandler.Calls==1,"");
     }
     private sealed class Handler(string response):HttpMessageHandler
     {
         internal int Calls,Registrations,SignedRequests;internal bool Fail;
+        internal Queue<string>? Responses;internal string LastQuery="";
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,System.Threading.CancellationToken token)
         {
             if(Fail)throw new HttpRequestException("network must not be used for cached results");
             if(request.Headers.Authorization==null&&request.Headers.Contains("X-Ostrovok-Signature"))SignedRequests++;
             if(request.RequestUri!.AbsolutePath=="/v1/devices/register")
             {Registrations++;return new(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(new{deviceId=request.Headers.GetValues("X-Ostrovok-Device").Single(),status="active"}))};}
-            Calls++;await Task.CompletedTask;return new(HttpStatusCode.OK){Content=new StringContent(response)};
+            Calls++;LastQuery=request.RequestUri.Query;await Task.CompletedTask;return new(HttpStatusCode.OK){Content=new StringContent(Responses?.Count>0?Responses.Dequeue():response)};
         }
     }
 }

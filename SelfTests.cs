@@ -9,6 +9,7 @@ internal static class SelfTests
     internal static async Task<int> RunAsync(string[] args)
     {
         if(args.Contains("--verify-device-service"))return await DeviceServiceVerification.RunAsync(args);
+        if(args.Contains("--verify-progressive-timings"))return await DeviceServiceVerification.RunProgressiveAsync(args);
         var report = new List<object>();
         var root = Path.Combine(Path.GetTempPath(), "DesktopIsland-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -312,6 +313,11 @@ internal static class SelfTests
             Check("word marker obeys uneven word timing", LyricsService.WordCharacterAt(lrc[4], 7.39) < 4 && LyricsService.WordCharacterAt(lrc[4], 7.4) > 5);
             Check("plain line timing is not labelled as word timing", LyricsService.WordCharacterAt(lrc[0], 2) == null);
             var spacedWords = new LyricLine(0, "one two", 6, [new(1, 0, 3, 1.8), new(4, 4, 3, 4.6)]);
+            LyricLine[] vocalGaps=[new(1,"Первая строка",2),new(2.1,""),new(3,"Вторая строка",4)];
+            Check("a model vocal gap preserves the last read line without claiming active vocals",LyricsService.LineAt(vocalGaps,2.05)==-1&&LyricsService.DisplayLineAt(vocalGaps,2.05)==0);
+            Check("an empty separator between sung lines does not restore the track caption",LyricsService.DisplayLineAt(vocalGaps,2.5)==0);
+            Check("the next model line takes over exactly at its own start",LyricsService.DisplayLineAt(vocalGaps,3)==2);
+            Check("intro final outro and backwards seek do not retain a stale lyric line",LyricsService.DisplayLineAt(vocalGaps,.5)==-1&&LyricsService.DisplayLineAt(vocalGaps,4.1)==-1&&LyricsService.DisplayLineAt(vocalGaps,.9)==-1);
             Check("source word starts only at its own timestamp", !ReadAlongTiming.At(spacedWords, 6, .99).Active && ReadAlongTiming.At(spacedWords, 6, 1).Start == 0);
             var wordGap = ReadAlongTiming.At(spacedWords, 6, 2);
             Check("word gap keeps already read text without holding an active word", !wordGap.Active && wordGap.ReadThrough == 3 && wordGap.FromSource && LyricsService.WordCharacterAt(spacedWords, 2) == -1);

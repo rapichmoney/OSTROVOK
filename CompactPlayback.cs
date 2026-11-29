@@ -108,14 +108,14 @@ public partial class MainWindow
         if (!closing && expanded && Navigation.SelectedIndex == 0 && media.Available && lyricsResult?.Synced == true)
         {
             double expandedPosition = media.Position;
-            int expandedIndex = Services.LyricsService.LineAt(lyricsResult.Lines, expandedPosition, LyricPositionAdjustment);
+            int expandedIndex = Services.LyricsService.DisplayLineAt(lyricsResult.Lines, expandedPosition, LyricPositionAdjustment);
             if (expandedIndex != currentLyricIndex) UpdateLyricPosition(expandedPosition);
             else UpdateExpandedLyricProgress(expandedPosition);
             return;
         }
         if (closing || expanded || !Header.IsVisible || !compactMusicActive || !HasTimedCompactLyrics) return;
         double position = media.Position;
-        int index = Services.LyricsService.LineAt(lyricsResult!.Lines, position, LyricPositionAdjustment);
+        int index = Services.LyricsService.DisplayLineAt(lyricsResult!.Lines, position, LyricPositionAdjustment);
         if (index != currentLyricIndex) UpdateLyricPosition(position);
         else UpdateCompactLyricProgress(position, index);
     }

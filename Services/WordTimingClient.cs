@@ -11,16 +11,21 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
 {
     internal static bool ValidEndpoint(Uri endpoint)=>endpoint.Scheme=="https"||endpoint.Scheme=="http"&&endpoint.IsLoopback;
     internal static string RequestJson(string id,LyricTrack track)=>JsonSerializer.Serialize(new{track=new{provider="yandex",id,title=track.Title,artist=track.Artist,duration=track.Duration}});
-    internal async Task<LyricsResult?> ResolveAsync(string id,LyricTrack track,WordTimingConnection connection,CancellationToken cancellation)
+    internal async Task<LyricsResult?> ResolveAsync(string id,LyricTrack track,WordTimingConnection connection,CancellationToken cancellation,Func<LyricsResult,Task>? onUpdate=null)
     {
         if(!connection.Enabled||!Uri.TryCreate(connection.Endpoint,UriKind.Absolute,out var endpoint)||!ValidEndpoint(endpoint)||!string.IsNullOrEmpty(endpoint.UserInfo)||id.Length==0||!id.All(char.IsAsciiDigit))return null;
         string request=RequestJson(id,track);
         string cache="word-timings/"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.AbsoluteUri+"\n"+request)))+".json";
-        var cached=File.GetLastWriteTimeUtc(Path.Combine(store.Root,cache))>DateTime.UtcNow.AddDays(-7)?store.Load<LyricsResult?>(cache,()=>null):null;if(cached!=null)return cached;
+        var cached=File.GetLastWriteTimeUtc(Path.Combine(store.Root,cache))>DateTime.UtcNow.AddDays(-7)?store.Load<LyricsResult?>(cache,()=>null):null;
+        if(cached!=null)return cached with{ServerWordsComplete=true}; // Older client caches also contain complete results only.
         var identity=await DeviceAuthorization.RegisterAsync(http,endpoint,store.Root,cancellation);if(identity==null)return null;
-        for(int attempt=0;attempt<60;attempt++)
+        string revision="";string delivered="";
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();
+        for(int attempt=0;attempt<400&&elapsed.Elapsed<TimeSpan.FromMinutes(10);attempt++)
         {
-            using var message=DeviceAuthorization.SignedRequest(identity,endpoint,"v1/resolve",request);
+            var started=System.Diagnostics.Stopwatch.StartNew();
+            string path="v1/resolve"+(revision.Length==16?"?after="+revision+"&wait=12":"");
+            using var message=DeviceAuthorization.SignedRequest(identity,endpoint,path,request);
             using var response=await http.SendAsync(message,HttpCompletionOption.ResponseHeadersRead,cancellation);
             if(!response.IsSuccessStatusCode)return null;
             if(response.Content.Headers.ContentLength>2_000_000)return null;
@@ -29,6 +34,17 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
             while((count=await stream.ReadAsync(part,cancellation))>0){if(buffer.Length+count>2_000_000)return null;await buffer.WriteAsync(part.AsMemory(0,count),cancellation);}
             using var document=JsonDocument.Parse(buffer.ToArray());
             var root=document.RootElement;string? status=root.GetProperty("status").GetString();
+            string nextRevision=root.TryGetProperty("revision",out var version)?version.GetString()??"":"";
+            if(nextRevision.Length==16&&nextRevision.All(x=>x is >= '0' and <= '9' or >= 'a' and <= 'f'))revision=nextRevision;
+            if(status=="running"&&onUpdate!=null&&root.TryGetProperty("result",out var partial)&&partial.ValueKind==JsonValueKind.Object)
+            {
+                string content=partial.GetRawText();
+                if(content!=delivered)
+                {
+                    var update=ParseResult(partial,id,track.Duration,complete:false);
+                    if(update!=null){await onUpdate(update);delivered=content;}
+                }
+            }
             if(status=="ready")
             {
                 var result=ParseResult(root.GetProperty("result"),id,track.Duration);
@@ -36,11 +52,14 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
                 return result;
             }
             if(status is not ("queued" or "running"))return null;
-            await Task.Delay(attempt<3?2000:10000,cancellation);
+            // Long polling returns as soon as the server publishes a fragment.
+            // Limit immediate retries as well, staying below the device request quota.
+            var remaining=TimeSpan.FromMilliseconds(1500)-started.Elapsed;
+            if(remaining>TimeSpan.Zero)await Task.Delay(remaining,cancellation);
         }
         return null;
     }
-    internal static LyricsResult? ParseResult(JsonElement result,string id,double duration)
+    internal static LyricsResult? ParseResult(JsonElement result,string id,double duration,bool complete=true)
     {
         var owner=result.GetProperty("track");
         if(owner.GetProperty("provider").GetString()!="yandex"||owner.GetProperty("id").GetString()!=id||Math.Abs(owner.GetProperty("duration").GetDouble()-duration)>.05)return null;
@@ -56,10 +75,9 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
                 if(!double.IsFinite(when+until)||when<previousWord-.02||until<=when||when<start-.15||until>end+.15||offset<previousCharacter||length<=0||offset>text.Length-length)return null;
                 words.Add(new(when,offset,length,until));previousWord=until;previousCharacter=offset+length;
             }
-            if(words.Count==0)return null;
             lines.Add(new(start,text,end,words.ToArray()));previous=start;
             if(lines.Count>500)return null;
         }
-        return lines.Count==0?null:new("Сервер · метки слов",lines.ToArray());
+        return lines.Count==0||!lines.Any(line=>line.Words?.Length>0)?null:new("Сервер · метки слов",lines.ToArray(),ServerWordsComplete:complete);
     }
 }

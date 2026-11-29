@@ -11,6 +11,7 @@ import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from alignment import MODEL_REVISION, canonical
 from provider import TrackProcessor, SourceUnavailable
 from device_auth import DeviceRegistry, AccessDenied
@@ -23,6 +24,8 @@ DEVICES = DeviceRegistry(DATA)
 JOBS = queue.Queue(maxsize=4)
 ENQUEUE = threading.Lock()
 STATE = {"running": False, "modelReady": False, "error": None}
+CHANGED = threading.Condition()
+WAITERS = threading.BoundedSemaphore(32)
 
 
 def validate_track(payload):
@@ -60,6 +63,39 @@ with database() as db:
     db.execute("UPDATE tracks SET status='interrupted' WHERE status IN ('queued','running')")
 
 
+def snapshot(key):
+    with database() as db:
+        row = db.execute("SELECT status,result FROM tracks WHERE key=?", (key,)).fetchone()
+    if not row:
+        return None
+    revision = hashlib.sha256(canonical(row).encode()).hexdigest()[:16]
+    return {"key": key, "status": row[0], "revision": revision, "result": json.loads(row[1]) if row[1] else None}
+
+
+def save_result(key, status, result):
+    with CHANGED:
+        with database() as db:
+            db.execute("UPDATE tracks SET status=?,result=?,updated=? WHERE key=?", (status, canonical(result), time.time(), key))
+        CHANGED.notify_all()
+
+
+def wait_for_result(key, after, seconds):
+    # No database connection or enqueue lock is held while a request waits.
+    if not WAITERS.acquire(blocking=False):
+        return snapshot(key)
+    try:
+        deadline = time.monotonic() + seconds
+        with CHANGED:
+            while True:
+                result = snapshot(key)
+                remaining = deadline - time.monotonic()
+                if result is None or result["revision"] != after or result["status"] not in ("queued", "running") or remaining <= 0:
+                    return result
+                CHANGED.wait(remaining)
+    finally:
+        WAITERS.release()
+
+
 def worker():
     if os.name == "nt":
         import ctypes
@@ -73,16 +109,27 @@ def worker():
             with database() as db:
                 db.execute("UPDATE tracks SET status='running' WHERE key=?", (key,))
             before = time.monotonic()
-            result = processor.resolve(track)
+            last_published, first_partial = None, None
+            def publish(partial):
+                nonlocal last_published, first_partial
+                now = time.monotonic()
+                if last_published is not None and now-last_published < 1.5:
+                    return
+                if first_partial is None:
+                    first_partial = round(now-before, 3)
+                last_published = now
+                save_result(key, "running", {**partial, "model": MODEL_REVISION, "track": track, "firstPartialSeconds": first_partial})
+            result = processor.resolve(track, publish)
             result.update(model=MODEL_REVISION, track=track, computeSeconds=round(time.monotonic()-before, 3))
+            if first_partial is not None:
+                result["firstPartialSeconds"] = first_partial
             STATE["modelReady"] = processor.aligner is not None
-            with database() as db:
-                db.execute("UPDATE tracks SET status='ready',result=?,updated=? WHERE key=?", (canonical(result), time.time(), key))
+            save_result(key, "ready", result)
         except Exception as error:
             code = str(error) if isinstance(error, SourceUnavailable) else type(error).__name__
             STATE["error"] = code
-            with database() as db:
-                db.execute("UPDATE tracks SET status='unavailable',result=?,updated=? WHERE key=?", (canonical({"reason": code}), time.time(), key))
+            # Never advertise an unfinished result as a complete cache entry.
+            save_result(key, "unavailable", {"reason": code})
         finally:
             STATE["running"] = False
             JOBS.task_done()
@@ -99,25 +146,39 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Connection", "close")
-        self.end_headers()
         self.close_connection=True
-        self.wfile.write(raw)
+        try:
+            self.end_headers()
+            self.wfile.write(raw)
+        except (ConnectionError, TimeoutError):
+            # A song change normally cancels the previous long-poll connection.
+            pass
     def do_GET(self):
         if self.path != "/health":
             return self.reply(404, {"error": "not-found"})
         return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
     def do_POST(self):
         self.connection.settimeout(10)
-        if self.path not in ("/v1/resolve","/v1/devices/register"):
+        path = urlsplit(self.path)
+        if path.path not in ("/v1/resolve","/v1/devices/register"):
             return self.reply(404, {"error": "not-found"})
         try:
+            query = parse_qs(path.query, keep_blank_values=True, strict_parsing=True)
+            after, wait = "", 0
+            if query:
+                if path.path != "/v1/resolve" or set(query) != {"after", "wait"} or any(len(values)!=1 for values in query.values()):
+                    raise ValueError()
+                after = query["after"][0]
+                wait = int(query["wait"][0])
+                if not re.fullmatch(r"[a-f0-9]{16}", after) or not 1 <= wait <= 12:
+                    raise ValueError()
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= 4096:
                 return self.reply(413, {"error": "request-size"})
             body=self.rfile.read(length)
             if len(body)!=length:return self.reply(400,{"error":"incomplete-request"})
             payload=json.loads(body)
-            if self.path=="/v1/devices/register":
+            if path.path=="/v1/devices/register":
                 if not isinstance(payload,dict) or set(payload)!={"publicKey"} or not isinstance(payload["publicKey"],str):raise ValueError()
                 public_key=base64.b64decode(payload["publicKey"],validate=True)
                 device=DEVICES.authenticate("POST",self.path,self.headers,body,self.client_address[0],public_key)
@@ -128,18 +189,22 @@ class Handler(BaseHTTPRequestHandler):
             with ENQUEUE, database() as db:
                 row = db.execute("SELECT status,result,updated FROM tracks WHERE key=?", (key,)).fetchone()
                 if row and (row[0] in ("ready", "queued", "running") or time.time()-row[2] < 120):
-                    return self.reply(200, {"key": key, "status": row[0], "result": json.loads(row[1]) if row[1] else None})
-                if JOBS.full():
-                    return self.reply(429, {"status": "busy"})
-                DEVICES.allow_computation(device,self.client_address[0])
-                db.execute("INSERT OR REPLACE INTO tracks VALUES (?,'queued',NULL,?)", (key, time.time()))
+                    existing = True
+                else:
+                    existing = False
+                    if JOBS.full():
+                        return self.reply(429, {"status": "busy"})
+                    DEVICES.allow_computation(device,self.client_address[0])
+                    db.execute("INSERT OR REPLACE INTO tracks VALUES (?,'queued',NULL,?)", (key, time.time()))
+            if existing:
+                return self.reply(200, wait_for_result(key, after, wait) if wait else snapshot(key))
             try:
                 JOBS.put_nowait((key, track))
             except queue.Full:
                 with database() as db:
                     db.execute("UPDATE tracks SET status='interrupted' WHERE key=?", (key,))
                 return self.reply(429, {"status": "busy"})
-            return self.reply(202, {"key": key, "status": "queued"})
+            return self.reply(202, snapshot(key))
         except AccessDenied as error:
             return self.reply(error.status,{"error":error.code})
         except (ValueError, KeyError, TypeError, OverflowError):

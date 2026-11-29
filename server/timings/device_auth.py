@@ -95,8 +95,8 @@ class DeviceRegistry:
     def allow_computation(self, device, address):
         with self.lock, self.db() as db:
             now=self.clock()
-            self._limit(db,"compute-device:"+device,now,3600,8)
-            self._limit(db,"compute-ip:"+address,now,3600,20)
+            self._limit(db,"compute-device:"+device,now,3600,60)
+            self._limit(db,"compute-ip:"+address,now,3600,120)
 
     def revoke(self, device, revoked=True):
         with self.lock, self.db() as db:

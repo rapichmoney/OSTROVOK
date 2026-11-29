@@ -101,7 +101,7 @@ class TrackProcessor:
         self.source = YandexSource(root,progress)
         self.aligner = None
 
-    def resolve(self, track):
+    def resolve(self, track, publish=lambda result: None):
         samples, lines, plain, language = self.source.fetch(track)
         self.progress("model")
         if self.aligner is None:
@@ -109,12 +109,21 @@ class TrackProcessor:
         if lines:
             # Keep working memory bounded: align complete source lines in windows of at most 30 seconds.
             output = []
-            for line in lines:
+            accepted = {}
+            for index, line in enumerate(lines):
                 self.progress("align")
                 start, end = max(0, line["start"]-.25), min(len(samples)/16000, line["end"]+.25)
                 if end-start > 30:
                     continue
-                output.extend(self.aligner.align(samples[int(start*16000):int(end*16000)], [line], start, language))
+                aligned = self.aligner.align(samples[int(start*16000):int(end*16000)], [line], start, language)
+                output.extend(aligned)
+                if aligned:
+                    accepted[index] = aligned[0]
+                if output and (index + 1) % 2 == 0:
+                    publish({"lines": [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)], "coverage": len(output)/len(lines), "language": language})
+            if output:
+                # Keep the entire source grid, including lines whose words were rejected.
+                output = [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)]
         else:
             result = self.aligner.model.align(samples, plain, language=language, original_split=True, verbose=None, suppress_silence=False)
             output = []
@@ -125,4 +134,4 @@ class TrackProcessor:
                     output.append({**line, "words": words})
         if not output:
             raise SourceUnavailable("alignment-not-accepted")
-        return {"lines": output, "coverage": len(output)/len(lines) if lines else None, "language": language}
+        return {"lines": output, "coverage": len(accepted)/len(lines) if lines else None, "language": language}

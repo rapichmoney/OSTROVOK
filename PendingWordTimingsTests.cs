@@ -24,5 +24,14 @@ internal static class PendingWordTimingsTests
         check("downloaded words can be restaged after a late local lyric upgrade",stage.Take("track-a",refined,5)?.Lines[1].Words?.Length==1,"");
         var padded=current with{Lines=current.Lines.Select(line=>line with{Text="  "+line.Text}).ToArray()};
         check("server character offsets preserve local leading whitespace",stage.Stage("track-a",padded,acoustic,2)&&stage.Take("track-a",padded,5)?.Lines[1].Words?[0].Start==2,"");
+        var partial=acoustic with{Lines=[acoustic.Lines[0],acoustic.Lines[1],current.Lines[2] with{Words=[]}]};
+        stage.Stage("track-a",current,partial,2);
+        stage.Stage("track-a",current,acoustic,5.1);
+        check("a newer fragment cannot postpone the already scheduled lyric boundary",stage.Take("track-a",current,5.1)?.Lines[2].Words?.Length==1,"");
+        var applied=current with{Lines=[acoustic.Lines[0],current.Lines[1],current.Lines[2]]};
+        var nextPartial=acoustic with{Lines=[current.Lines[0] with{Words=[]},acoustic.Lines[1],current.Lines[2] with{Words=[]}]};
+        stage.Stage("track-a",applied,nextPartial,2);
+        var merged=stage.Take("track-a",applied,5);
+        check("unprocessed source lines retain previously accepted word times",ReferenceEquals(merged?.Lines[0].Words,applied.Lines[0].Words)&&merged?.Lines.Length==3&&merged.Lines[1].Words?.Length==1,"");
     }
 }

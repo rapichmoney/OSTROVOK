@@ -21,6 +21,7 @@ public partial class MainWindow
     private readonly List<KaraokeLine> lyricFills = [];
     private KaraokeLine? compactReadAlong;
     private bool localLyrics;
+    private bool serverWordTimingsVisible;
     private bool lyricScrollPending;
     private bool lyricScrollImmediate;
     private bool lyricsLoading, lyricsPendingHadContent;
@@ -65,6 +66,7 @@ public partial class MainWindow
             ShowLyrics(cached, cached.Status); UpdateLyricPosition(media.Position); return;
         }
         BeginLyricsLoading();
+        RequestRemoteWordTimings();
         _ = FindTrackLyricsAsync(track, revision, token, force);
     }
     private async Task FindTrackLyricsAsync(LyricTrack track, int revision, CancellationToken token, bool force)
@@ -79,15 +81,16 @@ public partial class MainWindow
             }
             if (result == null) { if (revision == lyricsRevision) LyricsStatus.Text = "Ищем текст во внешних источниках…"; result = await lyricsService.FindAsync(track, token, force); }
             if (closing || token.IsCancellationRequested || revision != lyricsRevision || localLyrics) return;
+            if(serverWordTimingsVisible)return;
             ShowLyrics(result, result.Status); UpdateLyricPosition(media.Position);
             if (!result.Synced && settings.YandexLyricsEnabled && media.Source == "ru.yandex.desktop.music")
                 _ = UpgradeYandexLyricsAsync(track, revision, token);
         }
-        catch (OperationCanceledException) { if (!token.IsCancellationRequested && revision == lyricsRevision && !closing) ShowLyrics(null, "Сервис текста не ответил. Повторите поиск в настройках музыки."); }
+        catch (OperationCanceledException) { if (!token.IsCancellationRequested && revision == lyricsRevision && !closing&&!serverWordTimingsVisible) ShowLyrics(null, "Сервис текста не ответил. Повторите поиск в настройках музыки."); }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or System.Text.Json.JsonException or InvalidOperationException or KeyNotFoundException)
         {
             App.Diagnostics?.Error(DiagnosticArea.Lyrics, ex);
-            if (revision == lyricsRevision && !closing && !token.IsCancellationRequested) ShowLyrics(null, "Не удалось получить текст. Повторите поиск в настройках музыки.");
+            if (revision == lyricsRevision && !closing && !token.IsCancellationRequested&&!serverWordTimingsVisible) ShowLyrics(null, "Не удалось получить текст. Повторите поиск в настройках музыки.");
         }
     }
     private async Task UpgradeYandexLyricsAsync(LyricTrack track, int revision, CancellationToken token)
@@ -116,6 +119,7 @@ public partial class MainWindow
     }
     private void ShowLyrics(LyricsResult? result, string status, bool loading = false)
     {
+        if(!applyingRemoteTiming)serverWordTimingsVisible=false;
         PrepareLyricsScrollForTrack();
         lyricsLoading = loading;
         if(!loading)SkeletonLoading.Set(LyricsScroll,false,"lyrics");
@@ -130,8 +134,8 @@ public partial class MainWindow
         {
             foreach (var line in result.Lines)
             {
-                var view = new TextBlock { Text = line.Text.Length == 0 ? " " : line.Text, FontSize = 16, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(181, 189, 198)), Margin = new Thickness(0, 8, 0, 8), LineHeight = 24 };
-                view.CacheMode=new BitmapCache(Math.Max(1,ExpandedUiScale)){EnableClearType=false,SnapsToDevicePixels=true};
+                var view = new TextBlock { Text = line.Text.Length == 0 ? " " : line.Text, FontSize = 16, FontWeight=FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(181, 189, 198)), Margin = new Thickness(0, 8, 0, 8), LineHeight = 24 };
+                view.CacheMode=new BitmapCache(Math.Max(1,ExpandedUiScale)){EnableClearType=false,SnapsToDevicePixels=false};
                 System.Windows.Automation.AutomationProperties.SetAutomationId(view, "LyricLine-" + lyricViews.Count);
                 System.Windows.Automation.AutomationProperties.SetHelpText(view, line.Seconds.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
                 view.Cursor = CanSeekSelectedPlayer ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow;
@@ -151,6 +155,7 @@ public partial class MainWindow
         if (!loading) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryCommitTrackVisual));
         if (!IsolatedMode && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available && !applyingRemoteTiming) AnimateExpansion(true);
         if(!loading)RequestRemoteWordTimings();
+        UpdateWordTimingIndicator();
     }
     private void UpdateLyricPosition(double position)
     {
@@ -163,11 +168,11 @@ public partial class MainWindow
             Timeline.Value = Math.Min(Timeline.Maximum, position); Elapsed.Text = FormatTime(position);
         }
         if (lyricsResult?.Synced != true) return;
-        int index = LyricsService.LineAt(lyricsResult.Lines, position, LyricPositionAdjustment);
+        int index = LyricsService.DisplayLineAt(lyricsResult.Lines, position, LyricPositionAdjustment);
         if (index == currentLyricIndex) { UpdateCompactLyricProgress(position, index); UpdateExpandedLyricProgress(position); return; }
         if (currentLyricIndex >= 0 && currentLyricIndex < lyricViews.Count)
         {
-            lyricViews[currentLyricIndex].Foreground = new SolidColorBrush(Color.FromRgb(181, 189, 198)); lyricViews[currentLyricIndex].FontWeight = FontWeights.Normal;
+            lyricViews[currentLyricIndex].Foreground = new SolidColorBrush(Color.FromRgb(181, 189, 198));
             System.Windows.Automation.AutomationProperties.SetItemStatus(lyricViews[currentLyricIndex], "");
             var previousFill = lyricFills[currentLyricIndex];
             if (settings.ReadAlong)
@@ -181,13 +186,14 @@ public partial class MainWindow
         currentLyricIndex = index;
         if (index >= 0 && index < lyricViews.Count)
         {
-            var current = lyricViews[index]; current.Foreground = new SolidColorBrush(settings.ReadAlong ? Color.FromRgb(116, 124, 132) : Color.FromRgb(181, 189, 198)); current.FontWeight = FontWeights.SemiBold;
+            var current = lyricViews[index]; current.Foreground = new SolidColorBrush(settings.ReadAlong ? Color.FromRgb(116, 124, 132) : Color.FromRgb(181, 189, 198));
             lyricFills[index].Visibility = Visibility.Visible;
             Motion.Tween(lyricFills[index], OpacityProperty, 1, 260);
             System.Windows.Automation.AutomationProperties.SetItemStatus(current, "Текущая строка");
             QueueCurrentLyricScroll();
         }
-        RefreshIdleContent();
+        string compactText=compactMusicActive&&settings.LyricsOnCompact&&HasTimedCompactLyrics&&!settings.MiniMode?lyricsResult!.Lines[currentLyricIndex].Text:compactMusicActive&&!settings.MiniMode?CompactTrackCaption:"";
+        UpdateCompactText(compactText,compactMusicActive&&!settings.MiniMode&&!HasTimedCompactLyrics);
         UpdateCompactLyricProgress(position, index);
         UpdateExpandedLyricProgress(position);
     }
