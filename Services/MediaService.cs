@@ -74,7 +74,8 @@ public sealed partial class MediaService : IDisposable
     public bool CanPrevious { get; private set; }
     public bool CanSeek { get; private set; }
     public double Duration { get; private set; }
-    public double Position => externalPositionAvailable && Source == "ru.yandex.desktop.music" ? externalClock.At(DateTimeOffset.UtcNow) : clock.At(DateTimeOffset.UtcNow);
+    private MediaService? previewSource;
+    public double Position => previewSource != null ? previewSource.Position : externalPositionAvailable && Source == "ru.yandex.desktop.music" ? externalClock.At(DateTimeOffset.UtcNow) : clock.At(DateTimeOffset.UtcNow);
     public void UpdateExternalPosition(double? position, bool discontinuity = false, bool? isPlaying = null)
     {
         bool first = !externalPositionAvailable;
@@ -89,6 +90,8 @@ public sealed partial class MediaService : IDisposable
     internal void SetPreviewArtwork(BitmapImage? image) { Artwork = image; ArtworkReady = true; }
     internal void CopyPreviewState(MediaService original)
     {
+        if (ReferenceEquals(original, this)) throw new ArgumentException("Preview source must be another media service", nameof(original));
+        previewSource=original;
         nativeAvailable=original.Available;windowVideoAvailable=false;externalPositionAvailable=false;
         Source=original.Source;Title=original.Title;Artist=original.Artist;Album=original.Album;IsVideo=original.IsVideo;
         Duration=original.Duration;Playing=original.Playing;Artwork=original.Artwork;ArtworkReady=original.ArtworkReady;

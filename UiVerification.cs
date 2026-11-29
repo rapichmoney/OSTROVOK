@@ -14,6 +14,7 @@ public partial class MainWindow
         var output = Environment.GetCommandLineArgs().SkipWhile(x => x != "--output").Skip(1).FirstOrDefault() ?? Path.Combine(store.Root, "verification");
         Directory.CreateDirectory(output);
         if(Environment.GetCommandLineArgs().Contains("--verify-notice-input")){await VerifyNotificationInputAsync(output);return;}
+        if(Environment.GetCommandLineArgs().Contains("--verify-preview")){await VerifyAppearanceMotionAsync(output);return;}
         try
         {
             timer.Stop(); lyricTimer.Stop(); Pin.IsChecked = true;

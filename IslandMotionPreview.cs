@@ -12,6 +12,9 @@ internal sealed class IslandMotionPreview : FrameworkElement,IDisposable
     private readonly DispatcherTimer returnTimer=new(){Interval=TimeSpan.FromMilliseconds(1600)};
     private bool rendering,opened;
     private double lastWidth,lastHeight;
+    private TimeSpan lastFrame;
+    internal int FrameCount{get;private set;}
+    internal int PaintCount{get;private set;}
     internal bool UsesRealInterface=>example?.AppearancePreviewIsolated==true&&live?.Visual==example.Content;
     internal MainWindow? Example=>example;
     internal IslandMotionPreview(MainWindow original)
@@ -38,13 +41,18 @@ internal sealed class IslandMotionPreview : FrameworkElement,IDisposable
     private void Expand(bool value){opened=value;example?.ExpandAppearancePreview(value);InvalidateVisual();}
     private void Render(object? sender,EventArgs e)
     {
-        if(example==null||!IsVisible)return;
-        if(lastWidth==example.Width&&lastHeight==example.Height)return;
-        lastWidth=example.Width;lastHeight=example.Height;
-        Height=Math.Clamp(example.Height+40,216,580);InvalidateVisual();
+        if(example==null||!IsVisible||Window.GetWindow(this)?.WindowState==WindowState.Minimized)return;
+        for(DependencyObject? parent=VisualTreeHelper.GetParent(this);parent!=null;parent=VisualTreeHelper.GetParent(parent))
+            if(parent is System.Windows.Controls.ScrollContentPresenter viewport&&!TransformToAncestor(viewport).TransformBounds(new Rect(RenderSize)).IntersectsWith(new Rect(viewport.RenderSize)))return;
+        if(e is RenderingEventArgs frame){if(frame.RenderingTime-lastFrame<TimeSpan.FromSeconds(1d/120))return;lastFrame=frame.RenderingTime;}
+        FrameCount++;example.AdvanceAppearancePreview(original);
+        if(lastWidth!=example.Width||lastHeight!=example.Height)
+        {lastWidth=example.Width;lastHeight=example.Height;Height=Math.Clamp(example.Height+40,216,580);}
+        InvalidateVisual();
     }
     protected override void OnRender(DrawingContext drawing)
     {
+        PaintCount++;
         drawing.DrawRectangle((Brush)TryFindResource("InputSurface"),null,new Rect(RenderSize));
         if(example==null||live==null||ActualWidth<1)return;
         double width=example.Width,height=example.Height,scale=Math.Min(1,Math.Min((ActualWidth-24)/width,(ActualHeight-24)/height));
@@ -54,6 +62,6 @@ internal sealed class IslandMotionPreview : FrameworkElement,IDisposable
     public void Dispose()
     {
         returnTimer.Stop();if(rendering){CompositionTarget.Rendering-=Render;rendering=false;}
-        live=null;var closing=example;example=null;closing?.Close();opened=false;lastWidth=lastHeight=0;
+        live=null;var closing=example;example=null;closing?.Close();opened=false;lastWidth=lastHeight=0;lastFrame=default;
     }
 }
