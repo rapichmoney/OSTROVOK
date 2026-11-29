@@ -14,6 +14,14 @@ public partial class MainWindow
         try
         {
             var outputs=await AudioOutputs.ListAsync();
+            PopulateAudioOutputChoices(menu,outputs);
+        }
+        catch(Exception ex) when(ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidOperationException){menu.Items.Add(new MenuItem{Header="Список устройств недоступен",IsEnabled=false});}
+        menu.Items.Add(new Separator());var settingsItem=new MenuItem{Header="Настройки звука Windows"};settingsItem.Click+=OpenSound;menu.Items.Add(settingsItem);
+        menu.IsOpen=true;
+    }
+    private void PopulateAudioOutputChoices(ContextMenu menu,AudioOutput[] outputs)
+    {
             foreach(var output in outputs)
             {
                 var item=new MenuItem{Header=output.Name,IsCheckable=true,IsChecked=output.Selected};
@@ -26,9 +34,5 @@ public partial class MainWindow
                 menu.Items.Add(item);
             }
             if(outputs.Length==0)menu.Items.Add(new MenuItem{Header="Нет устройств вывода",IsEnabled=false});
-        }
-        catch(Exception ex) when(ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidOperationException){menu.Items.Add(new MenuItem{Header="Список устройств недоступен",IsEnabled=false});}
-        menu.Items.Add(new Separator());var settingsItem=new MenuItem{Header="Настройки звука Windows"};settingsItem.Click+=OpenSound;menu.Items.Add(settingsItem);
-        menu.IsOpen=true;
     }
 }

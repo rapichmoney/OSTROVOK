@@ -9,11 +9,13 @@ internal static class AudioOutputs
     internal static Task<AudioOutput[]> ListAsync()=>Task.Run(()=>
     {
         using var enumeration=new NAudio.CoreAudioApi.MMDeviceEnumerator();
-        using var current=enumeration.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render,NAudio.CoreAudioApi.Role.Multimedia);
+        string? currentId=null;
+        try{using var current=enumeration.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render,NAudio.CoreAudioApi.Role.Multimedia);currentId=current.ID;}
+        catch(COMException){ }
         var result=new List<AudioOutput>();
         foreach(var endpoint in enumeration.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render,NAudio.CoreAudioApi.DeviceState.Active))
         {
-            using(endpoint)result.Add(new(endpoint.ID,endpoint.FriendlyName,endpoint.ID==current.ID));
+            using(endpoint)result.Add(new(endpoint.ID,endpoint.FriendlyName,endpoint.ID==currentId));
         }
         return result.OrderByDescending(x=>x.Selected).ThenBy(x=>x.Name).ToArray();
     });

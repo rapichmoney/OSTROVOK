@@ -136,9 +136,15 @@ public partial class MainWindow
             await Task.Delay(400);
             Check("restoring tabs restores navigation", toolbar.Values.All(x => x.Button.Visibility == Visibility.Visible));
             Check("restoring every tool also restores its toolbar icon",CustomTabs.All(x=>toolbar.ContainsKey(x.Id)));
-            ChooseAudioOutput(AudioOutputButton,new RoutedEventArgs());await Task.Delay(500);
+            var emptyOutputs=new ContextMenu();PopulateAudioOutputChoices(emptyOutputs,[]);
+            Check("audio output picker explains an empty device list",emptyOutputs.Items.Count==1&&emptyOutputs.Items[0] is MenuItem{IsEnabled:false,Header:"Нет устройств вывода"});
+            var exampleOutputs=new ContextMenu();PopulateAudioOutputChoices(exampleOutputs,[new Services.AudioOutput("test-a","Speakers",true),new Services.AudioOutput("test-b","Headphones",false)]);
+            Check("audio output picker preserves device names and the selected output",exampleOutputs.Items.OfType<MenuItem>().Count()==2&&exampleOutputs.Items[0] is MenuItem{IsCheckable:true,IsChecked:true,Header:"Speakers"}&&exampleOutputs.Items[1] is MenuItem{IsChecked:false,Header:"Headphones"});
+            ChooseAudioOutput(AudioOutputButton,new RoutedEventArgs());
+            var outputWait=System.Diagnostics.Stopwatch.StartNew();
+            while(ContextMenuService.GetContextMenu(AudioOutputButton)?.IsOpen!=true&&outputWait.ElapsedMilliseconds<3000)await Task.Delay(50);
             var outputMenu=ContextMenuService.GetContextMenu(AudioOutputButton);
-            Check("audio output picker exposes available devices and a settings fallback",outputMenu is {IsOpen:true}&&outputMenu.Items.OfType<MenuItem>().Any(x=>x.IsCheckable)&&outputMenu.Items.OfType<MenuItem>().Any(x=>x.Header?.ToString()=="Настройки звука Windows"));
+            Check("audio output picker exposes devices or an unavailable status with a settings fallback",outputMenu is {IsOpen:true}&&outputMenu.Items.OfType<MenuItem>().Any(x=>x.IsCheckable||!x.IsEnabled)&&outputMenu.Items.OfType<MenuItem>().Any(x=>x.IsEnabled&&x.Header?.ToString()=="Настройки звука Windows"));
             if(outputMenu!=null)outputMenu.IsOpen=false;
             SetExpanded(true); await AwaitShellAsync();
             double outgoingHeight = Height;
