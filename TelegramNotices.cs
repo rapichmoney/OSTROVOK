@@ -42,6 +42,7 @@ public partial class MainWindow
         StopTelegramPlaneFlight();
         if (next != null)
         {
+            noticeLifetimeGeneration++;
             TelegramNoticeTitle.Text = next.Title;
             TelegramNoticeText.Text = next.Body.Length > 1200 ? next.Body[..1200] + "…" : next.Body;
             CompactTelegramText.Text = next.SourceName + " · " + next.Title + (next.Body.Length > 0 ? ": " + next.Body.Replace('\n', ' ') : "");

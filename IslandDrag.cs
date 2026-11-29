@@ -16,7 +16,7 @@ public partial class MainWindow
     [DllImport("user32.dll",EntryPoint="SetForegroundWindow")]private static extern bool ActivateDragWindow(IntPtr window);
     [DllImport("user32.dll",EntryPoint="GetAsyncKeyState")]private static extern short DragKeyState(int key);
     [DllImport("user32.dll",EntryPoint="PostMessageW")]private static extern bool CancelNativeMove(IntPtr window,uint message,IntPtr wParam,IntPtr lParam);
-    private bool moveGesture,moveChanged,moveWasCompact,dragMediaPending,nativeMove;
+    private bool moveGesture,moveChanged,moveWasCompact,dragMediaPending,nativeMove,moveWasNotice,movePausedTimers;
     private DragPoint movePointer;
     private DragPoint pressPointer;
     private DragBounds pressBounds;
@@ -45,9 +45,9 @@ public partial class MainWindow
         // already be several pixels ahead when WPF dispatches the event.
         if(pressKnown&&Environment.TickCount64-pressAt<1000){movePointer=pressPointer;moveBounds=pressBounds;}
         moveGesture=draggingWindow=true;moveChanged=false;moveWasCompact=!expanded;moveStarted=Environment.TickCount64;
+        moveWasNotice=moveWasCompact&&HasCompactNotification;movePausedTimers=false;
         moveCursor=Cursor;moveCache=Shell.CacheMode;e.Handled=true;
         idleGlow?.Hide();surfaceAudio.SetActive(false);StopCompactTextTransition();
-        PauseCompactNotificationTimers();
         ActivateDragWindow(handle);
         PreviewMouseMove+=StartNativeIslandMove;PreviewMouseLeftButtonUp+=ReleaseIslandMove;LostMouseCapture+=LostIslandMove;
         if(!Mouse.Capture(this,CaptureMode.SubTree))FinishIslandMove(true);
@@ -59,6 +59,7 @@ public partial class MainWindow
         int dx=pointer.X-movePointer.X,dy=pointer.Y-movePointer.Y;
         if(Math.Abs(dx)<SystemParameters.MinimumHorizontalDragDistance&&Math.Abs(dy)<SystemParameters.MinimumVerticalDragDistance)return;
         nativeMove=true;moveChanged=true;
+        PauseCompactNotificationTimers();movePausedTimers=true;
         PreviewMouseMove-=StartNativeIslandMove;
         if(IsMouseCaptured)ReleaseMouseCapture();
         e.Handled=true;
@@ -119,14 +120,15 @@ public partial class MainWindow
         moveChanged=final.Left!=moveBounds.Left||final.Top!=moveBounds.Top;
         draggingWindow=false;Cursor=moveCursor;Shell.CacheMode=moveCache;
         if(closing)return;
-        ResumeCompactNotificationTimers();
+        if(movePausedTimers){ResumeCompactNotificationTimers();movePausedTimers=false;}
         if(moveChanged)
         {
             var dpi=VisualTreeHelper.GetDpi(this);
             Left=final.Left/dpi.DpiScaleX;Top=final.Top/dpi.DpiScaleY;
         }
         if(moveChanged&&!cancel){settings.Detached=true;ApplyShellAppearance();ClampToMonitor();SaveSettings();}
-        else if(!cancel&&moveWasCompact&&settings.ExpandOnClick&&Environment.TickCount64-moveStarted<450){SelectOpeningTab();SetExpanded(true);}
+        else if(!cancel&&moveWasNotice&&Environment.TickCount64-moveStarted<450)ActivateNotificationBody();
+        else if(!cancel&&!moveWasNotice&&moveWasCompact&&settings.ExpandOnClick&&Environment.TickCount64-moveStarted<450){SelectOpeningTab();SetExpanded(true);}
         if(dragMediaPending){dragMediaPending=false;UpdateMedia();}
         UpdateLyricPosition(media.Position);UpdateIdleGlow();
     }

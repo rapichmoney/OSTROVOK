@@ -122,6 +122,17 @@ public partial class MainWindow
             await Task.Delay(120);
             Check("queue count comes from pending messages", NoticeQueueCount.Text == "ещё 1" && telegramQueue.Count == 1);
             Check("notification duration indicator is visible in compact mode", NoticeLifetime.IsVisible && noticeLifetimeClock != null);
+            await AwaitShellAsync();
+            var lifetimeBefore=noticeLifetimeClock;int launches=notificationOpenRequests;
+            for(int click=0;click<12;click++){ActivateNotificationBody();CompactCardAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            Check("repeated notification clicks keep playback collapsed and preserve the active timer",!expanded&&!draggingWindow&&!moveGesture&&ReferenceEquals(lifetimeBefore,noticeLifetimeClock)&&noticeLifetimeClock?.IsPaused==false);
+            Check("repeated notification clicks coalesce external application launches",notificationOpenRequests==launches+1);
+            var progressSamples=new List<double>();var renderTimes=new List<double>();var renderWatch=System.Diagnostics.Stopwatch.StartNew();
+            EventHandler sample=(_,_)=>{progressSamples.Add(NoticeLifetimeScale.ScaleX);renderTimes.Add(renderWatch.Elapsed.TotalMilliseconds);};
+            CompositionTarget.Rendering+=sample;await Task.Delay(1100);CompositionTarget.Rendering-=sample;
+            int progressing=progressSamples.Zip(progressSamples.Skip(1)).Count(x=>x.First-x.Second>.00001);
+            Check("notification countdown advances continuously between timing samples",progressing>=12&&progressSamples.Count>0&&progressSamples[0]>progressSamples[^1],$"frames={progressSamples.Count}; changing={progressing}");
+            Check("notification countdown uses compositor cache and high-frequency timing",NoticeLifetime.CacheMode is BitmapCache&&System.Windows.Media.Animation.Timeline.GetDesiredFrameRate(noticeLifetimeClock!.Timeline)==120);
             PauseCompactNotificationTimers(); await Task.Delay(60);
             Check("hover pauses duration indicator", noticeLifetimeClock?.IsPaused == true);
             ResumeCompactNotificationTimers(); await Task.Delay(60);

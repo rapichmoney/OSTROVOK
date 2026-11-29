@@ -34,7 +34,7 @@ internal sealed class NativeIslandMove : IDisposable
             {
                 if(classAtom==0)
                 {
-                    var cls=new WindowClassInfo{Size=(uint)Marshal.SizeOf<WindowClassInfo>(),Procedure=procedure,Instance=GetModuleHandle(null),Name=WindowClass,Cursor=LoadCursor(IntPtr.Zero,new IntPtr(32512))};
+                    var cls=new WindowClassInfo{Size=(uint)Marshal.SizeOf<WindowClassInfo>(),Procedure=procedure,Instance=GetModuleHandle(null),Name=WindowClass,Cursor=LoadCursor(IntPtr.Zero,new IntPtr(32512)),Icon=WindowBrand.LargeIconHandle,SmallIcon=WindowBrand.SmallIconHandle};
                     classAtom=RegisterClassEx(ref cls);if(classAtom==0)throw new Win32Exception();
                 }
             }

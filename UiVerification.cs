@@ -13,6 +13,7 @@ public partial class MainWindow
         void Check(string name, bool pass, string? detail = null) { checks.Add(new { name, pass, detail }); if (!pass) failures++; }
         var output = Environment.GetCommandLineArgs().SkipWhile(x => x != "--output").Skip(1).FirstOrDefault() ?? Path.Combine(store.Root, "verification");
         Directory.CreateDirectory(output);
+        if(Environment.GetCommandLineArgs().Contains("--verify-notice-input")){await VerifyNotificationInputAsync(output);return;}
         try
         {
             timer.Stop(); lyricTimer.Stop(); Pin.IsChecked = true;
@@ -23,6 +24,7 @@ public partial class MainWindow
             Check("bundled font supplies Russian glyphs", bundledLoaded && "АЯаяЁё".All(x => bundledGlyph.CharacterToGlyphMap.ContainsKey(x)));
             settings.InterfaceFont = InterfaceFonts.Aminahs; ApplyShellAppearance();
             Check("starts compact", Width == CompactWidth && Body.Visibility == Visibility.Collapsed);
+            Check("main process exposes native large small and class icons without entering Alt Tab",WindowBrand.NativeIconsPresent(this)&&WindowBrand.NativeClassIconsPresent(this)&&!ShowInTaskbar);
             UpdateIdleClockHands(new DateTime(2026, 11, 15, 3, 15, 30));
             Check("idle dial shows actual hour minute and second angles", Math.Abs(IdleHourHand.Angle - 97.75) < .01 && Math.Abs(IdleMinuteHand.Angle - 93) < .01 && Math.Abs(IdleSecondHand.Angle - 180) < .01);
             UpdateIdleClockHands(DateTime.Now); UpdateLayout();

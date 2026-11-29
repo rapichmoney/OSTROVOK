@@ -59,7 +59,10 @@ public partial class MainWindow
     {
         if (NotificationList.SelectedItem is TelegramMessage message) OpenNotificationSource(message);
     }
-    private void OpenNotificationSource(TelegramMessage? message)
+    private bool openingNotificationSource;
+    private long notificationSourceOpenedAt;
+    private int notificationOpenRequests;
+    private async void OpenNotificationSource(TelegramMessage? message)
     {
         var source = NotificationSources.Find(message?.SourceId ?? "telegram");
         if (source == null)
@@ -67,9 +70,15 @@ public partial class MainWindow
             ShowNotificationInbox();
             return;
         }
-        try { Process.Start(new ProcessStartInfo(source.Address) { UseShellExecute = true }); }
+        if(openingNotificationSource||Environment.TickCount64-notificationSourceOpenedAt<900)return;
+        notificationSourceOpenedAt=Environment.TickCount64;
+        notificationOpenRequests++;
+        if(IsolatedMode)return;
+        openingNotificationSource=true;
+        try { await Task.Run(()=>{using var launched=Process.Start(new ProcessStartInfo(source.Address){UseShellExecute=true});}); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         { Status.Text = "Не удалось открыть " + source.Name + ". Откройте источник вручную."; }
+        finally{openingNotificationSource=false;}
     }
 
     internal WindowsNotificationApp[] NotificationApplications => telegramNotifications.ObservedApplications;

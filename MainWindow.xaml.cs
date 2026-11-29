@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     private bool updatingVolume;
     private bool suppressHover;
     private readonly bool demonstration;
+    private readonly WindowBrand processBrand;
     private bool IsolatedMode => App.VerificationMode || demonstration;
     private string lastClipboard = "", previousBattery = "", previousNetwork = "";
     private int tickCount;
@@ -55,6 +56,7 @@ public partial class MainWindow : Window
         store = new LocalStore(verificationRoot);
         InitializeComponent();
         Icon = BrandIcon;
+        processBrand=new WindowBrand(this,false);
         Timeline.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(BeginSeek), true);
         Timeline.AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(Seek), true);
         ContentTabs.SelectedIndex = 0;

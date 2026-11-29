@@ -58,7 +58,7 @@ public partial class MainWindow
         {
             string title = telegramNoticeActive ? CurrentSocialName + " · " + TelegramNoticeTitle.Text : ClipboardNoticeTitle.Text;
             string body = telegramNoticeActive ? TelegramNoticeText.Text : ClipboardNoticeText.Text;
-            string signature = title + "\n" + body;
+            string signature = title + "\n" + body+"\n"+noticeLifetimeGeneration;
             if (CompactCardTitle.Text != title) PolishedMotion.Swap(CompactCardTitle, () => CompactCardTitle.Text = title, 380, 6);
             string flatBody = body.Replace('\r', ' ').Replace('\n', ' ');
             if (CompactCardText.Text != flatBody) PolishedMotion.Swap(CompactCardText, () => CompactCardText.Text = flatBody, 380, 6);
@@ -129,15 +129,23 @@ public partial class MainWindow
         else OpenClipboardNotice(sender, new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent });
     }
 
+    private void ActivateNotificationBody()
+    {
+        if(telegramNoticeActive)OpenTelegram(this,new RoutedEventArgs());
+        else if(clipboardNoticeActive)OpenClipboardNotice(this,new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left){RoutedEvent=MouseLeftButtonDownEvent});
+        // Device and update banners have explicit actions, never open playback.
+    }
     private void PauseCompactNotificationTimers()
     {
         clipboardNoticeTimer.Stop(); telegramNoticeTimer.Stop();
         deviceNoticePaused = true; if(!deviceNoticeVpn)deviceNoticeTimer.Stop();
         noticeLifetimeClock?.Controller?.Pause();
+        noticeLifetimeFadeClock?.Controller?.Pause();
     }
     private void ResumeCompactNotificationTimers()
     {
         noticeLifetimeClock?.Controller?.Resume();
+        noticeLifetimeFadeClock?.Controller?.Resume();
         deviceNoticePaused = false;
         if (telegramNoticeActive) telegramNoticeTimer.Start();
         if (clipboardNoticeActive) clipboardNoticeTimer.Start();

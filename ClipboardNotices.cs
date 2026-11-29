@@ -162,6 +162,7 @@ public partial class MainWindow
     {
         if (!settings.ClipboardNotifications) return;
         noticeEntry = entry; clipboardNoticeActive = true;
+        noticeLifetimeGeneration++;
         if (entry.Translation.Length > 0 && Navigation.SelectedIndex == 2 && clipboardReturnTab == null) clipboardReturnTab = lastNonClipboardTab;
         ClipboardNoticeTitle.Text = title; ClipboardNoticeText.Text = text.Length > 1200 ? text[..1200] + "…" : text;
         CompactNotice.Text = entry.Translation.Length > 0 ? "Перевод: " + entry.Translation.Replace('\n', ' ') : title;

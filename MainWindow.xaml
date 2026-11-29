@@ -83,7 +83,7 @@
         </StackPanel>
         <TextBlock x:Name="NoticeQueueCount" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" FontSize="11" Foreground="{StaticResource Secondary}" IsHitTestVisible="False"/>
       </Grid>
-      <Border x:Name="NoticeLifetime" Grid.Row="0" Height="2" Margin="24,0,24,0" VerticalAlignment="Bottom" Background="#61717F" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0,0"><Border.RenderTransform><ScaleTransform x:Name="NoticeLifetimeScale"/></Border.RenderTransform></Border>
+      <Border x:Name="NoticeLifetime" Grid.Row="0" Height="2" CornerRadius="1" Margin="24,0,24,0" VerticalAlignment="Bottom" Background="{DynamicResource Muted}" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0,0" SnapsToDevicePixels="False" UseLayoutRounding="False"><Border.CacheMode><BitmapCache RenderAtScale="2" SnapsToDevicePixels="False"/></Border.CacheMode><Border.RenderTransform><ScaleTransform x:Name="NoticeLifetimeScale"/></Border.RenderTransform></Border>
       <TextBlock x:Name="GamepadChargeText" Grid.Row="3" Margin="12,2" Foreground="{StaticResource Secondary}" FontSize="11" Visibility="Collapsed" TextWrapping="Wrap"/>
       <Image x:Name="CompactSnapshot" Grid.Row="0" Visibility="Collapsed" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
       <Path x:Name="FlyingTelegramPlane" Grid.Row="0" Panel.ZIndex="20" Width="20" Height="20" Stretch="Uniform" StrokeThickness="1.4" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed" IsHitTestVisible="False"/>
