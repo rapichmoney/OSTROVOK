@@ -100,6 +100,7 @@ public partial class MainWindow
 
     private void RenderCompactLyrics(object? sender, EventArgs e)
     {
+        ApplyPendingWordTimings();
         UpdateAudioVisualization();
         if(draggingWindow)return;
         UpdateTrackIntroduction();

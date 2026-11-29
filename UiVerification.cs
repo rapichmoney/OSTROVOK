@@ -15,6 +15,7 @@ public partial class MainWindow
         Directory.CreateDirectory(output);
         if(Environment.GetCommandLineArgs().Contains("--verify-notice-input")){await VerifyNotificationInputAsync(output);return;}
         if(Environment.GetCommandLineArgs().Contains("--verify-preview")){await VerifyAppearanceMotionAsync(output);return;}
+        if(Environment.GetCommandLineArgs().Contains("--verify-remote-timing")){await VerifyRemoteTimingAsync(output);return;}
         try
         {
             timer.Stop(); lyricTimer.Stop(); Pin.IsChecked = true;
@@ -285,6 +286,15 @@ public partial class MainWindow
             }
             ShowLyrics(syntheticLyrics, syntheticLyrics.Status); UpdateLyricPosition(1.5);
             Check("timed lyric highlights first line", currentLyricIndex == 0 && lyricViews[0].FontWeight == FontWeights.SemiBold);
+            var timingViews=lyricViews.ToArray();var timingFills=lyricFills.ToArray();double timingWidth=Width,timingHeight=Height,timingScroll=LyricsScroll.VerticalOffset;
+            var timingUpgrade=syntheticLyrics with{Status="Сервер · метки слов",Lines=syntheticLyrics.Lines.Select(x=>x with{Words=[new(x.Seconds,0,6,x.Seconds+.5)]}).ToArray()};
+            var boundaryStage=new Services.PendingWordTimings();boundaryStage.Stage("ui-track",lyricsResult,timingUpgrade,1.5);
+            Check("remote words leave current UI intact until the next line",boundaryStage.Take("ui-track",lyricsResult,2.99)==null&&ReferenceEquals(lyricsResult,syntheticLyrics));
+            CommitRemoteWordTimings(boundaryStage.Take("ui-track",lyricsResult,3)!);
+            Check("word timing upgrade keeps controls geometry scroll and current line",lyricViews.SequenceEqual(timingViews)&&lyricFills.SequenceEqual(timingFills)&&Width==timingWidth&&Height==timingHeight&&LyricsScroll.VerticalOffset==timingScroll&&currentLyricIndex==0);
+            UpdateLyricPosition(3.1);
+            Check("next line uses server word times on the existing renderer",currentLyricIndex==1&&lyricsResult?.Lines[1].Words?[0].Seconds==3);
+            ShowLyrics(syntheticLyrics,syntheticLyrics.Status);UpdateLyricPosition(1.5);
             UpdateLyricPosition(4);
             Check("timed lyric advances and releases previous highlight", currentLyricIndex == 1 && lyricViews[0].FontWeight == FontWeights.Normal && lyricViews[1].FontWeight == FontWeights.SemiBold);
             UpdateLyricPosition(1.25);

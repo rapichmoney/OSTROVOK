@@ -149,7 +149,8 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(RefreshLoadingShapes));
         if (!manualLyricsScroll) LyricsScroll.ScrollToHome();
         if (!loading) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryCommitTrackVisual));
-        if (!IsolatedMode && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available) AnimateExpansion(true);
+        if (!IsolatedMode && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available && !applyingRemoteTiming) AnimateExpansion(true);
+        if(!loading)RequestRemoteWordTimings();
     }
     private void UpdateLyricPosition(double position)
     {

@@ -1,0 +1,28 @@
+using DesktopIsland.Services;
+namespace DesktopIsland;
+internal static class PendingWordTimingsTests
+{
+    internal static void Run(Action<string,bool,string> check)
+    {
+        var current=new LyricsResult("Строки",[new(0,"Первая строка"),new(5,"Вторая строка"),new(10,"Третья строка")]);
+        var acoustic=current with{Status="Сервер · метки слов",Lines=current.Lines.Select(x=>x with{Words=[new(x.Seconds,0,x.Text.Length,x.Seconds+1)]}).ToArray()};
+        var stage=new PendingWordTimings();
+        check("server words are staged without replacing the visible line",stage.Stage("track-a",current,acoustic,2)&&stage.Take("track-a",current,4.999)==null&&current.Lines[0].Words==null,"");
+        var ready=stage.Take("track-a",current,5);
+        check("server words commit at the next source line boundary",ready?.Lines[1].Words?.Length==1&&ready.Lines[1].Seconds==5&&!stage.HasPending,"");
+        stage.Stage("track-a",current,acoustic,2);
+        check("a late result cannot be applied to the next song",stage.Take("track-b",current,5)==null&&!stage.HasPending,"");
+        stage.Stage("track-a",current,acoustic,2);
+        check("a new local lyric selection invalidates pending remote words",stage.Take("track-a",current with{},5)==null&&!stage.HasPending,"");
+        check("mismatching lyrics never replace the current text",!stage.Stage("track-a",current,acoustic with{Lines=[new(0,"Другая запись",Words:[new(0,0,6,1)])]},2),"");
+        check("end of song does not replace its last spoken word",!stage.Stage("track-a",current,acoustic,10.2),"");
+        check("plain text can switch into timed lyrics at a future line",stage.Stage("track-a",null,acoustic,2)&&stage.Take("track-a",null,5)!=null,"");
+        var spaced=current with{Lines=[current.Lines[0],new(3,""),current.Lines[1],current.Lines[2]]};
+        check("silent lyric gaps keep their source line and do not reject word timings",stage.Stage("track-a",spaced,acoustic,2)&&stage.Take("track-a",spaced,3)?.Lines[1].Text=="","");
+        var refined=current with{Status="Яндекс Музыка · текст с таймкодами"};
+        stage.Stage("track-a",null,acoustic,2);stage.Stage("track-a",refined,acoustic,2.5);
+        check("downloaded words can be restaged after a late local lyric upgrade",stage.Take("track-a",refined,5)?.Lines[1].Words?.Length==1,"");
+        var padded=current with{Lines=current.Lines.Select(line=>line with{Text="  "+line.Text}).ToArray()};
+        check("server character offsets preserve local leading whitespace",stage.Stage("track-a",padded,acoustic,2)&&stage.Take("track-a",padded,5)?.Lines[1].Words?[0].Start==2,"");
+    }
+}

@@ -1,0 +1,11 @@
+__pycache__/
+data/
+models/
+python/
+ClientCapture/bin/
+ClientCapture/obj/
+*.wav
+*.mp3
+*.log
+*fixture*.json
+benchmark-*.json
