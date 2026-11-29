@@ -8,6 +8,7 @@ internal static class SelfTests
 {
     internal static async Task<int> RunAsync(string[] args)
     {
+        if(args.Contains("--verify-device-service"))return await DeviceServiceVerification.RunAsync(args);
         var report = new List<object>();
         var root = Path.Combine(Path.GetTempPath(), "DesktopIsland-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -17,6 +18,7 @@ internal static class SelfTests
         {
             var store = new LocalStore(root);
             NotificationTests.Run(Check);
+            DeviceIdentityTests.Run(root,Check,args);
             PendingWordTimingsTests.Run(Check);
             await WordTimingClientTests.RunAsync(root,Check);
             await ArtworkTests.RunAsync(Check);

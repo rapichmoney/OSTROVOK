@@ -6,6 +6,20 @@ namespace DesktopIsland;
 
 public partial class MainWindow
 {
+    private async Task InitializeDeviceIdentityAsync()
+    {
+        try
+        {
+            await Task.Run(async()=>
+            {
+                DeviceAuthorization.Identity(store.Root);
+                var connection=store.Load("word-timing-server.json",()=>new WordTimingConnection());
+                if(connection.Enabled&&Uri.TryCreate(connection.Endpoint,UriKind.Absolute,out var endpoint)&&WordTimingClient.ValidEndpoint(endpoint)&&string.IsNullOrEmpty(endpoint.UserInfo))
+                    await DeviceAuthorization.RegisterAsync(endpoint.IsLoopback?localTimingHttp:timingHttp,endpoint,store.Root,CancellationToken.None);
+            });
+        }
+        catch(Exception error)when(error is System.Security.Cryptography.CryptographicException or IOException or UnauthorizedAccessException or System.Security.SecurityException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException){/* Local music remains available when identity storage or the service is unavailable. */}
+    }
     private static readonly HttpClient timingHttp=new(){Timeout=TimeSpan.FromSeconds(15)};
     private static readonly HttpClient localTimingHttp=new(new SocketsHttpHandler{UseProxy=false}){Timeout=TimeSpan.FromSeconds(15)};
     private readonly PendingWordTimings pendingWordTimings=new();
@@ -40,7 +54,7 @@ public partial class MainWindow
             remoteTimingResult=result;
             pendingWordTimings.Stage(key,lyricsResult,result,media.Position);
         }
-        catch(Exception error)when(error is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or IOException){/* Keep the current local rendering on any server failure. */}
+        catch(Exception error)when(error is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Security.SecurityException){/* Keep the current local rendering on any server failure. */}
     }
     private void ApplyPendingWordTimings()
     {

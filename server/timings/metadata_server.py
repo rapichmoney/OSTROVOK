@@ -1,12 +1,10 @@
 """Metadata-only API: clients cannot upload audio, lyrics, account tokens or URLs."""
 import hashlib
-import hmac
 import json
 import math
 import os
 import queue
 import re
-import secrets
 import sqlite3
 import threading
 import time
@@ -15,14 +13,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from alignment import MODEL_REVISION, canonical
 from provider import TrackProcessor, SourceUnavailable
+from device_auth import DeviceRegistry, AccessDenied
+import base64
 
 ROOT = Path(os.environ.get("OSTROVOK_TIMING_ROOT", str(Path(__file__).resolve().parent)))
 DATA = ROOT / "data"
 DATA.mkdir(exist_ok=True)
-TOKEN_FILE = DATA / "api-token.txt"
-if not TOKEN_FILE.exists():
-    TOKEN_FILE.write_text(secrets.token_urlsafe(32), encoding="ascii")
-TOKEN = TOKEN_FILE.read_text(encoding="ascii").strip()
+DEVICES = DeviceRegistry(DATA)
 JOBS = queue.Queue(maxsize=4)
 ENQUEUE = threading.Lock()
 STATE = {"running": False, "modelReady": False, "error": None}
@@ -92,7 +89,7 @@ def worker():
 
 
 class Handler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.0"
+    protocol_version = "HTTP/1.1"
     def log_message(self, *args):
         pass
     def reply(self, code, body):
@@ -101,7 +98,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
         self.end_headers()
+        self.close_connection=True
         self.wfile.write(raw)
     def do_GET(self):
         if self.path != "/health":
@@ -109,15 +108,22 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
     def do_POST(self):
         self.connection.settimeout(10)
-        if not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer "+TOKEN):
-            return self.reply(401, {"error": "unauthorized"})
-        if self.path != "/v1/resolve":
+        if self.path not in ("/v1/resolve","/v1/devices/register"):
             return self.reply(404, {"error": "not-found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= 4096:
                 return self.reply(413, {"error": "request-size"})
-            track = validate_track(json.loads(self.rfile.read(length)))
+            body=self.rfile.read(length)
+            if len(body)!=length:return self.reply(400,{"error":"incomplete-request"})
+            payload=json.loads(body)
+            if self.path=="/v1/devices/register":
+                if not isinstance(payload,dict) or set(payload)!={"publicKey"} or not isinstance(payload["publicKey"],str):raise ValueError()
+                public_key=base64.b64decode(payload["publicKey"],validate=True)
+                device=DEVICES.authenticate("POST",self.path,self.headers,body,self.client_address[0],public_key)
+                return self.reply(200,{"deviceId":device,"status":"active"})
+            device=DEVICES.authenticate("POST",self.path,self.headers,body,self.client_address[0])
+            track = validate_track(payload)
             key = key_for(track)
             with ENQUEUE, database() as db:
                 row = db.execute("SELECT status,result,updated FROM tracks WHERE key=?", (key,)).fetchone()
@@ -125,6 +131,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, {"key": key, "status": row[0], "result": json.loads(row[1]) if row[1] else None})
                 if JOBS.full():
                     return self.reply(429, {"status": "busy"})
+                DEVICES.allow_computation(device,self.client_address[0])
                 db.execute("INSERT OR REPLACE INTO tracks VALUES (?,'queued',NULL,?)", (key, time.time()))
             try:
                 JOBS.put_nowait((key, track))
@@ -133,6 +140,8 @@ class Handler(BaseHTTPRequestHandler):
                     db.execute("UPDATE tracks SET status='interrupted' WHERE key=?", (key,))
                 return self.reply(429, {"status": "busy"})
             return self.reply(202, {"key": key, "status": "queued"})
+        except AccessDenied as error:
+            return self.reply(error.status,{"error":error.code})
         except (ValueError, KeyError, TypeError, OverflowError):
             return self.reply(400, {"error": "metadata-only-request-required"})
 

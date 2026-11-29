@@ -162,6 +162,7 @@ public partial class MainWindow : Window
             return;
         }
         if (IsolatedMode) { if (Environment.GetCommandLineArgs().Contains("--verify-welcome")) await VerifyWelcomeAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase-weather")) await CaptureWeatherShowcaseAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase-update") || Environment.GetCommandLineArgs().Contains("--showcase-readalong")) await CaptureUpdateShowcaseAsync(); else if (Environment.GetCommandLineArgs().Contains("--verify-motion")) await VerifyMotionAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase")) await CaptureShowcaseAsync(); else await VerifyUiAsync(); return; }
+        _=InitializeDeviceIdentityAsync();
         if (firstWelcomePending || Environment.GetCommandLineArgs().Contains("--welcome")) ShowWelcome();
         if (Environment.GetCommandLineArgs().Contains("--connect-telegram"))
         {

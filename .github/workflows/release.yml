@@ -35,7 +35,9 @@ jobs:
         run: node tools/verify_youtube_controls.mjs
       - name: Check metadata-only timing service
         working-directory: server/timings
-        run: python -m unittest test_alignment test_metadata_api
+        run: |
+          python -m pip install cryptography==50.0.2
+          python -m unittest test_alignment test_metadata_api test_device_auth
       - name: Check update during a temporary file lock
         shell: powershell
         run: ./tools/verify_update_lock.ps1
@@ -43,8 +45,9 @@ jobs:
         shell: pwsh
         run: |
           $reportPath = Join-Path $env:RUNNER_TEMP 'core-report.json'
+          $deviceFixture = Join-Path $env:RUNNER_TEMP 'device-auth-fixture.json'
           $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
-          $process = Start-Process -FilePath $exe -ArgumentList "--self-test --allow-missing-audio --report `"$reportPath`"" -WindowStyle Hidden -PassThru
+          $process = Start-Process -FilePath $exe -ArgumentList "--self-test --allow-missing-audio --report `"$reportPath`" --device-auth-fixture `"$deviceFixture`"" -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'Self-test timed out' }
           if (Test-Path -LiteralPath $reportPath) {
             $result = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
@@ -59,6 +62,13 @@ jobs:
           $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
           if ($report.failures -ne 0 -or $report.checks.Count -eq 0) { throw 'Invalid self-test report' }
           Write-Output "Passed $($report.checks.Count) application checks"
+      - name: Check app and server device signatures
+        shell: pwsh
+        working-directory: server/timings
+        run: |
+          $env:OSTROVOK_DEVICE_FIXTURE = Join-Path $env:RUNNER_TEMP 'device-auth-fixture.json'
+          python -m unittest test_metadata_api.MetadataApi.test_csharp_signatures_match_the_server_protocol
+          if ($LASTEXITCODE -ne 0) { throw 'App/server signature verification failed' }
       - name: Check interface motion
         shell: pwsh
         run: |

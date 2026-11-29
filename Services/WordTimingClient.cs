@@ -1,5 +1,4 @@
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -7,22 +6,21 @@ using System.Threading;
 
 namespace DesktopIsland.Services;
 
-internal sealed record WordTimingConnection(string Endpoint="",string Token="",bool Enabled=false);
+internal sealed record WordTimingConnection(string Endpoint="",bool Enabled=false);
 internal sealed class WordTimingClient(HttpClient http,LocalStore store)
 {
     internal static bool ValidEndpoint(Uri endpoint)=>endpoint.Scheme=="https"||endpoint.Scheme=="http"&&endpoint.IsLoopback;
     internal static string RequestJson(string id,LyricTrack track)=>JsonSerializer.Serialize(new{track=new{provider="yandex",id,title=track.Title,artist=track.Artist,duration=track.Duration}});
     internal async Task<LyricsResult?> ResolveAsync(string id,LyricTrack track,WordTimingConnection connection,CancellationToken cancellation)
     {
-        if(!connection.Enabled||!Uri.TryCreate(connection.Endpoint,UriKind.Absolute,out var endpoint)||!ValidEndpoint(endpoint)||!string.IsNullOrEmpty(endpoint.UserInfo)||string.IsNullOrWhiteSpace(connection.Token)||connection.Token.Length<20||connection.Token.Any(char.IsWhiteSpace)||id.Length==0||!id.All(char.IsAsciiDigit))return null;
+        if(!connection.Enabled||!Uri.TryCreate(connection.Endpoint,UriKind.Absolute,out var endpoint)||!ValidEndpoint(endpoint)||!string.IsNullOrEmpty(endpoint.UserInfo)||id.Length==0||!id.All(char.IsAsciiDigit))return null;
         string request=RequestJson(id,track);
         string cache="word-timings/"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.AbsoluteUri+"\n"+request)))+".json";
         var cached=File.GetLastWriteTimeUtc(Path.Combine(store.Root,cache))>DateTime.UtcNow.AddDays(-7)?store.Load<LyricsResult?>(cache,()=>null):null;if(cached!=null)return cached;
+        var identity=await DeviceAuthorization.RegisterAsync(http,endpoint,store.Root,cancellation);if(identity==null)return null;
         for(int attempt=0;attempt<60;attempt++)
         {
-            using var message=new HttpRequestMessage(HttpMethod.Post,new Uri(endpoint,"v1/resolve"));
-            message.Headers.Authorization=new AuthenticationHeaderValue("Bearer",connection.Token);
-            message.Content=new StringContent(request,Encoding.UTF8,"application/json");
+            using var message=DeviceAuthorization.SignedRequest(identity,endpoint,"v1/resolve",request);
             using var response=await http.SendAsync(message,HttpCompletionOption.ResponseHeadersRead,cancellation);
             if(!response.IsSuccessStatusCode)return null;
             if(response.Content.Headers.ContentLength>2_000_000)return null;

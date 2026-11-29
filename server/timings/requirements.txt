@@ -7,3 +7,4 @@ ctranslate2==4.9.1
 numpy==1.26.4
 yandex-music==3.2.2
 av==16.1.0
+cryptography==50.0.2

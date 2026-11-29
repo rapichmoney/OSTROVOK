@@ -15,11 +15,12 @@ internal static class WordTimingClientTests
         check("remote word timings reject unencrypted public endpoints",!WordTimingClient.ValidEndpoint(new Uri("http://example.com"))&&WordTimingClient.ValidEndpoint(new Uri("http://127.0.0.1:8916"))&&WordTimingClient.ValidEndpoint(new Uri("https://example.com")),"");
         var payload=JsonSerializer.Serialize(new{status="ready",result=new{track=new{provider="yandex",id="123",duration=30},lines=new[]{new{start=0,end=5,text="Первая строка",words=new[]{new{seconds=0,endSeconds=1,start=0,length=6},new{seconds=1,endSeconds=2,start=7,length=6}}},new{start=5,end=10,text="Вторая строка",words=new[]{new{seconds=5,endSeconds=6,start=0,length=6},new{seconds=6,endSeconds=7,start=7,length=6}}}}}});
         var handler=new Handler(payload);using var http=new HttpClient(handler);var local=new LocalStore(Path.Combine(root,"timing"));var service=new WordTimingClient(http,local);
-        var connection=new WordTimingConnection("http://127.0.0.1:8916/",new string('x',32),true);
+        var connection=new WordTimingConnection("http://127.0.0.1:8916/",true);
         var result=await service.ResolveAsync("123",track,connection,default);
         check("ready server response supplies validated source word offsets",result?.Lines[1].Words?[1] is {Start:7,Seconds:6,EndSeconds:7},"");
         handler.Fail=true;var cached=await service.ResolveAsync("123",track,connection,default);
-        check("client reuses downloaded timings without a network call",cached?.Lines.Length==2&&handler.Calls==1,"");
+        check("client reuses downloaded timings without a network call",cached?.Lines.Length==2&&handler.Calls==1&&handler.Registrations==1,"");
+        check("timing requests use a device signature without a shared bearer token",handler.SignedRequests==2,"");
         using var wrong=JsonDocument.Parse(payload.Replace("\"id\":\"123\"","\"id\":\"999\""));
         check("server result must match the exact requested recording",WordTimingClient.ParseResult(wrong.RootElement.GetProperty("result"),"123",30)==null,"");
         using var invalid=JsonDocument.Parse(payload.Replace("\"length\":6","\"length\":900"));
@@ -29,8 +30,14 @@ internal static class WordTimingClientTests
     }
     private sealed class Handler(string response):HttpMessageHandler
     {
-        internal int Calls;internal bool Fail;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,System.Threading.CancellationToken token)
-        {Calls++;if(Fail)throw new HttpRequestException("network must not be used for cached results");return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(response)});}
+        internal int Calls,Registrations,SignedRequests;internal bool Fail;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,System.Threading.CancellationToken token)
+        {
+            if(Fail)throw new HttpRequestException("network must not be used for cached results");
+            if(request.Headers.Authorization==null&&request.Headers.Contains("X-Ostrovok-Signature"))SignedRequests++;
+            if(request.RequestUri!.AbsolutePath=="/v1/devices/register")
+            {Registrations++;return new(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(new{deviceId=request.Headers.GetValues("X-Ostrovok-Device").Single(),status="active"}))};}
+            Calls++;await Task.CompletedTask;return new(HttpStatusCode.OK){Content=new StringContent(response)};
+        }
     }
 }
