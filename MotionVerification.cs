@@ -81,6 +81,7 @@ public partial class MainWindow
             Check("partial acoustic results do not claim completed model synchronization",WordTimingMark.Visibility==Visibility.Collapsed&&CompactWordTimingMark.Visibility==Visibility.Collapsed);
             CommitRemoteWordTimings(fixture with{ServerWordsComplete=true});
             Check("completed acoustic words display the small functional verification mark",WordTimingMark.Visibility==Visibility.Visible&&CompactWordTimingMark.Visibility==Visibility.Visible);
+            Check("preserved lyric controls resolve clicks after the model replaces the lyric result",TryGetLyricSeekTarget(lyricViews[1],out double upgradedSeek)&&Math.Abs(upgradedSeek-(fixture.Lines[1].Seconds-LyricPositionAdjustment))<.001);
             Check("completed synchronization uses a small green functional check",WordTimingMark.Child is System.Windows.Shapes.Path checkPath&&checkPath.Stroke is SolidColorBrush checkInk&&checkInk.Color.G>checkInk.Color.R+30&&checkInk.Color.G>checkInk.Color.B);
             Check("hover explanation is a themed tooltip rather than a disruptive banner",WordTimingMark.ToolTip is ToolTip bubble&&bubble.Content is StackPanel&&ToolTipService.GetInitialShowDelay(WordTimingMark)==180);
             await Task.Delay(240);Capture(Path.Combine(output,"word-timing-verified.png"));
@@ -95,6 +96,15 @@ public partial class MainWindow
             lyricFills[0].Progress = .6; await Task.Delay(360); Capture(Path.Combine(output, "read-along.png"));
             settings.ReadAlong = false; foreach (var fill in lyricFills) fill.ReadAlong = false;
             Check("ordinary lyric highlight remains available", lyricFills.All(x => !x.ReadAlong));
+            var repeated=new LyricsResult("Повторяющиеся строки",[new(1,"Посмотри в мои глаза"),new(8,"Посмотри в мои глаза"),new(15,"Следующая строка")]);
+            ShowLyrics(repeated,repeated.Status);var retainedRow=lyricViews[1];
+            CommitRemoteWordTimings(repeated with{ServerWordsComplete=true,Lines=repeated.Lines.Select(line=>line with{Words=[new(line.Seconds,0,8,line.Seconds+.5)]}).ToArray()});
+            Check("a repeated lyric seeks to the clicked occurrence after a server upgrade",TryGetLyricSeekTarget(retainedRow,out double repeatedSeek)&&Math.Abs(repeatedSeek-8)<.001);
+            settings.LyricsAdjustment=.2;
+            Check("lyric click applies the current synchronization offset",TryGetLyricSeekTarget(retainedRow,out double adjustedSeek)&&Math.Abs(adjustedSeek-7.8)<.001);
+            settings.LyricsAdjustment=0;
+            ShowLyrics(fixture,fixture.Status);
+            Check("detached controls from a previous lyric selection cannot seek the new song",!TryGetLyricSeekTarget(retainedRow,out _));
             var plain=new LyricsResult("Без таймкодов",[],"Город за окном становится тише\nМы продолжаем путь без остановок");
             ShowLyrics(plain,plain.Status);media.UpdateExternalPosition(2.5,false,true);
             var liveStage=new PendingWordTimings();

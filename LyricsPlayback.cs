@@ -141,8 +141,8 @@ public partial class MainWindow
                 view.Cursor = CanSeekSelectedPlayer ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow;
                 view.ToolTip = CanSeekSelectedPlayer ? "Перейти к " + FormatTime(line.Seconds) : "Плеер не разрешает перемотку";
                 view.Focusable = true;
-                view.MouseLeftButtonUp += async (_, e) => { e.Handled = true; await SeekLyricAsync(result, line); };
-                view.KeyDown += async (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; await SeekLyricAsync(result, line); } };
+                view.MouseLeftButtonUp += async (_, e) => { e.Handled = true; await SeekLyricAsync(view); };
+                view.KeyDown += async (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; await SeekLyricAsync(view); } };
                 var row = new Grid();
                 var fill = new KaraokeLine(view) { Margin = new Thickness(0, 8, 0, 8), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
                 row.Children.Add(view); row.Children.Add(fill);
@@ -227,17 +227,31 @@ public partial class MainWindow
         }));
     }
     private void RetryLyrics(object sender, RoutedEventArgs e) => RefreshTrackLyrics(true);
-    private async Task SeekLyricAsync(LyricsResult expected, LyricLine line)
+    private bool TryGetLyricSeekTarget(TextBlock view,out double position)
     {
+        position=0;
+        var current=lyricsResult;
+        int index=lyricViews.IndexOf(view);
+        if(current?.Synced!=true||index<0||index>=current.Lines.Length||!CanSeekSelectedPlayer)return false;
+        var line=current.Lines[index];
+        if(view.Text!=(line.Text.Length==0?" ":line.Text))return false;
+        position=Math.Clamp(line.Seconds-LyricPositionAdjustment,0,Math.Max(0,media.Duration));
+        return true;
+    }
+    private async Task SeekLyricAsync(TextBlock view)
+    {
+        if(!TryGetLyricSeekTarget(view,out double position))return;
+        string owner=CurrentVisualKey;
         manualLyricsScroll = false; FollowLyricsButton.Visibility = Visibility.Collapsed;
-        if (!ReferenceEquals(expected, lyricsResult) || !CanSeekSelectedPlayer) return;
-        double position = Math.Clamp(line.Seconds - LyricPositionAdjustment, 0, Math.Max(0, media.Duration));
         if (await SeekSelectedPlayerAsync(position))
         {
-            await media.RefreshAsync(); UpdateLyricPosition(media.Position);
+            if(closing||CurrentVisualKey!=owner||!lyricViews.Contains(view))return;
+            await media.RefreshAsync();
+            if(closing||CurrentVisualKey!=owner||!lyricViews.Contains(view))return;
+            UpdateLyricPosition(media.Position);
             QueueCurrentLyricScroll(true);
         }
-        else LyricsStatus.Text = "Плеер не выполнил перемотку. Повторите нажатие.";
+        else if(!closing&&CurrentVisualKey==owner&&lyricViews.Contains(view))LyricsStatus.Text = "Плеер не выполнил перемотку. Повторите нажатие.";
     }
     private void OpenLyricsSettings(object sender, RoutedEventArgs e) => OpenPreferences(5);
     private void OpenLyricsFile(object sender, RoutedEventArgs e)
