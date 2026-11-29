@@ -229,6 +229,7 @@ public partial class MainWindow
         UpdateClipboardNoticeVisibility();
         if (wasActive != compactMusicActive && !expanded && IsLoaded && !HasCompactNotification) { Motion.RevealContent(Header, 320, 0); UpdateCompactNotification(true); }
         UpdateIdleGlow();
+        if(lyricsResult?.ServerWordsComplete==true&&media.Playing&&!timingHistoryPlaybackAttempted&&!IsolatedMode)UpdateWordTimingIndicator();
     }
     private static string KeyboardStatus()
     {

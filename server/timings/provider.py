@@ -2,6 +2,10 @@
 import io
 import json
 import re
+import math
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from urllib.error import URLError
 from pathlib import Path
 from alignment import Aligner, normalized, validated_line
 
@@ -12,19 +16,44 @@ class SourceUnavailable(Exception):
 
 def parse_lrc(content, duration):
     lines = []
+    offset_match=re.search(r"\[offset:([+-]?\d+)\]",content,re.I)
+    offset=int(offset_match[1])/1000 if offset_match else 0
     for raw in content.splitlines():
         stamps = re.findall(r"\[(\d+):(\d+(?:\.\d+)?)\]", raw)
         text = re.sub(r"\[[^\]]*\]", "", raw).strip()
         if not text:
             continue
         for minutes, seconds in stamps:
-            start = int(minutes) * 60 + float(seconds)
+            start = max(0,int(minutes) * 60 + float(seconds)-offset)
             if 0 <= start < duration:
                 lines.append({"start": start, "text": text})
     lines.sort(key=lambda line: line["start"])
     for i, line in enumerate(lines):
         line["end"] = lines[i+1]["start"] if i+1 < len(lines) else duration
     return [line for line in lines if line["end"] > line["start"]]
+
+
+def fallback_lyrics(track, duration):
+    query=urlencode({"track_name":track["title"],"artist_name":track["artist"],"duration":round(duration)})
+    endpoints=("https://lrclib.net/api/get?","https://lrclib.net/api/search?","https://api.lrcmux.dev/compat/lrclib/api/get?")
+    for endpoint in endpoints:
+        try:
+            request=Request(endpoint+query,headers={"User-Agent":"OSTROVOK/1.0.38 (word timing service)"})
+            with urlopen(request,timeout=4) as response:raw=response.read(1_000_001)
+            if len(raw)>1_000_000:continue
+            data=json.loads(raw)
+            for candidate in (data if isinstance(data,list) else [data])[:100]:
+                if not isinstance(candidate,dict) or candidate.get("instrumental"):continue
+                length=candidate.get("duration")
+                if not isinstance(length,(int,float)) or not math.isfinite(length) or abs(length-duration)>3:continue
+                if normalized(str(candidate.get("trackName","")))!=normalized(track["title"]) or normalized(str(candidate.get("artistName","")))!=normalized(track["artist"]):continue
+                synced=candidate.get("syncedLyrics") or "";plain=candidate.get("plainLyrics") or ""
+                if not isinstance(synced,str) or not isinstance(plain,str) or len(synced)+len(plain)>200000:continue
+                lines=parse_lrc(synced,duration)
+                if lines or plain.strip():return lines,plain.strip()
+        except (URLError,TimeoutError,ValueError,OSError):
+            continue
+    return [],""
 
 
 class YandexSource:
@@ -63,10 +92,13 @@ class YandexSource:
         lines = parse_lrc(lyric_content, duration)
         plain = ""
         if not lines:
-            lyric=track.get_lyrics(format_="TEXT",timeout=15)
-            plain=client.request.retrieve(lyric.download_url,timeout=15).decode("utf-8").strip() if lyric else ""
-            if not plain:
-                raise SourceUnavailable("lyrics-unavailable")
+            try:
+                lyric=track.get_lyrics(format_="TEXT",timeout=15)
+                plain=client.request.retrieve(lyric.download_url,timeout=15).decode("utf-8").strip() if lyric else ""
+            except NotFoundError:
+                plain=""
+            if not plain:lines,plain=fallback_lyrics(requested,duration)
+            if not lines and not plain:raise SourceUnavailable("lyrics-unavailable")
         self.progress("audio")
         infos = track.get_download_info(timeout=15)
         options = sorted((item for item in infos if item.codec == "mp3" and not item.preview), key=lambda item: item.bitrate_in_kbps)

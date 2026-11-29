@@ -29,7 +29,7 @@
         <Border x:Name="CompactArtworkFrame" Width="26" Height="26" CornerRadius="6" Background="#46474B" VerticalAlignment="Center" Visibility="Collapsed" ClipToBounds="True">
           <Grid><Path Data="M 6,19 L 6,7 L 19,4 L 19,16 M 6,19 C 6,23 0,23 0,19 C 0,15 6,15 6,19 M 19,16 C 19,20 13,20 13,16 C 13,12 19,12 19,16" Stroke="{StaticResource Ink}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform"/>
           <Image x:Name="CompactArtwork" Width="26" Height="26" Stretch="UniformToFill"><Image.Clip><RectangleGeometry Rect="0,0,26,26" RadiusX="6" RadiusY="6"/></Image.Clip></Image>
-          <Border x:Name="CompactWordTimingMark" Width="11" Height="11" CornerRadius="3" Background="{DynamicResource PopupSurface}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed" AutomationProperties.Name="Метки слов рассчитаны моделью"><Path Data="M 1,4 L 3,6 L 7,1" Stroke="{DynamicResource Ink}" StrokeThickness="1.3" Width="7" Height="6" Stretch="Uniform"/></Border></Grid>
+          <Border x:Name="CompactWordTimingMark" Width="11" Height="11" CornerRadius="3" Background="{DynamicResource PopupSurface}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed" AutomationProperties.Name="Метки слов рассчитаны моделью"><Path Data="M 1,4 L 3,6 L 7,1" Stroke="#72D58C" StrokeThickness="1.3" Width="7" Height="6" Stretch="Uniform"/></Border></Grid>
         </Border>
         <Grid x:Name="CompactTextHost" Grid.Column="2" Margin="12,0" ClipToBounds="True"><Grid x:Name="CompactTextContent">
         <TextBlock x:Name="CompactTrack" Foreground="{StaticResource Secondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -145,7 +145,7 @@
                         </Grid.Clip>
                         <Path x:Name="ArtFallback" Data="M 34,62 L 34,28 L 64,22 L 64,56 M 34,29 L 64,23 M 34,62 C 34,74 16,74 16,64 C 16,54 34,54 34,62 M 64,56 C 64,68 46,68 46,58 C 46,48 64,48 64,56" Stroke="#8C9BA8" StrokeThickness="2" Stretch="None"/>
                         <Image x:Name="Artwork" Width="96" Height="96" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <Border x:Name="WordTimingMark" Width="17" Height="17" CornerRadius="4" Margin="0,0,4,4" Background="{DynamicResource PopupSurface}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed" AutomationProperties.Name="Метки слов рассчитаны моделью"><Path Data="M 1,5 L 4,8 L 10,1" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" Width="10" Height="8" Stretch="Uniform"/></Border>
+                        <Border x:Name="WordTimingMark" Width="17" Height="17" CornerRadius="4" Margin="0,0,4,4" Background="{DynamicResource PopupSurface}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed" AutomationProperties.Name="Метки слов рассчитаны моделью"><Path Data="M 1,5 L 4,8 L 10,1" Stroke="#72D58C" StrokeThickness="1.6" Width="10" Height="8" Stretch="Uniform"/></Border>
                       </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">

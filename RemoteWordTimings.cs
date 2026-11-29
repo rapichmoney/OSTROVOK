@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Threading;
+using System.Windows.Controls;
 using DesktopIsland.Services;
 
 namespace DesktopIsland;
@@ -27,6 +28,8 @@ public partial class MainWindow
     private int remoteTimingLyricsRevision=-1;
     private LyricsResult? remoteTimingResult;
     private bool applyingRemoteTiming;
+    private string timingHistoryOwner="";
+    private bool timingHistoryKnown,timingHistoryAttempted,timingHistoryPlaybackAttempted;
     private string RemoteTimingKey=>media.Source+"\n"+media.TrackPageUrl+"\n"+media.Title+"\n"+media.Artist+"\n"+media.Duration.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
     private void RequestRemoteWordTimings()
     {
@@ -90,13 +93,26 @@ public partial class MainWindow
     {
         bool ready=lyricsResult?.ServerWordsComplete==true&&!media.IsVideo;
         int count=lyricsResult?.Lines.Count(line=>line.Words?.Length>0)??0;
-        string tooltip=$"Метки слов рассчитаны моделью.\nСтрок с метками: {count}.";
+        if(timingHistoryOwner!=RemoteTimingKey){timingHistoryOwner=RemoteTimingKey;timingHistoryKnown=timingHistoryAttempted=timingHistoryPlaybackAttempted=false;}
+        if(ready&&!IsolatedMode&&(!timingHistoryAttempted||!timingHistoryPlaybackAttempted&&media.Playing))
+        {
+            timingHistoryAttempted=true;
+            timingHistoryPlaybackAttempted|=media.Playing;
+            try{timingHistoryKnown=WordTimingHistory.Remember(store,RemoteTimingKey,media.Playing);}
+            catch(Exception error)when(error is IOException or UnauthorizedAccessException){timingHistoryKnown=false;}
+        }
         foreach(var mark in new[]{WordTimingMark,CompactWordTimingMark})
         {
             bool showing=mark.Visibility==Visibility.Visible;
-            mark.ToolTip=tooltip;
+            var content=new StackPanel{MaxWidth=250};
+            content.Children.Add(new TextBlock{Text="Синхронизация по словам",FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
+            content.Children.Add(new TextBlock{Text=$"Метки модели применены к бегущей строке.\nСтрок с метками: {count}.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
+            content.Children.Add(new TextBlock{Text=timingHistoryKnown?"Трек уже включался в OSTROVOK.":"Результат сохранён в кэше OSTROVOK.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
+            mark.ToolTip=new ToolTip{Content=content,FontFamily=FontFamily,FontSize=12};
+            ToolTipService.SetInitialShowDelay(mark,180);
+            ToolTipService.SetShowDuration(mark,12000);
             mark.Visibility=ready?Visibility.Visible:Visibility.Collapsed;
-            if(ready&&!showing){mark.Opacity=0;Motion.Tween(mark,OpacityProperty,.85,220);}
+            if(ready&&!showing){mark.Opacity=0;Motion.Tween(mark,OpacityProperty,1,220);}
         }
     }
 }

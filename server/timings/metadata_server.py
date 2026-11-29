@@ -61,6 +61,10 @@ def database():
 with database() as db:
     db.execute("CREATE TABLE IF NOT EXISTS tracks (key TEXT PRIMARY KEY, status TEXT, result TEXT, updated REAL)")
     db.execute("UPDATE tracks SET status='interrupted' WHERE status IN ('queued','running')")
+    # Source acquisition can recover after the fallback-source upgrade.
+    for key,result in db.execute("SELECT key,result FROM tracks WHERE status='unavailable'").fetchall():
+        if json.loads(result or '{}').get('reason') in ('NotFoundError','lyrics-unavailable'):
+            db.execute("UPDATE tracks SET status='interrupted',updated=0 WHERE key=?",(key,))
 
 
 def snapshot(key):
@@ -129,7 +133,7 @@ def worker():
             code = str(error) if isinstance(error, SourceUnavailable) else type(error).__name__
             STATE["error"] = code
             # Never advertise an unfinished result as a complete cache entry.
-            save_result(key, "unavailable", {"reason": code})
+            save_result(key, "unavailable", {"reason": code, "track": track, "model": MODEL_REVISION})
         finally:
             STATE["running"] = False
             JOBS.task_done()

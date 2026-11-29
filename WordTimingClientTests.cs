@@ -54,6 +54,10 @@ internal static class WordTimingClientTests
         try{await new WordTimingClient(cancelHttp,new LocalStore(Path.Combine(root,"cancel-progressive"))).ResolveAsync("123",track,connection,cancellation.Token,update=>{cancellation.Cancel();return Task.CompletedTask;});}
         catch(OperationCanceledException){canceled=true;}
         check("changing the song cancels a running fragment subscription before the next request",canceled&&cancelHandler.Calls==1,"");
+        var historyStore=new LocalStore(Path.Combine(root,"timing-history"));
+        check("a paused track does not create a played-track history entry",!WordTimingHistory.Remember(historyStore,"recording-a",false)&&!Directory.Exists(Path.Combine(historyStore.Root,"timing-played")),"");
+        check("actual playback persists the played-track indicator across sessions",WordTimingHistory.Remember(historyStore,"recording-a",true)&&WordTimingHistory.Remember(new LocalStore(historyStore.Root),"recording-a",false),"");
+        check("played history for one recording cannot mark another recording",!WordTimingHistory.Remember(historyStore,"recording-b",false),"");
     }
     private sealed class Handler(string response):HttpMessageHandler
     {

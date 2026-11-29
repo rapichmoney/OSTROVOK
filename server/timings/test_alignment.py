@@ -1,6 +1,6 @@
 import unittest
 from alignment import edition_key, validated_line
-from provider import TrackProcessor
+from provider import TrackProcessor, fallback_lyrics
 
 
 class AlignmentContract(unittest.TestCase):
@@ -63,6 +63,26 @@ class AlignmentContract(unittest.TestCase):
         fragments=[];result=processor.resolve(self.track,fragments.append)
         self.assertEqual(fragments,[])
         self.assertEqual(result["lines"][0]["words"][0]["seconds"],0)
+
+    def test_fallback_text_requires_the_exact_artist_title_and_duration(self):
+        import io,json
+        from unittest.mock import patch
+        candidate={"trackName":"Song","artistName":"Artist","duration":90,"plainLyrics":"Hello world"}
+        def response(*args,**kwargs):return io.BytesIO(json.dumps(candidate).encode())
+        with patch("provider.urlopen",side_effect=response):
+            self.assertEqual(fallback_lyrics(self.track,90),([],"Hello world"))
+            for values in ({"trackName":"Song remix"},{"artistName":"Another artist"},{"duration":120},{"instrumental":True}):
+                with patch("provider.urlopen",side_effect=lambda *a,**k:io.BytesIO(json.dumps({**candidate,**values}).encode())):
+                    self.assertEqual(fallback_lyrics(self.track,90),([],""))
+
+    def test_fallback_source_keeps_lrc_offset_and_can_survive_a_missing_primary(self):
+        import io,json
+        from urllib.error import URLError
+        from unittest.mock import patch
+        candidate={"trackName":"Song","artistName":"Artist","duration":90,"syncedLyrics":"[offset:1000]\n[00:02.00]Hello world"}
+        with patch("provider.urlopen",side_effect=[URLError('missing'),io.BytesIO(json.dumps([candidate]).encode())]):
+            lines,plain=fallback_lyrics(self.track,90)
+        self.assertEqual(lines[0]["start"],1)
 
 
 if __name__ == "__main__":

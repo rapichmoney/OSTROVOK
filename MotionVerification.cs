@@ -81,13 +81,30 @@ public partial class MainWindow
             Check("partial acoustic results do not claim completed model synchronization",WordTimingMark.Visibility==Visibility.Collapsed&&CompactWordTimingMark.Visibility==Visibility.Collapsed);
             CommitRemoteWordTimings(fixture with{ServerWordsComplete=true});
             Check("completed acoustic words display the small functional verification mark",WordTimingMark.Visibility==Visibility.Visible&&CompactWordTimingMark.Visibility==Visibility.Visible);
+            Check("completed synchronization uses a small green functional check",WordTimingMark.Child is System.Windows.Shapes.Path checkPath&&checkPath.Stroke is SolidColorBrush checkInk&&checkInk.Color.G>checkInk.Color.R+30&&checkInk.Color.G>checkInk.Color.B);
+            Check("hover explanation is a themed tooltip rather than a disruptive banner",WordTimingMark.ToolTip is ToolTip bubble&&bubble.Content is StackPanel&&ToolTipService.GetInitialShowDelay(WordTimingMark)==180);
             await Task.Delay(240);Capture(Path.Combine(output,"word-timing-verified.png"));
+            if(WordTimingMark.ToolTip is ToolTip timingBubble)
+            {
+                timingBubble.PlacementTarget=WordTimingMark;timingBubble.IsOpen=true;await Task.Delay(240);
+                CaptureVisual(timingBubble,Path.Combine(output,"word-timing-bubble.png"));timingBubble.IsOpen=false;
+            }
             ShowLyrics(fixture,fixture.Status);
             Check("a new lyric selection clears the previous recording verification mark",WordTimingMark.Visibility==Visibility.Collapsed&&CompactWordTimingMark.Visibility==Visibility.Collapsed);
             settings.ReadAlongAdjustment = 0; UpdateLyricPosition(.3);
             lyricFills[0].Progress = .6; await Task.Delay(360); Capture(Path.Combine(output, "read-along.png"));
             settings.ReadAlong = false; foreach (var fill in lyricFills) fill.ReadAlong = false;
             Check("ordinary lyric highlight remains available", lyricFills.All(x => !x.ReadAlong));
+            var plain=new LyricsResult("Без таймкодов",[],"Город за окном становится тише\nМы продолжаем путь без остановок");
+            ShowLyrics(plain,plain.Status);media.UpdateExternalPosition(2.5,false,true);
+            var liveStage=new PendingWordTimings();
+            var timed=fixture with{ServerWordsComplete=true,Lines=fixture.Lines.Select(line=>line.Words!=null?line:line with{Words=[new(line.Seconds,0,line.Text.IndexOf(' '),line.Seconds+.5)]}).ToArray()};double playbackBefore=media.Position;
+            Check("plain lyrics remain visible while measured word timings wait for the next line",liveStage.Stage("live-conversion",plain,timed,2.5)&&liveStage.Take("live-conversion",plain,2.9)==null&&lyricsResult?.Synced==false);
+            CommitRemoteWordTimings(liveStage.Take("live-conversion",plain,3)!);settings.ReadAlong=true;UpdateLyricPosition(3.05);UpdateLayout();
+            Check("plain lyrics become timed controls live without restarting playback",Math.Abs(media.Position-playbackBefore)<.05&&lyricsResult?.Synced==true&&currentLyricIndex==1&&lyricViews.Count==fixture.Lines.Length&&lyricFills[1].TimingFrame?.FromSource==true);
+            SetExpanded(false);await AwaitShellAsync();UpdateLyricPosition(.9);RefreshIdleContent();UpdateCompactLyricProgress(.9,0);await Task.Delay(180);
+            Check("live converted words reach the compact island as well",compactReadAlong?.IsVisible==true&&compactReadAlong.TimingFrame?.FromSource==true);
+            SetExpanded(true);await AwaitShellAsync();
             Check("main window uses branded icon", Icon is System.Windows.Media.Imaging.BitmapSource windowBitmap && windowBitmap.PixelWidth == 32);
             var settingsTest = new SettingsWindow(this, settings);
             Check("settings window uses branded icon", ReferenceEquals(settingsTest.Icon, BrandIcon));
