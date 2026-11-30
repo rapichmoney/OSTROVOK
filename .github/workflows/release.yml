@@ -37,7 +37,7 @@ jobs:
         working-directory: server/timings
         run: |
           python -m pip install cryptography==50.0.2
-          python -m unittest test_alignment test_word_policy test_yandex_transport test_metadata_api test_device_auth
+          python -m unittest test_alignment test_word_policy test_yandex_transport test_metadata_api test_device_auth test_evaluation
       - name: Check update during a temporary file lock
         shell: powershell
         run: ./tools/verify_update_lock.ps1
