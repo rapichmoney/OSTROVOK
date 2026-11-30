@@ -90,7 +90,10 @@ public partial class MainWindow
         {
             // Existing controls, line scroll and active word animation stay intact.
             if(lyricsResult.ServerGrowingGrid&&ready.ServerGrowingGrid)
-                foreach(var line in ready.Lines.Skip(lyricViews.Count))AppendLyricRow(line);
+            {
+                if(PendingWordTimings.IsPrefix(lyricsResult,ready))foreach(var line in ready.Lines.Skip(lyricViews.Count))AppendLyricRow(line);
+                else ReconcileRemoteRows(ready);
+            }
             lyricsResult=ready;
         }
         else
@@ -100,6 +103,26 @@ public partial class MainWindow
         }
         serverWordTimingsVisible=true;
         UpdateWordTimingIndicator();
+    }
+    private void ReconcileRemoteRows(LyricsResult ready)
+    {
+        var oldLines=lyricsResult!.Lines;
+        var views=lyricViews.ToArray();var fills=lyricFills.ToArray();var rows=LyricsLines.Children.Cast<System.Windows.UIElement>().ToArray();
+        var used=new HashSet<int>();
+        var active=currentLyricIndex>=0&&currentLyricIndex<views.Length?views[currentLyricIndex]:null;
+        LyricMotion.Stop(LyricsScroll);lyricSeekHint?.Clear();
+        LyricsLines.Children.Clear();lyricViews.Clear();lyricFills.Clear();
+        foreach(var line in ready.Lines)
+        {
+            int match=Array.FindIndex(oldLines,old=>Math.Abs(old.Seconds-line.Seconds)<=.02&&old.Text==line.Text);
+            if(match>=0&&match<rows.Length&&used.Add(match))
+            {
+                System.Windows.Automation.AutomationProperties.SetAutomationId(views[match],"LyricLine-"+lyricViews.Count);
+                lyricViews.Add(views[match]);lyricFills.Add(fills[match]);LyricsLines.Children.Add(rows[match]);
+            }
+            else AppendLyricRow(line);
+        }
+        currentLyricIndex=active==null?-1:lyricViews.IndexOf(active);
     }
     private void UpdateWordTimingIndicator()
     {

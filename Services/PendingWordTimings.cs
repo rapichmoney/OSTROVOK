@@ -4,6 +4,15 @@ namespace DesktopIsland.Services;
 // Until then the renderer keeps both its current line and its animation state.
 internal sealed class PendingWordTimings
 {
+    internal static bool IsPrefix(LyricsResult current,LyricsResult result)=>result.Lines.Length>=current.Lines.Length&&current.Lines.Select((line,i)=>Math.Abs(line.Seconds-result.Lines[i].Seconds)<=.02&&line.Text==result.Lines[i].Text).All(x=>x);
+    private static bool ContainsPreviousText(LyricsResult current,LyricsResult result)
+    {
+        string[] Words(LyricsResult source)=>System.Text.RegularExpressions.Regex.Matches(string.Join("\n",source.Lines.Select(line=>line.Text)).Normalize(System.Text.NormalizationForm.FormKC),@"[\p{L}\p{N}]+").Select(match=>match.Value.ToUpperInvariant()).ToArray();
+        var old=Words(current);var replacement=Words(result);int position=0;
+        if(old.Length<2||replacement.Length<old.Length)return false;
+        foreach(string word in replacement)if(position<old.Length&&word==old[position])position++;
+        return position==old.Length;
+    }
     private string owner="";
     private LyricsResult? baseline,replacement;
     private double boundary;
@@ -18,7 +27,13 @@ internal sealed class PendingWordTimings
         LyricsResult candidate=result;
         if(current?.Synced==true&&current.ServerGrowingGrid&&result.ServerGrowingGrid)
         {
-            if(result.Lines.Length<current.Lines.Length||current.Lines.Where((line,i)=>Math.Abs(line.Seconds-result.Lines[i].Seconds)>.02||line.Text!=result.Lines[i].Text).Any())return false;
+            if(!IsPrefix(current,result))
+            {
+                if(!ContainsPreviousText(current,result))return false;
+                // A segmentation repair uses its new boundary, never an old
+                // scheduled timestamp that may now fall in the middle of a word.
+                scheduled=null;
+            }
         }
         else if(current?.Synced==true)
         {

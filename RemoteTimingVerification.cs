@@ -21,14 +21,21 @@ public partial class MainWindow
             media.UpdateNativePlayback(new(0,.5,id,false,false,true,true,track.GetProperty("title").GetString()!,track.GetProperty("artist").GetString()!,duration,false));
             UpdateMedia();
             var baseline=timed with{Status="Метки строк",Lines=timed.Lines.Select(x=>x with{Words=null}).ToArray()};
+            string? previous=Environment.GetCommandLineArgs().SkipWhile(x=>x!="--timing-previous").Skip(1).FirstOrDefault();
+            if(previous!=null)
+            {
+                using var old=JsonDocument.Parse(File.ReadAllText(previous));
+                baseline=WordTimingClient.ParseResult(old.RootElement.GetProperty("result"),id,duration)!;
+            }
             ShowLyrics(baseline,baseline.Status);SetExpanded(true);await AwaitShellAsync();
             double position=baseline.Lines[0].Seconds+.1;UpdateLyricPosition(position);
             var oldViews=lyricViews.ToArray();var oldFills=lyricFills.ToArray();double oldWidth=Width,oldHeight=Height;
             var pending=new PendingWordTimings();
             Check("real server data is staged while the current line remains visible",pending.Stage("real-track",baseline,timed,position)&&pending.Take("real-track",baseline,position)==null&&ReferenceEquals(lyricsResult,baseline));
-            var boundary=baseline.Lines[1].Seconds;
+            var boundary=timed.Lines.First(line=>line.Seconds>position+.05).Seconds;
             var ready=pending.Take("real-track",baseline,boundary);CommitRemoteWordTimings(ready!);
-            Check("real server data commits without replacing visible controls",oldViews.SequenceEqual(lyricViews)&&oldFills.SequenceEqual(lyricFills)&&Width==oldWidth&&Height==oldHeight);
+            if(previous==null)Check("real server data commits without replacing visible controls",oldViews.SequenceEqual(lyricViews)&&oldFills.SequenceEqual(lyricFills)&&Width==oldWidth&&Height==oldHeight);
+            else Check("repaired cache reconciles actual rows without changing island size",lyricViews.Count==timed.Lines.Length&&lyricViews.Select(view=>view.Text).SequenceEqual(timed.Lines.Select(line=>line.Text))&&oldViews.Intersect(lyricViews).Any()&&Width==oldWidth&&Height==oldHeight);
             UpdateLyricPosition(boundary+.1);await Task.Delay(180);UpdateLayout();
             Check("next line renders measured words from the VDS",currentLyricIndex==1&&lyricFills[1].TimingFrame?.FromSource==true);
             Capture(Path.Combine(output,"remote-timing-expanded.png"));

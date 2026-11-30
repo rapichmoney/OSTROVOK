@@ -33,5 +33,9 @@ internal static class PendingWordTimingsTests
         stage.Stage("track-a",applied,nextPartial,2);
         var merged=stage.Take("track-a",applied,5);
         check("unprocessed source lines retain previously accepted word times",ReferenceEquals(merged?.Lines[0].Words,applied.Lines[0].Words)&&merged?.Lines.Length==3&&merged.Lines[1].Words?.Length==1,"");
+        var oldGrid=new LyricsResult("старый кэш",[new(0,"один два",Words:[new(0,0,4,.5)]),new(5,"четыре",Words:[new(5,0,6,6)])],ServerGrowingGrid:true);
+        var repaired=oldGrid with{Lines=[new(0,"один",Words:[new(0,0,4,.5)]),new(2,"два три",Words:[new(2,0,3,2.5)]),new(5,"четыре",Words:[new(5,0,6,6)])]};
+        check("a repaired cache can add missing words without discarding previous text",stage.Stage("track-a",oldGrid,repaired,1)&&stage.Take("track-a",oldGrid,1.99)==null&&stage.Take("track-a",oldGrid,2)?.Lines.Length==3,"");
+        check("cache repair rejects changed or reordered lyric words",!stage.Stage("track-a",oldGrid,repaired with{Lines=[new(0,"два один четыре",Words:[new(0,0,3,1)])]},1),"");
     }
 }
