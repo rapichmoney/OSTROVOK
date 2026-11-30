@@ -19,6 +19,10 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
     private bool readAlong;
     private int markerStart = -1;
     private int markerRevision;
+    private int readTarget=-1;
+    private Rect motionFrom=Rect.Empty,motionTo=Rect.Empty;
+    private double motionStarted,motionDuration;
+    private WordEasing? markerEasing;
     private Rect wrapMarker=Rect.Empty;
     private readonly Dictionary<(int Start,int Length),Geometry> highlights=new();
     private Point highlightOrigin;
@@ -26,6 +30,17 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
     internal int RenderCount {get;private set;}
     internal Rect MarkerBounds => (Rect)GetValue(MarkerProperty);
     internal double MarkerAlpha => (double)GetValue(MarkerAlphaProperty);
+    internal Rect MarkerTargetBounds=>motionTo;
+    internal double MarkerVelocity
+    {
+        get
+        {
+            double elapsed=(System.Diagnostics.Stopwatch.GetTimestamp()-motionStarted)*1000/System.Diagnostics.Stopwatch.Frequency;
+            return markerEasing==null||motionFrom.IsEmpty||motionTo.IsEmpty||motionDuration<=0||elapsed>=motionDuration?0:(motionTo.X-motionFrom.X)*markerEasing.Speed(Math.Clamp(elapsed/motionDuration,0,1))/motionDuration;
+        }
+    }
+    internal double ReadInk=>(double)GetValue(ReadInkProperty);
+    private static readonly DependencyProperty ReadInkProperty=DependencyProperty.Register("ReadInk",typeof(double),typeof(KaraokeLine),new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
     private static readonly DependencyProperty WrapAlphaProperty=DependencyProperty.Register("WrapAlpha",typeof(double),typeof(KaraokeLine),new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
     private static readonly DependencyProperty FrameProperty = DependencyProperty.Register("TimingFrame", typeof(ReadAlongFrame), typeof(KaraokeLine), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     internal ReadAlongFrame? TimingFrame { get => (ReadAlongFrame?)GetValue(FrameProperty); set { if (TimingFrame != value) SetValue(FrameProperty, value); } }
@@ -50,6 +65,8 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         BeginAnimation(MarkerAlphaProperty, null); SetValue(MarkerAlphaProperty, 0d);
         BeginAnimation(PanProperty, null); SetValue(PanProperty, 0d);
         wrapMarker=Rect.Empty;BeginAnimation(WrapAlphaProperty,null);SetValue(WrapAlphaProperty,0d);
+        readTarget=-1;BeginAnimation(ReadInkProperty,null);SetValue(ReadInkProperty,0d);
+        motionFrom=motionTo=Rect.Empty;markerEasing=null;
     }
     public static readonly DependencyProperty ProgressProperty = DependencyProperty.Register(nameof(Progress), typeof(double), typeof(KaraokeLine), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
     public double Progress { get => (double)GetValue(ProgressProperty); set => SetValue(ProgressProperty, Math.Clamp(value, 0, 1)); }
@@ -99,11 +116,10 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
             var word = characters >= 0 ? words.FirstOrDefault(x => x.Index + x.Length > characters) ?? words[^1] : null;
             int start = frame?.Start ?? word?.Index ?? -1, length = frame?.Length ?? word?.Length ?? 0;
             int read = frame?.ReadThrough ?? Math.Max(0, start);
-            if (read > 0 && Highlight(origin, 0, Math.Min(text.Length, read)) is Geometry played)
-            { dc.PushClip(played); dc.DrawText(formatted, origin); dc.Pop(); }
+            UpdateReadInk(Math.Clamp(read,0,text.Length));DrawReadInk(dc,origin);
             if (start < 0 || length <= 0)
             {
-                if (markerStart >= 0) { markerStart = -1; Motion.Tween(this, MarkerAlphaProperty, 0, 80); }
+                if (markerStart >= 0) { markerStart = -1; Motion.Tween(this, MarkerAlphaProperty, 0, 150,100,easingOverride:new SineEase{EasingMode=EasingMode.EaseInOut}); }
                 DrawMarker(dc, origin); return;
             }
             if (start > text.Length - length || Highlight(origin, start, length) is not Geometry geometry) return;
@@ -113,19 +129,23 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
             if (markerStart != start || ((Rect)GetValue(MarkerProperty)).IsEmpty)
             {
                 markerStart = start; var from = (Rect)GetValue(MarkerProperty);
-                double travel = frame != null ? Math.Clamp(frame.Duration * 300, 85, 155) : WordPosition.HasValue ? 120 : 220;
+                double travel = frame != null ? Math.Clamp(frame.Duration * 450, 140, 240) : 200;
+                double velocity=MarkerVelocity;
                 int revision = ++markerRevision;
                 BeginAnimation(MarkerProperty, null);
                 if (Motion.Enabled && !from.IsEmpty && Math.Abs(from.Y - target.Y) < 12)
                 {
                     SetValue(MarkerProperty, from);
-                    var motion = new RectAnimation(from, target, TimeSpan.FromMilliseconds(travel)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.HoldEnd };
+                    double slope=Math.Abs(target.X-from.X)>1?Math.Clamp(velocity*travel/(target.X-from.X),0,2):0;
+                    markerEasing=new WordEasing(slope);motionFrom=from;motionTo=target;motionDuration=travel;motionStarted=System.Diagnostics.Stopwatch.GetTimestamp();
+                    var motion = new RectAnimation(from, target, TimeSpan.FromMilliseconds(travel)) { EasingFunction = markerEasing, FillBehavior = FillBehavior.HoldEnd };
                     System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(motion,120);
                     motion.Completed += (_, _) => { if (revision == markerRevision) { SetValue(MarkerProperty, target); BeginAnimation(MarkerProperty, null); } };
                     BeginAnimation(MarkerProperty, motion);
                 }
                 else
                 {
+                    motionFrom=motionTo=target;markerEasing=null;
                     if(Motion.Enabled&&!from.IsEmpty)
                     {
                         wrapMarker=from;BeginAnimation(WrapAlphaProperty,null);SetValue(WrapAlphaProperty,MarkerAlpha);
@@ -134,11 +154,11 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
                     }
                     SetValue(MarkerProperty, target);
                 }
-                Motion.Tween(this, MarkerAlphaProperty, 1, travel);
+                Motion.Tween(this, MarkerAlphaProperty, 1, Math.Min(160,travel),easingOverride:new SineEase{EasingMode=EasingMode.EaseInOut});
                 if (singleLine)
                 {
                     double pan = Math.Clamp(target.X + target.Width / 2 - ActualWidth * .55, 0, Math.Max(0, formatted.WidthIncludingTrailingWhitespace - ActualWidth));
-                    Motion.Tween(this, PanProperty, pan, Math.Min(180, Math.Max(60, travel * 1.5)));
+                    Motion.Tween(this, PanProperty, pan, Math.Min(260,Math.Max(150,travel)),easingOverride:new SineEase{EasingMode=EasingMode.EaseInOut});
                 }
             }
             if (!Motion.Enabled) { BeginAnimation(MarkerProperty, null); SetValue(MarkerProperty, target); }
@@ -162,6 +182,30 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         if(geometry==null)return null;
         if(geometry.CanFreeze)geometry.Freeze();
         highlights[(start,length)]=geometry;GeometryBuildCount++;return geometry;
+    }
+    private sealed class WordEasing(double slope):IEasingFunction
+    {
+        public double Ease(double time)=>((slope-2)*time+3-2*slope)*time*time+slope*time;
+        internal double Speed(double time)=>3*(slope-2)*time*time+2*(3-2*slope)*time+slope;
+    }
+    private void UpdateReadInk(int target)
+    {
+        if(readTarget==target)return;
+        if(readTarget<0||target<readTarget){BeginAnimation(ReadInkProperty,null);SetValue(ReadInkProperty,(double)target);}
+        else Motion.Tween(this,ReadInkProperty,target,180,easingOverride:new SineEase{EasingMode=EasingMode.EaseInOut});
+        readTarget=target;
+    }
+    private void DrawReadInk(DrawingContext dc,Point origin)
+    {
+        double read=ReadInk;
+        var complete=words.LastOrDefault(word=>word.Index+word.Length<=read);
+        int through=complete==null?0:complete.Index+complete.Length;
+        if(through>0&&Highlight(origin,0,through) is Geometry played){dc.PushClip(played);dc.DrawText(formatted!,origin);dc.Pop();}
+        var current=words.FirstOrDefault(word=>word.Index<read&&word.Index+word.Length>read);
+        if(current==null||Highlight(origin,current.Index,current.Length) is not Geometry partial)return;
+        var bounds=partial.Bounds;
+        dc.PushClip(partial);dc.PushClip(new RectangleGeometry(new Rect(bounds.X,bounds.Y,bounds.Width*(read-current.Index)/current.Length,bounds.Height)));
+        dc.DrawText(formatted!,origin);dc.Pop();dc.Pop();
     }
     private void DrawMarker(DrawingContext dc, Point origin)
     {

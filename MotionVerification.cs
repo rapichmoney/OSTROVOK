@@ -59,7 +59,16 @@ public partial class MainWindow
             for(int y=Math.Max(0,(int)markerBefore.Top);y<Math.Min(painted.PixelHeight,(int)markerBefore.Bottom);y++)
                 for(int x=Math.Max(0,(int)markerBefore.Left);x<Math.Min(painted.PixelWidth,(int)markerBefore.Right);x++){int p=(y*painted.PixelWidth+x)*4;if(pixels[p]>200&&pixels[p+1]>200&&pixels[p+2]>200&&pixels[p+3]>200)visibleCapsulePixels++;}
             Check("intermediate word animation remains painted outside the destination word",visibleCapsulePixels>30,"visible old capsule pixels="+visibleCapsulePixels);
-            await Task.Delay(150); Capture(Path.Combine(output, "read-along-word-after.png"));
+            Check("read text does not turn fully white on the word boundary",lyricFills[0].ReadInk<5);
+            await Task.Delay(60);Capture(Path.Combine(output,"read-along-word-middle.png"));
+            Check("read text brightens through intermediate frames",lyricFills[0].ReadInk>0&&lyricFills[0].ReadInk<6);
+            Check("word motion paints positions between its old and new word",lyricFills[0].MarkerBounds.X>markerBefore.X+1&&lyricFills[0].MarkerBounds.X<lyricFills[0].MarkerTargetBounds.X-1);
+            double speedBefore=lyricFills[0].MarkerVelocity;double leftBefore=lyricFills[0].MarkerBounds.X;
+            UpdateExpandedLyricProgress(1.5);Capture(Path.Combine(output,"read-along-word-retarget.png"));
+            Check("fast adjacent words keep the current marker position",Math.Abs(lyricFills[0].MarkerBounds.X-leftBefore)<2);
+            Check("fast adjacent words preserve marker velocity",speedBefore>0&&Math.Abs(lyricFills[0].MarkerVelocity-speedBefore)<.08);
+            await Task.Delay(280);UpdateExpandedLyricProgress(.9);Capture(Path.Combine(output,"read-along-word-return.png"));
+            await Task.Delay(280); Capture(Path.Combine(output, "read-along-word-after.png"));
             Check("source word transition reaches the next word", lyricFills[0].MarkerBounds.Left > markerBefore.Left + 2 && lyricFills[0].TimingFrame?.Start == 6);
             Check("Read Along word capsule stays within a compact height",lyricFills[0].MarkerBounds.Height<=lyricViews[0].FontSize*1.25+.1);
             int geometryBefore=lyricFills[0].GeometryBuildCount;
@@ -88,7 +97,10 @@ public partial class MainWindow
             CommitRemoteWordTimings(fixture with{ServerWordsComplete=true});
             Check("completed acoustic words display the small functional verification mark",WordTimingMark.Visibility==Visibility.Visible&&CompactWordTimingMark.Visibility==Visibility.Visible);
             settings.ReadAlongAdjustment=0;UpdateLyricPosition(3.2);UpdateExpandedLyricProgress(3.2);
-            Check("a model result with rejected line words does not display estimated word timing",currentLyricIndex==1&&!lyricFills[1].ReadAlong&&lyricFills[1].Progress==1);
+            Check("a line without accepted model words retains estimated Read Along",currentLyricIndex==1&&lyricFills[1].ReadAlong&&lyricFills[1].TimingFrame is {Active:true,FromSource:false});
+            UpdateLyricPosition(.9);UpdateExpandedLyricProgress(.9);
+            Check("accepted model words retain source timing in mixed mode",lyricFills[0].ReadAlong&&lyricFills[0].TimingFrame?.FromSource==true);
+            UpdateLyricPosition(3.2);UpdateExpandedLyricProgress(3.2);
             settings.ReadAlongAdjustment=.4;
             Check("preserved lyric controls resolve clicks after the model replaces the lyric result",TryGetLyricSeekTarget(lyricViews[1],out double upgradedSeek)&&Math.Abs(upgradedSeek-(fixture.Lines[1].Seconds-LyricPositionAdjustment))<.001);
             Check("completed synchronization uses a small green functional check",WordTimingMark.Child is System.Windows.Shapes.Path checkPath&&checkPath.Stroke is SolidColorBrush checkInk&&checkInk.Color.G>checkInk.Color.R+30&&checkInk.Color.G>checkInk.Color.B);
@@ -109,6 +121,26 @@ public partial class MainWindow
             remoteTimingResult=null;remoteTimingRequest="";UpdateWordTimingIndicator();
             settings.ReadAlongAdjustment = 0; UpdateLyricPosition(.3);
             lyricFills[0].Progress = .6; await Task.Delay(360); Capture(Path.Combine(output, "read-along.png"));
+            var gapped=new LyricsResult("Короткие паузы",[new(0,"Один два",2,[new(0,0,4,.3),new(.36,5,3,.8)])]);
+            ShowLyrics(gapped,gapped.Status);UpdateLyricPosition(.1);UpdateLayout();Capture(Path.Combine(output,"word-gap-before.png"));await Task.Delay(240);
+            UpdateExpandedLyricProgress(.32);Capture(Path.Combine(output,"word-gap-start.png"));await Task.Delay(70);
+            Check("short source silence retains the capsule while its timing frame is inactive",lyricFills[0].TimingFrame is {Active:false,FromSource:true}&&lyricFills[0].MarkerAlpha>.9);
+            UpdateExpandedLyricProgress(.4);Capture(Path.Combine(output,"word-gap-next.png"));
+            Check("the next source word does not restart the capsule from transparency",lyricFills[0].TimingFrame?.Start==5&&lyricFills[0].MarkerAlpha>.9);
+            var scrollFixture=new LyricsResult("Прокрутка строк",Enumerable.Range(0,20).Select(i=>new LyricLine(i*3,"Строка "+i+" для проверки плавной прокрутки")).ToArray());
+            ShowLyrics(scrollFixture,scrollFixture.Status);UpdateLyricPosition(.1);UpdateLayout();await Task.Delay(100);
+            LyricMotion.Stop(LyricsScroll);LyricsScroll.ScrollToHome();UpdateLayout();double scrollStart=LyricsScroll.VerticalOffset;
+            LyricMotion.ScrollTo(LyricsScroll,100);UpdateLayout();
+            Check("line scrolling retains its visible offset before the first animation tick",Math.Abs(LyricsScroll.VerticalOffset-scrollStart)<1);
+            await Task.Delay(220);UpdateLayout();double scrollMiddle=LyricsScroll.VerticalOffset;
+            Check("line scrolling passes through intermediate visible offsets",scrollMiddle>1&&scrollMiddle<99);
+            LyricMotion.ScrollTo(LyricsScroll,150);UpdateLayout();
+            Check("interrupted line scrolling does not jump to its destination",Math.Abs(LyricsScroll.VerticalOffset-scrollMiddle)<1);
+            await Task.Delay(700);UpdateLayout();Check("line scrolling commits its final offset",Math.Abs(LyricsScroll.VerticalOffset-150)<1);
+            BeginManualLyricsScroll();double manualOffset=LyricsScroll.VerticalOffset;UpdateLyricPosition(9.1);await Task.Delay(80);UpdateLayout();
+            Check("manual lyric scrolling retains priority over automatic line following",manualLyricsScroll&&Math.Abs(LyricsScroll.VerticalOffset-manualOffset)<1);
+            manualLyricsScroll=false;FollowLyricsButton.Visibility=Visibility.Collapsed;
+            ShowLyrics(fixture,fixture.Status);UpdateLyricPosition(.3);UpdateLayout();
             settings.ReadAlong = false; foreach (var fill in lyricFills) fill.ReadAlong = false;
             Check("ordinary lyric highlight remains available", lyricFills.All(x => !x.ReadAlong));
             var repeated=new LyricsResult("Повторяющиеся строки",[new(1,"Посмотри в мои глаза"),new(8,"Посмотри в мои глаза"),new(15,"Следующая строка")]);
@@ -178,6 +210,9 @@ public partial class MainWindow
             Check("compact Read Along follows source word timing", compactReadAlong?.WordPosition > 5);
             Check("both player views resolve the same source word", compactReadAlong?.TimingFrame == ReadAlongTiming.At(fixture.Lines[0],3,.9));
             Capture(Path.Combine(output, "compact-read-along.png"));
+            CommitRemoteWordTimings(fixture with{ServerWordsComplete=true});UpdateLyricPosition(3.2);RefreshIdleContent();UpdateCompactLyricProgress(3.2,1);await Task.Delay(220);
+            Check("compact mixed mode keeps Read Along on lines without model words",compactReadAlong?.IsVisible==true&&compactReadAlong.TimingFrame is {Active:true,FromSource:false}&&CompactTrack.Opacity==0);
+            Capture(Path.Combine(output,"compact-read-along-estimated.png"));UpdateLyricPosition(.9);RefreshIdleContent();UpdateCompactLyricProgress(.9,0);
             settings.ReadAlong = false; UpdateCompactLyricProgress(.9, 0);
             Check("disabling Read Along restores compact fill", compactReadAlong?.IsVisible == false && CompactTrack.Opacity == 1 && CompactLyricFill.IsVisible);
             settings.TelegramNotificationsEnabled = true;

@@ -132,11 +132,6 @@ public partial class MainWindow
         { HideCompactReadAlong(); CompactLyricFill.Visibility = Visibility.Collapsed; return; }
         var line = lyricsResult.Lines[index];
         if (string.IsNullOrWhiteSpace(line.Text)) { HideCompactReadAlong(); CompactLyricFill.Visibility = Visibility.Collapsed; return; }
-        if(settings.ReadAlong&&UsesServerWordTimings&&line.Words?.Length is not >0)
-        {
-            HideCompactReadAlong();CompactLyricFill.Visibility=Visibility.Collapsed;CompactTrack.Foreground=(Brush)FindResource("Ink");
-            return;
-        }
         double end = line.EndSeconds ?? (index + 1 < lyricsResult.Lines.Length ? lyricsResult.Lines[index + 1].Seconds : media.Duration);
         double fraction = end > line.Seconds ? Math.Clamp((position + settings.LyricsAdjustment - line.Seconds) / (end - line.Seconds), 0, 1) : 1;
         if (settings.ReadAlong && compactReadAlong != null && !expanded)

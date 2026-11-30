@@ -120,6 +120,7 @@ public partial class MainWindow
             bool applied=serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true;
             string stage=applied?"Метки модели применены к бегущей строке.":"Метки слов готовы. Применятся со следующей строки.";
             content.Children.Add(new TextBlock{Text=$"{stage}\nСтрок с метками: {count}.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
+            content.Children.Add(new TextBlock{Text="Без меток слов Read Along рассчитывается по таймкодам строк.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
             content.Children.Add(new TextBlock{Text="Модель может ошибаться во времени отдельных слов.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
             content.Children.Add(new TextBlock{Text=timingHistoryKnown?"Трек уже включался в OSTROVOK.":"Результат сохранён в кэше OSTROVOK.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
             mark.ToolTip=new ToolTip{Content=content,FontFamily=FontFamily,FontSize=12};
