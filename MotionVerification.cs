@@ -103,6 +103,9 @@ public partial class MainWindow
             Check("a new lyric selection clears the previous recording verification mark",WordTimingMark.Visibility==Visibility.Collapsed&&CompactWordTimingMark.Visibility==Visibility.Collapsed);
             remoteTimingRequest=RemoteTimingKey;remoteTimingResult=fixture with{ServerWordsComplete=true};UpdateWordTimingIndicator();
             Check("cached model availability displays verification before the first lyric boundary",!serverWordTimingsVisible&&WordTimingMark.Visibility==Visibility.Visible&&CompactWordTimingMark.Visibility==Visibility.Visible);
+            localLyrics=true;UpdateWordTimingIndicator();
+            Check("opening a manual LRC does not inherit the recording model badge or word mode",WordTimingMark.Visibility==Visibility.Collapsed&&CompactWordTimingMark.Visibility==Visibility.Collapsed&&!UsesServerWordTimings);
+            localLyrics=false;
             remoteTimingResult=null;remoteTimingRequest="";UpdateWordTimingIndicator();
             settings.ReadAlongAdjustment = 0; UpdateLyricPosition(.3);
             lyricFills[0].Progress = .6; await Task.Delay(360); Capture(Path.Combine(output, "read-along.png"));

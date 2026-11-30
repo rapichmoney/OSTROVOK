@@ -32,8 +32,8 @@ public partial class MainWindow
     private string timingHistoryOwner="";
     private bool timingHistoryKnown,timingHistoryAttempted,timingHistoryPlaybackAttempted;
     private string RemoteTimingKey=>media.Source+"\n"+media.TrackPageUrl+"\n"+media.Title+"\n"+media.Artist+"\n"+media.Duration.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
-    private LyricsResult? AvailableRemoteWordTimings=>remoteTimingRequest==RemoteTimingKey&&remoteTimingResult?.ServerWordsComplete==true?remoteTimingResult:serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true?lyricsResult:null;
-    private bool UsesServerWordTimings=>serverWordTimingsVisible||remoteTimingRequest==RemoteTimingKey&&remoteTimingResult!=null;
+    private LyricsResult? AvailableRemoteWordTimings=>localLyrics?null:remoteTimingRequest==RemoteTimingKey&&remoteTimingResult?.ServerWordsComplete==true?remoteTimingResult:serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true?lyricsResult:null;
+    private bool UsesServerWordTimings=>!localLyrics&&(serverWordTimingsVisible||remoteTimingRequest==RemoteTimingKey&&remoteTimingResult!=null);
     private void StageRemoteWordTimings(string key,LyricsResult result)
     {
         if(ReferenceEquals(appliedRemoteResult,result)&&ReferenceEquals(appliedLogicalResult,lyricsResult))return;
