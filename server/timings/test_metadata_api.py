@@ -104,6 +104,18 @@ class MetadataApi(unittest.TestCase):
             self.assertEqual(self.post({"track": self.track, field: "forbidden"})[0], 400)
             self.assertEqual(self.post({"track": {**self.track, field: "forbidden"}})[0], 400)
 
+    def test_playback_metadata_updates_priority_without_changing_recording_identity(self):
+        track={**self.track,'id':'1801'}
+        status,first=self.post({'track':track,'playback':{'position':10.,'playing':False}})
+        size=self.api.JOBS.qsize()
+        self.assertIn(status,(200,202));self.assertEqual(self.api.playback_position(first['key']),10.)
+        status,second=self.post({'track':track,'playback':{'position':30.,'playing':True}})
+        self.assertEqual(first['key'],second['key']);self.assertEqual(self.api.JOBS.qsize(),size)
+        self.assertTrue(30<=self.api.playback_position(first['key'])<31)
+        for playback in ({'position':-1,'playing':True},{'position':100,'playing':True},{'position':float('nan'),'playing':True},
+                         {'position':True,'playing':True},{'position':3.,'playing':'yes'},{'position':3.,'playing':True,'audio':'forbidden'}):
+            self.assertEqual(self.post({'track':track,'playback':playback})[0],400)
+
     def test_requires_api_authorization(self):
         self.assertEqual(self.post({"track": self.track}, False)[0], 401)
 
@@ -125,6 +137,30 @@ class MetadataApi(unittest.TestCase):
         status, result = self.post({"track": track})
         self.assertEqual((status, result["status"]), (200, "ready"))
         self.assertEqual(self.api.JOBS.qsize(), size)
+
+    def test_quality_upgrade_targets_only_supported_cached_languages(self):
+        result={'wordPolicy':self.api.WORD_POLICY,'language':'ru'}
+        with patch.object(self.api,'refinement_enabled',return_value=False):self.assertFalse(self.api.needs_upgrade(result))
+        with patch.object(self.api,'refinement_enabled',return_value=True):
+            self.assertTrue(self.api.needs_upgrade(result))
+            self.assertFalse(self.api.needs_upgrade({**result,'language':'en'}))
+            self.assertTrue(self.api.needs_upgrade({**result,'qualityPolicy':self.api.QUALITY_POLICY}))
+            self.assertFalse(self.api.needs_upgrade({**result,'qualityPolicy':self.api.QUALITY_POLICY,'qualityComplete':True}))
+
+    def test_quality_cache_refresh_publishes_rows_without_becoming_unavailable(self):
+        from types import SimpleNamespace
+        track={**self.track,'id':'1012'};key=self.api.key_for(track)
+        old={'track':track,'lines':[],'wordPolicy':self.api.WORD_POLICY,'language':'ru'}
+        with self.api.database() as db:db.execute("INSERT INTO tracks VALUES (?,'ready',?,0)",(key,json.dumps(old)))
+        quality={**old,'qualityPolicy':self.api.QUALITY_POLICY,'qualityComplete':False}
+        observed=[]
+        def resolve(track,publish):
+            publish(old);observed.append(self.api.snapshot(key)['result']==old)
+            publish(quality);observed.append(self.api.snapshot(key)['status']=='ready')
+            observed.append(self.api.snapshot(key)['result']['qualityPolicy']==self.api.QUALITY_POLICY)
+            return {**quality,'qualityComplete':True}
+        self.api.process_job(SimpleNamespace(resolve=resolve,aligner=True),key,track,True)
+        self.assertEqual(observed,[True,True,True]);self.assertTrue(self.api.snapshot(key)['result']['qualityComplete'])
 
     def test_identifies_different_recording_durations(self):
         self.assertNotEqual(self.api.key_for(self.track), self.api.key_for({**self.track, "duration": 95}))

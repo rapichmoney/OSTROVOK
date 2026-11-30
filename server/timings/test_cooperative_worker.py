@@ -73,5 +73,18 @@ class CooperativeWorker(unittest.TestCase):
             self.wait(gate.has_fresh_waiter);release.set();a.result(3);b.result(3)
         self.assertEqual(order,['foreground','background'])
 
+    def test_refinement_demotes_itself_before_continuing_acoustic_work(self):
+        gate=CooperativeGate();entered=threading.Event();release=threading.Event();order=[]
+        def song():
+            with gate.acquire() as ticket:
+                entered.set();release.wait(3);ticket.background()
+                order.append('quality');self.assertEqual(ticket.priority,2)
+        def fresh():
+            with gate.acquire():order.append('first-rows')
+        with ThreadPoolExecutor(2) as pool:
+            a=pool.submit(song);self.assertTrue(entered.wait(3));b=pool.submit(fresh)
+            self.wait(gate.has_fresh_waiter);release.set();a.result(3);b.result(3)
+        self.assertEqual(order,['first-rows','quality'])
+
 
 if __name__=='__main__':unittest.main()

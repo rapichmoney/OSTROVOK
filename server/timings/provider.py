@@ -172,11 +172,14 @@ class YandexSource:
 
 
 class TrackProcessor:
-    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None):
+    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.):
         self.root = Path(root)
         self.progress=progress
         self.retry_allowed=retry_allowed
         self.checkpoint=checkpoint
+        self.refinement_enabled=refinement_enabled
+        self.background=background
+        self.playback=playback
         self.resources=resources if resources is not None else {}
         if "source" not in self.resources:self.resources["source"]=YandexSource(root,progress)
         self.source = self.resources["source"]
@@ -318,6 +321,17 @@ class TrackProcessor:
                 output[:len(prefixes)]=prefixes
         if not output:
             raise SourceUnavailable("alignment-not-accepted")
-        return {"lines": output, "coverage": len(accepted)/len(lines) if lines else None, "language": language, "alignment": "torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts", "rejected": self.phonetic_rejections,
+        final={"lines": output, "coverage": len(accepted)/len(lines) if lines else None, "language": language, "alignment": "torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts", "rejected": self.phonetic_rejections,
                 "wordPolicy":WORD_POLICY, "growingGrid":not bool(lines), "wordStats":statistics(output),
                 "retryStats":{"attempts":retries if lines else 0,"audioSeconds":round(retry_seconds,3) if lines else 0,"recoveredWords":recovered if lines else 0,"failures":retry_failures if lines else 0}}
+        if self.refinement_enabled and language=='ru':
+            publish(final)
+            self.background()
+            self.progress('refine')
+            from acoustic_refinement import AcousticRefiner
+            if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
+            try:return self.resources['refiner'].refine(samples,final,publish,self.checkpoint,self.playback)
+            except (ValueError,RuntimeError,OSError) as error:
+                # A failed optional model load cannot discard usable first rows.
+                return {**final,'qualityComplete':False,'refinementError':type(error).__name__}
+        return final

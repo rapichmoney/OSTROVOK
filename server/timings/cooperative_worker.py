@@ -54,6 +54,9 @@ class CooperativeGate:
 class Ticket:
     def __init__(self,gate,priority):self.gate=gate;self.priority=priority
     def checkpoint(self,delivered=False):self.gate._checkpoint(self,delivered)
+    def background(self):
+        self.priority=2
+        self.checkpoint()
     def close(self):self.gate._release(self)
     def __enter__(self):return self
     def __exit__(self,*error):self.close()

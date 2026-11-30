@@ -7,21 +7,28 @@ using System.Threading;
 namespace DesktopIsland.Services;
 
 internal sealed record WordTimingConnection(string Endpoint="",bool Enabled=false);
+internal sealed record WordTimingPlayback(double Position,bool Playing);
 internal sealed class WordTimingClient(HttpClient http,LocalStore store)
 {
     internal static bool ValidEndpoint(Uri endpoint)=>endpoint.Scheme=="https"||endpoint.Scheme=="http"&&endpoint.IsLoopback;
-    internal static string RequestJson(string id,LyricTrack track)=>JsonSerializer.Serialize(new{track=new{provider="yandex",id,title=track.Title,artist=track.Artist,duration=track.Duration}});
-    internal async Task<LyricsResult?> ResolveAsync(string id,LyricTrack track,WordTimingConnection connection,CancellationToken cancellation,Func<LyricsResult,Task>? onUpdate=null)
+    internal static string RequestJson(string id,LyricTrack track,WordTimingPlayback? playback=null)
+    {
+        var metadata=new{provider="yandex",id,title=track.Title,artist=track.Artist,duration=track.Duration};
+        return playback!=null&&double.IsFinite(playback.Position)&&playback.Position>=0&&playback.Position<=track.Duration
+            ?JsonSerializer.Serialize(new{track=metadata,playback=new{position=playback.Position,playing=playback.Playing}})
+            :JsonSerializer.Serialize(new{track=metadata});
+    }
+    internal async Task<LyricsResult?> ResolveAsync(string id,LyricTrack track,WordTimingConnection connection,CancellationToken cancellation,Func<LyricsResult,Task>? onUpdate=null,Func<Task<WordTimingPlayback?>>? playback=null)
     {
         if(!connection.Enabled||!Uri.TryCreate(connection.Endpoint,UriKind.Absolute,out var endpoint)||!ValidEndpoint(endpoint)||!string.IsNullOrEmpty(endpoint.UserInfo)||id.Length==0||!id.All(char.IsAsciiDigit))return null;
         string request=RequestJson(id,track);
         string cache="word-timings/"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.AbsoluteUri+"\n"+request)))+".json";
         var cached=File.GetLastWriteTimeUtc(Path.Combine(store.Root,cache))>DateTime.UtcNow.AddDays(-7)?store.Load<LyricsResult?>(cache,()=>null):null;
-        try{return await ResolveOnlineAsync(id,track,endpoint,request,cache,cancellation,onUpdate);}
+        try{return await ResolveOnlineAsync(id,track,endpoint,request,cache,cancellation,onUpdate,playback);}
         catch(HttpRequestException)when(cached!=null){return cached with{ServerWordsComplete=true};}
         catch(OperationCanceledException)when(!cancellation.IsCancellationRequested&&cached!=null){return cached with{ServerWordsComplete=true};}
     }
-    private async Task<LyricsResult?> ResolveOnlineAsync(string id,LyricTrack track,Uri endpoint,string request,string cache,CancellationToken cancellation,Func<LyricsResult,Task>? onUpdate)
+    private async Task<LyricsResult?> ResolveOnlineAsync(string id,LyricTrack track,Uri endpoint,string request,string cache,CancellationToken cancellation,Func<LyricsResult,Task>? onUpdate,Func<Task<WordTimingPlayback?>>? playback)
     {
         var identity=await DeviceAuthorization.RegisterAsync(http,endpoint,store.Root,cancellation);if(identity==null)return null;
         string revision="";string delivered="";
@@ -30,7 +37,8 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
         {
             var started=System.Diagnostics.Stopwatch.StartNew();
             string path="v1/resolve"+(revision.Length==16?"?after="+revision+"&wait=12":"");
-            using var message=DeviceAuthorization.SignedRequest(identity,endpoint,path,request);
+            var position=playback==null?null:await playback();
+            using var message=DeviceAuthorization.SignedRequest(identity,endpoint,path,position==null?request:RequestJson(id,track,position));
             using var response=await http.SendAsync(message,HttpCompletionOption.ResponseHeadersRead,cancellation);
             if(!response.IsSuccessStatusCode)return null;
             if(response.Content.Headers.ContentLength>2_000_000)return null;

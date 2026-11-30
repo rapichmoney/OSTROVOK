@@ -20,6 +20,7 @@ import base64
 import heapq
 from concurrent.futures import ThreadPoolExecutor
 from cooperative_worker import CooperativeGate
+from acoustic_refinement import QUALITY_POLICY
 
 SCHEDULER_REVISION="cooperative-rows-v1"
 
@@ -38,13 +39,25 @@ DEVICES = DeviceRegistry(DATA)
 JOBS = ComputationQueue(maxsize=4)
 ENQUEUE = threading.Lock()
 REFRESHING = set()
+PLAYBACK={}
 STATE = {"running": False, "modelReady": False, "error": None, "activeJobs":0}
 CHANGED = threading.Condition()
 WAITERS = threading.BoundedSemaphore(32)
 
 
+def refinement_enabled():
+    try:
+        config=json.loads((DATA/'processing.json').read_text(encoding='utf-8-sig'))
+        return config.get('acousticRefinement') is True
+    except (OSError,ValueError,AttributeError):return False
+
+
+def needs_upgrade(result):
+    return result.get('wordPolicy')!=WORD_POLICY or (refinement_enabled() and result.get('language')=='ru' and (result.get('qualityPolicy')!=QUALITY_POLICY or result.get('qualityComplete') is not True))
+
+
 def validate_track(payload):
-    if not isinstance(payload, dict) or set(payload) != {"track"}:
+    if not isinstance(payload, dict) or set(payload) not in ({"track"},{"track","playback"}):
         raise ValueError("metadata-only")
     track = payload["track"]
     if not isinstance(track, dict) or set(track) != {"provider", "id", "title", "artist", "duration"}:
@@ -55,7 +68,19 @@ def validate_track(payload):
         raise ValueError("invalid-title")
     if not isinstance(track["duration"], (int, float)) or not math.isfinite(track["duration"]) or not 1 < track["duration"] <= 900:
         raise ValueError("invalid-duration")
+    if 'playback' in payload:
+        playback=payload['playback']
+        if not isinstance(playback,dict) or set(playback)!={'position','playing'} or not isinstance(playback['playing'],bool):raise ValueError('invalid-playback')
+        position=playback['position']
+        if isinstance(position,bool) or not isinstance(position,(int,float)) or not math.isfinite(position) or not 0<=position<=track['duration']:raise ValueError('invalid-position')
     return track
+
+
+def playback_position(key):
+    with ENQUEUE:value=PLAYBACK.get(key)
+    if value is None:return 0.
+    position,playing,when,duration=value
+    return min(duration,position+(time.monotonic()-when if playing else 0))
 
 
 def key_for(track):
@@ -128,7 +153,7 @@ def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs
         last_published, first_partial = None, None
         def publish(partial):
             nonlocal last_published, first_partial
-            if refresh:
+            if refresh and partial.get('qualityPolicy')!=QUALITY_POLICY:
                 return
             now = time.monotonic()
             if last_published is not None and now-last_published < 1.5:
@@ -136,7 +161,7 @@ def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs
             if first_partial is None:
                 first_partial = round(now-before, 3)
             last_published = now
-            save_result(key, "running", {**partial, "model": MODEL_REVISION, "track": track, "firstPartialSeconds": first_partial})
+            save_result(key, "ready" if refresh else "running", {**partial, "model": MODEL_REVISION, "track": track, "firstPartialSeconds": first_partial})
             checkpoint(delivered=True)
         result = processor.resolve(track, publish)
         result.update(model=MODEL_REVISION, track=track, computeSeconds=round(time.monotonic()-before, 3))
@@ -182,7 +207,7 @@ def worker(stop_event=None):
         try:
             with gate.acquire(2 if refresh else 0) as permit:
                 task=TrackProcessor(ROOT,progress,retry_allowed=lambda:JOBS.empty() and not gate.has_fresh_waiter(),
-                    resources=resources,checkpoint=permit.checkpoint)
+                    resources=resources,checkpoint=permit.checkpoint,refinement_enabled=refinement_enabled(),background=permit.background,playback=lambda:playback_position(key))
                 process_job(task,key,track,refresh,checkpoint=permit.checkpoint,managed=True)
         finally:
             with ENQUEUE:
@@ -224,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/health":
             return self.reply(404, {"error": "not-found"})
-        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "wordPolicy":WORD_POLICY,"scheduler":SCHEDULER_REVISION, "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
+        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "wordPolicy":WORD_POLICY,"scheduler":SCHEDULER_REVISION,"qualityPolicy":QUALITY_POLICY,"refinementEnabled":refinement_enabled(), "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
     def do_POST(self):
         self.connection.settimeout(10)
         path = urlsplit(self.path)
@@ -255,10 +280,13 @@ class Handler(BaseHTTPRequestHandler):
             track = validate_track(payload)
             key = key_for(track)
             with ENQUEUE, database() as db:
+                if 'playback' in payload:
+                    if len(PLAYBACK)>=1024 and key not in PLAYBACK:PLAYBACK.pop(next(iter(PLAYBACK)))
+                    PLAYBACK[key]=(payload['playback']['position'],payload['playback']['playing'],time.monotonic(),track['duration'])
                 row = db.execute("SELECT status,result,updated FROM tracks WHERE key=?", (key,)).fetchone()
                 if row and (row[0] in ("ready", "queued", "running") or time.time()-row[2] < 120):
                     existing = True
-                    if row[0]=="ready" and key not in REFRESHING and time.time()-row[2]>=120 and not JOBS.full() and json.loads(row[1] or "{}").get("wordPolicy")!=WORD_POLICY:
+                    if row[0]=="ready" and key not in REFRESHING and time.time()-row[2]>=120 and not JOBS.full() and needs_upgrade(json.loads(row[1] or "{}")):
                         try:
                             DEVICES.allow_computation(device,self.client_address[0])
                         except AccessDenied:

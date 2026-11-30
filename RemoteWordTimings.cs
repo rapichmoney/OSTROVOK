@@ -69,7 +69,7 @@ public partial class MainWindow
                     remoteTimingResult=partial;
                     StageRemoteWordTimings(key,partial);
                 });
-            }),cancellation);
+            },async ()=>await Dispatcher.InvokeAsync(()=>closing||RemoteTimingKey!=key?null:new WordTimingPlayback(media.Position,media.Playing))),cancellation);
             if(result==null||closing||cancellation.IsCancellationRequested||RemoteTimingKey!=key||localLyrics)return;
             remoteTimingResult=result;
             UpdateWordTimingIndicator();

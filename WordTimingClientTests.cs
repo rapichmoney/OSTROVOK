@@ -12,6 +12,9 @@ internal static class WordTimingClientTests
         using var request=JsonDocument.Parse(WordTimingClient.RequestJson("123",track));
         var keys=request.RootElement.GetProperty("track").EnumerateObject().Select(x=>x.Name).Order().ToArray();
         check("timing service request contains metadata only",keys.SequenceEqual(new[]{"artist","duration","id","provider","title"})&&request.RootElement.EnumerateObject().Count()==1,"");
+        using var positioned=JsonDocument.Parse(WordTimingClient.RequestJson("123",track,new(12.5,true)));
+        check("timing priority sends only current playback position and state",positioned.RootElement.GetProperty("playback").EnumerateObject().Select(x=>x.Name).Order().SequenceEqual(new[]{"playing","position"})&&positioned.RootElement.GetProperty("playback").GetProperty("position").GetDouble()==12.5,"");
+        check("invalid playback position is excluded from a timing request",WordTimingClient.RequestJson("123",track,new(double.NaN,true))==WordTimingClient.RequestJson("123",track)&&WordTimingClient.RequestJson("123",track,new(31,true))==WordTimingClient.RequestJson("123",track),"");
         check("remote word timings reject unencrypted public endpoints",!WordTimingClient.ValidEndpoint(new Uri("http://example.com"))&&WordTimingClient.ValidEndpoint(new Uri("http://127.0.0.1:8916"))&&WordTimingClient.ValidEndpoint(new Uri("https://example.com")),"");
         var payload=JsonSerializer.Serialize(new{status="ready",result=new{track=new{provider="yandex",id="123",duration=30},lines=new[]{new{start=0,end=5,text="Первая строка",words=new[]{new{seconds=0,endSeconds=1,start=0,length=6},new{seconds=1,endSeconds=2,start=7,length=6}}},new{start=5,end=10,text="Вторая строка",words=new[]{new{seconds=5,endSeconds=6,start=0,length=6},new{seconds=6,endSeconds=7,start=7,length=6}}}}}});
         var handler=new Handler(payload);using var http=new HttpClient(handler);var local=new LocalStore(Path.Combine(root,"timing"));var service=new WordTimingClient(http,local);
@@ -57,13 +60,16 @@ internal static class WordTimingClientTests
         using var progressiveHttp=new HttpClient(progressiveHandler);
         var partialStore=new LocalStore(Path.Combine(root,"progressive-timing"));
         bool receivedWhileRunning=false;LyricsResult? fragment=null;
+        int positionCalls=0;
         var completed=await new WordTimingClient(progressiveHttp,partialStore).ResolveAsync("123",track,connection,default,update=>
         {
             fragment=update;
             receivedWhileRunning=progressiveHandler.Calls==1&&!Directory.Exists(Path.Combine(partialStore.Root,"word-timings"));
             return Task.CompletedTask;
-        });
+        },()=>Task.FromResult<WordTimingPlayback?>(new(++positionCalls*2,true)));
         check("running words reach the client before completion without poisoning the full cache",receivedWhileRunning&&fragment?.ServerWordsComplete==false&&completed?.ServerWordsComplete==true,"");
+        var positions=progressiveHandler.Bodies.Select(body=>{using var value=JsonDocument.Parse(body);return value.RootElement.GetProperty("playback").GetProperty("position").GetDouble();}).ToArray();
+        check("long polls refresh playback metadata without changing the word cache identity",positions.SequenceEqual(new[]{2d,4d})&&Directory.GetFiles(Path.Combine(partialStore.Root,"word-timings")).Length==1,"");
         check("next signed request waits for the server revision instead of polling every ten seconds",progressiveHandler.LastQuery=="?after=1111111111111111&wait=12","");
         var refreshHandler=new Handler(payload){Responses=new Queue<string>([payload.Replace("\"status\":\"ready\"","\"status\":\"ready\",\"refreshing\":true,\"revision\":\"2222222222222222\""),payload])};
         using var refreshHttp=new HttpClient(refreshHandler);bool oldReadyDelivered=false;
@@ -87,13 +93,14 @@ internal static class WordTimingClientTests
     {
         internal int Calls,Registrations,SignedRequests;internal bool Fail;
         internal Queue<string>? Responses;internal string LastQuery="";
+        internal List<string> Bodies=[];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,System.Threading.CancellationToken token)
         {
             if(Fail)throw new HttpRequestException("network must not be used for cached results");
             if(request.Headers.Authorization==null&&request.Headers.Contains("X-Ostrovok-Signature"))SignedRequests++;
             if(request.RequestUri!.AbsolutePath=="/v1/devices/register")
             {Registrations++;return new(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(new{deviceId=request.Headers.GetValues("X-Ostrovok-Device").Single(),status="active"}))};}
-            Calls++;LastQuery=request.RequestUri.Query;await Task.CompletedTask;return new(HttpStatusCode.OK){Content=new StringContent(Responses?.Count>0?Responses.Dequeue():response)};
+            Calls++;LastQuery=request.RequestUri.Query;Bodies.Add(await request.Content!.ReadAsStringAsync(token));return new(HttpStatusCode.OK){Content=new StringContent(Responses?.Count>0?Responses.Dequeue():response)};
         }
     }
 }
