@@ -69,7 +69,10 @@ def run(module_path=None,signed_http=False):
             if not first[4].wait(6):raise ValueError('fifth request not admitted')
             waited=time.monotonic()-began
             at_fifth=[index for index,key in enumerate(keys[:4]) if api.snapshot(key)['status']=='ready']
-            deadline=time.monotonic()+8
+            # Completion includes 150 atomic checkpoint and SQLite writes. Keep
+            # the admission deadline above strict; disk completion on a busy
+            # deployment host is not a latency assertion for the scheduler.
+            deadline=time.monotonic()+30
             while any(api.snapshot(key)['status']!='ready' for key in keys):
                 if time.monotonic()>deadline:raise ValueError('fixture work did not finish')
                 time.sleep(.005)
