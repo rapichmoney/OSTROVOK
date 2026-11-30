@@ -54,7 +54,7 @@ public partial class MainWindow
             ShowLyrics(null, settings.LyricsEnabled ? "Текст песни появится при воспроизведении" : "Поиск текста выключен в настройках"); return;
         }
         var track = new LyricTrack(media.Title, media.Artist, media.Album, media.Duration);
-        string requestKey = media.Source + "\n" + track.Key + "\n" + settings.YandexLyricsEnabled;
+        string requestKey = media.Source + "\n" + media.TrackPageUrl + "\n" + track.Key + "\n" + settings.YandexLyricsEnabled;
         if (!force && requestedLyricsKey == requestKey) return;
         App.Diagnostics?.Event(DiagnosticEvent.LyricsRequested, DiagnosticArea.Lyrics);
         requestedLyricsKey = requestKey; localLyrics = false;
@@ -202,13 +202,15 @@ public partial class MainWindow
         if (!expanded || Navigation.SelectedIndex != 0 || lyricsResult?.Synced != true || currentLyricIndex < 0 || currentLyricIndex >= lyricFills.Count) return;
         var line = lyricsResult.Lines[currentLyricIndex];
         double end = line.EndSeconds ?? (currentLyricIndex + 1 < lyricsResult.Lines.Length ? lyricsResult.Lines[currentLyricIndex + 1].Seconds : media.Duration);
-        lyricFills[currentLyricIndex].ReadAlong = settings.ReadAlong;
+        bool missingServerWords=settings.ReadAlong&&UsesServerWordTimings&&line.Words?.Length is not >0;
+        lyricFills[currentLyricIndex].ReadAlong = settings.ReadAlong&&!missingServerWords;
         double time = position + settings.LyricsAdjustment + (settings.ReadAlong ? settings.ReadAlongAdjustment : 0);
         var frame = ReadAlongTiming.At(line, end, time);
         lyricFills[currentLyricIndex].TimingFrame = frame;
         lyricFills[currentLyricIndex].WordPosition = frame.Position;
-        if(!settings.ReadAlong)lyricFills[currentLyricIndex].Progress = end > line.Seconds ? (time - line.Seconds) / (end - line.Seconds) : 1;
-        if (settings.ReadAlong) LyricsStatus.ToolTip = lyricsResult.Status + (line.Words?.Length > 0 ? "\nRead Along: метки слов из источника" : "\nRead Along: приблизительно по таймкодам строки");
+        if(missingServerWords)lyricFills[currentLyricIndex].Progress=1;
+        else if(!settings.ReadAlong)lyricFills[currentLyricIndex].Progress = end > line.Seconds ? (time - line.Seconds) / (end - line.Seconds) : 1;
+        if (settings.ReadAlong) LyricsStatus.ToolTip = lyricsResult.Status + (missingServerWords ? "\nДля этой строки модель не вернула принятых меток слов." : line.Words?.Length > 0 ? "\nRead Along: метки слов из источника" : "\nRead Along: приблизительно по таймкодам строки");
     }
     private void QueueCurrentLyricScroll(bool immediate = false)
     {

@@ -53,6 +53,12 @@ public partial class MainWindow
             var markerBefore = lyricFills[0].MarkerBounds;
             UpdateExpandedLyricProgress(.9); Capture(Path.Combine(output, "read-along-word-start.png"));
             Check("word transition first frame retains previous marker position", !markerBefore.IsEmpty && Math.Abs(lyricFills[0].MarkerBounds.Left - markerBefore.Left) < 1);
+            var painted=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(lyricFills[0].ActualWidth),(int)Math.Ceiling(lyricFills[0].ActualHeight),96,96,PixelFormats.Pbgra32);
+            painted.Render(lyricFills[0]);byte[] pixels=new byte[painted.PixelWidth*painted.PixelHeight*4];painted.CopyPixels(pixels,painted.PixelWidth*4,0);
+            int visibleCapsulePixels=0;
+            for(int y=Math.Max(0,(int)markerBefore.Top);y<Math.Min(painted.PixelHeight,(int)markerBefore.Bottom);y++)
+                for(int x=Math.Max(0,(int)markerBefore.Left);x<Math.Min(painted.PixelWidth,(int)markerBefore.Right);x++){int p=(y*painted.PixelWidth+x)*4;if(pixels[p]>200&&pixels[p+1]>200&&pixels[p+2]>200&&pixels[p+3]>200)visibleCapsulePixels++;}
+            Check("intermediate word animation remains painted outside the destination word",visibleCapsulePixels>30,"visible old capsule pixels="+visibleCapsulePixels);
             await Task.Delay(150); Capture(Path.Combine(output, "read-along-word-after.png"));
             Check("source word transition reaches the next word", lyricFills[0].MarkerBounds.Left > markerBefore.Left + 2 && lyricFills[0].TimingFrame?.Start == 6);
             Check("Read Along word capsule stays within a compact height",lyricFills[0].MarkerBounds.Height<=lyricViews[0].FontSize*1.25+.1);
@@ -81,6 +87,9 @@ public partial class MainWindow
             Check("partial acoustic results do not claim completed model synchronization",WordTimingMark.Visibility==Visibility.Collapsed&&CompactWordTimingMark.Visibility==Visibility.Collapsed);
             CommitRemoteWordTimings(fixture with{ServerWordsComplete=true});
             Check("completed acoustic words display the small functional verification mark",WordTimingMark.Visibility==Visibility.Visible&&CompactWordTimingMark.Visibility==Visibility.Visible);
+            settings.ReadAlongAdjustment=0;UpdateLyricPosition(3.2);UpdateExpandedLyricProgress(3.2);
+            Check("a model result with rejected line words does not display estimated word timing",currentLyricIndex==1&&!lyricFills[1].ReadAlong&&lyricFills[1].Progress==1);
+            settings.ReadAlongAdjustment=.4;
             Check("preserved lyric controls resolve clicks after the model replaces the lyric result",TryGetLyricSeekTarget(lyricViews[1],out double upgradedSeek)&&Math.Abs(upgradedSeek-(fixture.Lines[1].Seconds-LyricPositionAdjustment))<.001);
             Check("completed synchronization uses a small green functional check",WordTimingMark.Child is System.Windows.Shapes.Path checkPath&&checkPath.Stroke is SolidColorBrush checkInk&&checkInk.Color.G>checkInk.Color.R+30&&checkInk.Color.G>checkInk.Color.B);
             Check("hover explanation is a themed tooltip rather than a disruptive banner",WordTimingMark.ToolTip is ToolTip bubble&&bubble.Content is StackPanel&&ToolTipService.GetInitialShowDelay(WordTimingMark)==180);
@@ -92,6 +101,9 @@ public partial class MainWindow
             }
             ShowLyrics(fixture,fixture.Status);
             Check("a new lyric selection clears the previous recording verification mark",WordTimingMark.Visibility==Visibility.Collapsed&&CompactWordTimingMark.Visibility==Visibility.Collapsed);
+            remoteTimingRequest=RemoteTimingKey;remoteTimingResult=fixture with{ServerWordsComplete=true};UpdateWordTimingIndicator();
+            Check("cached model availability displays verification before the first lyric boundary",!serverWordTimingsVisible&&WordTimingMark.Visibility==Visibility.Visible&&CompactWordTimingMark.Visibility==Visibility.Visible);
+            remoteTimingResult=null;remoteTimingRequest="";UpdateWordTimingIndicator();
             settings.ReadAlongAdjustment = 0; UpdateLyricPosition(.3);
             lyricFills[0].Progress = .6; await Task.Delay(360); Capture(Path.Combine(output, "read-along.png"));
             settings.ReadAlong = false; foreach (var fill in lyricFills) fill.ReadAlong = false;

@@ -27,24 +27,32 @@ public partial class MainWindow
     private string remoteTimingRequest="";
     private int remoteTimingLyricsRevision=-1;
     private LyricsResult? remoteTimingResult;
+    private LyricsResult? pendingRemoteResult,appliedRemoteResult,appliedLogicalResult;
     private bool applyingRemoteTiming;
     private string timingHistoryOwner="";
     private bool timingHistoryKnown,timingHistoryAttempted,timingHistoryPlaybackAttempted;
     private string RemoteTimingKey=>media.Source+"\n"+media.TrackPageUrl+"\n"+media.Title+"\n"+media.Artist+"\n"+media.Duration.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+    private LyricsResult? AvailableRemoteWordTimings=>remoteTimingRequest==RemoteTimingKey&&remoteTimingResult?.ServerWordsComplete==true?remoteTimingResult:serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true?lyricsResult:null;
+    private bool UsesServerWordTimings=>serverWordTimingsVisible||remoteTimingRequest==RemoteTimingKey&&remoteTimingResult!=null;
+    private void StageRemoteWordTimings(string key,LyricsResult result)
+    {
+        if(ReferenceEquals(appliedRemoteResult,result)&&ReferenceEquals(appliedLogicalResult,lyricsResult))return;
+        if(pendingWordTimings.Stage(key,lyricsResult,result,media.Position))pendingRemoteResult=result;
+    }
     private void RequestRemoteWordTimings()
     {
         if(IsolatedMode||closing||applyingRemoteTiming||localLyrics||!settings.LyricsEnabled||media.Source!="ru.yandex.desktop.music"||!media.Available)return;
         string key=RemoteTimingKey;
         if(remoteTimingRequest==key&&remoteTimingLyricsRevision==lyricsRevision)
         {
-            if(remoteTimingResult!=null)pendingWordTimings.Stage(key,lyricsResult,remoteTimingResult,media.Position);
+            if(remoteTimingResult!=null)StageRemoteWordTimings(key,remoteTimingResult);
             return;
         }
         var connection=store.Load("word-timing-server.json",()=>new WordTimingConnection());
         if(!connection.Enabled)return;
         string id=media.TrackPageUrl.Split('/').LastOrDefault()??"";
         if(id.Length==0||!id.All(char.IsAsciiDigit))return;
-        remoteTimingRequest=key;remoteTimingLyricsRevision=lyricsRevision;remoteTimingResult=null;pendingWordTimings.Clear();
+        remoteTimingRequest=key;remoteTimingLyricsRevision=lyricsRevision;remoteTimingResult=pendingRemoteResult=appliedRemoteResult=appliedLogicalResult=null;pendingWordTimings.Clear();UpdateWordTimingIndicator();
         var track=new LyricTrack(media.Title,media.Artist,media.Album,media.Duration);
         _=ReceiveRemoteWordTimingsAsync(key,id,track,connection,lyricCancellation?.Token??CancellationToken.None);
     }
@@ -59,12 +67,13 @@ public partial class MainWindow
                 {
                     if(closing||cancellation.IsCancellationRequested||RemoteTimingKey!=key||localLyrics)return;
                     remoteTimingResult=partial;
-                    pendingWordTimings.Stage(key,lyricsResult,partial,media.Position);
+                    StageRemoteWordTimings(key,partial);
                 });
             }),cancellation);
             if(result==null||closing||cancellation.IsCancellationRequested||RemoteTimingKey!=key||localLyrics)return;
             remoteTimingResult=result;
-            pendingWordTimings.Stage(key,lyricsResult,result,media.Position);
+            UpdateWordTimingIndicator();
+            StageRemoteWordTimings(key,result);
         }
         catch(Exception error)when(error is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Security.SecurityException){/* Keep the current local rendering on any server failure. */}
     }
@@ -73,6 +82,7 @@ public partial class MainWindow
         if(IsolatedMode||closing||localLyrics||!pendingWordTimings.HasPending)return;
         var ready=pendingWordTimings.Take(RemoteTimingKey,lyricsResult,media.Position);if(ready==null)return;
         CommitRemoteWordTimings(ready);
+        appliedRemoteResult=pendingRemoteResult;appliedLogicalResult=ready;pendingRemoteResult=null;
     }
     private void CommitRemoteWordTimings(LyricsResult ready)
     {
@@ -91,8 +101,9 @@ public partial class MainWindow
     }
     private void UpdateWordTimingIndicator()
     {
-        bool ready=lyricsResult?.ServerWordsComplete==true&&!media.IsVideo;
-        int count=lyricsResult?.Lines.Count(line=>line.Words?.Length>0)??0;
+        var available=AvailableRemoteWordTimings;
+        bool ready=available!=null&&!media.IsVideo;
+        int count=available?.Lines.Count(line=>line.Words?.Length>0)??0;
         if(timingHistoryOwner!=RemoteTimingKey){timingHistoryOwner=RemoteTimingKey;timingHistoryKnown=timingHistoryAttempted=timingHistoryPlaybackAttempted=false;}
         if(ready&&!IsolatedMode&&(!timingHistoryAttempted||!timingHistoryPlaybackAttempted&&media.Playing))
         {
@@ -105,8 +116,11 @@ public partial class MainWindow
         {
             bool showing=mark.Visibility==Visibility.Visible;
             var content=new StackPanel{MaxWidth=250};
-            content.Children.Add(new TextBlock{Text="Синхронизация по словам",FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
-            content.Children.Add(new TextBlock{Text=$"Метки модели применены к бегущей строке.\nСтрок с метками: {count}.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
+            content.Children.Add(new TextBlock{Text="Метки слов рассчитаны",FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
+            bool applied=serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true;
+            string stage=applied?"Метки модели применены к бегущей строке.":"Метки слов готовы. Применятся со следующей строки.";
+            content.Children.Add(new TextBlock{Text=$"{stage}\nСтрок с метками: {count}.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
+            content.Children.Add(new TextBlock{Text="Модель может ошибаться во времени отдельных слов.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
             content.Children.Add(new TextBlock{Text=timingHistoryKnown?"Трек уже включался в OSTROVOK.":"Результат сохранён в кэше OSTROVOK.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
             mark.ToolTip=new ToolTip{Content=content,FontFamily=FontFamily,FontSize=12};
             ToolTipService.SetInitialShowDelay(mark,180);

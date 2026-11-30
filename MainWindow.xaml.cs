@@ -313,6 +313,7 @@ public partial class MainWindow : Window
         RefreshIdleContent(); UpdateToolbar(); UpdateYandexRating();
         if (!IsolatedMode) _ = RefreshYandexPlaybackAsync();
         RefreshTrackLyrics();
+        RequestRemoteWordTimings();
         TryCommitTrackVisual();
         RefreshLoadingShapes();
         if (!demonstration) WelcomeMediaUpdated?.Invoke();
