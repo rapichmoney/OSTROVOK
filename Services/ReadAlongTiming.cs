@@ -11,7 +11,21 @@ internal sealed record ReadAlongFrame(int Start, int Length, int ReadThrough, do
 
 internal static class ReadAlongTiming
 {
-    private sealed record Plan(double End, LyricWord[] Words, bool FromSource);
+    private sealed class Plan
+    {
+        internal double End{get;}
+        internal LyricWord[] Words{get;}
+        internal ReadAlongFrame[] ActiveFrames{get;}
+        internal ReadAlongFrame[] GapFrames{get;}
+        internal Plan(double end,LyricWord[] words,bool fromSource)
+        {
+            End=end;Words=words;
+            ActiveFrames=words.Select(word=>new ReadAlongFrame(word.Start,word.Length,word.Start,Math.Max(.02,Math.Min(end,word.EndSeconds??end)-word.Seconds),fromSource&&!word.Estimated)).ToArray();
+            GapFrames=new ReadAlongFrame[words.Length+1];
+            GapFrames[0]=new(-1,0,0,0,fromSource);
+            for(int i=0;i<words.Length;i++)GapFrames[i+1]=new(-1,0,words[i].Start+words[i].Length,0,fromSource);
+        }
+    }
     private static readonly ConditionalWeakTable<LyricLine, Plan> plans = new();
     private static readonly Regex tokens = new(@"\S+", RegexOptions.Compiled);
     internal static ReadAlongFrame At(LyricLine line, double end, double time)
@@ -21,16 +35,17 @@ internal static class ReadAlongTiming
         {
             plans.Remove(line); plan = Build(line, end); plans.Add(line, plan);
         }
-        int read = 0;
-        foreach (var word in plan.Words)
+        int completed=0;
+        for(int i=0;i<plan.Words.Length;i++)
         {
+            var word=plan.Words[i];
             if (time < word.Seconds) break;
             double finish = Math.Min(end, word.EndSeconds ?? end);
             if (time < finish)
-                return new(word.Start, word.Length, word.Start, Math.Max(.02, finish - word.Seconds), plan.FromSource && !word.Estimated);
-            read = word.Start + word.Length;
+                return plan.ActiveFrames[i];
+            completed=i+1;
         }
-        return new(-1, 0, read, 0, plan.FromSource);
+        return plan.GapFrames[completed];
     }
     private static Plan Build(LyricLine line, double end)
     {

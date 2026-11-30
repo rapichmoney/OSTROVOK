@@ -323,6 +323,11 @@ internal static class SelfTests
             var wordGap = ReadAlongTiming.At(spacedWords, 6, 2);
             Check("word gap keeps already read text without holding an active word", !wordGap.Active && wordGap.ReadThrough == 3 && wordGap.FromSource && LyricsService.WordCharacterAt(spacedWords, 2) == -1);
             Check("uneven source word onset is preserved", !ReadAlongTiming.At(spacedWords, 6, 3.99).Active && ReadAlongTiming.At(spacedWords, 6, 4).Start == 4);
+            var cachedWordFrame=ReadAlongTiming.At(spacedWords,6,1.1);
+            long allocationBefore=GC.GetAllocatedBytesForCurrentThread();
+            for(int frame=0;frame<10000;frame++)ReadAlongTiming.At(spacedWords,6,1.1);
+            long frameAllocations=GC.GetAllocatedBytesForCurrentThread()-allocationBefore;
+            Check("unchanged lyric frames reuse the same object without per-frame allocations",ReferenceEquals(cachedWordFrame,ReadAlongTiming.At(spacedWords,6,1.2))&&frameAllocations==0,$"bytes={frameAllocations}, calls=10000");
             var finishedWords = ReadAlongTiming.At(spacedWords, 6, 5);
             Check("last word stops before a trailing instrumental gap", !finishedWords.Active && finishedWords.ReadThrough == 7);
             var overlappingWords = spacedWords with { Words = [new(1, 0, 3, 5), new(2, 4, 3, 3)] };

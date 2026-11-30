@@ -27,6 +27,14 @@ class WordPolicy(unittest.TestCase):
         prefix.consume([{"word":"Other","start":0.,"end":.5},{"word":"two","start":.5,"end":1.}])
         self.assertEqual(events,[]);self.assertTrue(prefix.mismatch)
 
+    def test_plain_prefix_survives_punctuation_attached_to_model_words(self):
+        events=[];prefix=PlainPrefix("One - two\n♪\nThree — four",events.append)
+        prefix.consume([{"word":" One","start":0.,"end":.4},{"word":" - two","start":.5,"end":1.},
+                        {"word":" Three","start":1.5,"end":2.},{"word":" — four","start":2.1,"end":2.5}])
+        self.assertFalse(prefix.mismatch);self.assertEqual(len(events[0]),2)
+        self.assertEqual(events[0][0]["text"],"One - two")
+        self.assertEqual([(word["start"],word["length"]) for word in events[0][0]["words"]],[(0,3),(6,3)])
+
     def test_one_zero_or_nonfinite_word_does_not_discard_good_anchors(self):
         for change in ({"end":1.},{"start":math.nan},{"probability":.01},{"word":"wrong"},{"end":None}):
             raw=self.raw();raw["words"][1].update(change)

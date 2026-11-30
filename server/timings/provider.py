@@ -79,6 +79,20 @@ class YandexSource:
     def __init__(self, root, progress=lambda phase: None):
         self.root = Path(root)
         self.progress=progress
+        self.client=None
+        self.client_token=None
+
+    def authorized_client(self):
+        if not self.authorized:raise SourceUnavailable("yandex-login-required")
+        from yandex_transport import make_client
+        auth=json.loads((self.root/"data/yandex-auth.json").read_text(encoding="utf-8"))
+        token=auth["access_token"]
+        if self.client is None or token!=self.client_token:
+            if self.client is not None:self.client.request.close()
+            self.client=None
+            self.client=make_client(token)
+            self.client_token=token
+        return self.client
 
     @property
     def authorized(self):
@@ -89,11 +103,9 @@ class YandexSource:
             raise SourceUnavailable("yandex-login-required")
         import av
         import numpy as np
-        from yandex_music import Client
         from yandex_music.exceptions import NotFoundError
-        auth = json.loads((self.root / "data/yandex-auth.json").read_text(encoding="utf-8"))
         self.progress("account")
-        client = Client(auth["access_token"]).init(timeout=15)
+        client = self.authorized_client()
         self.progress("metadata")
         candidates = client.tracks(requested["id"],timeout=15)
         if len(candidates) != 1:
@@ -160,6 +172,7 @@ class TrackProcessor:
     def warmup(self):
         if not self.source.authorized:return
         configure_threads()
+        self.source.authorized_client()
         lyric_language("Мы остаёмся здесь и продолжаем наш разговор")
         if self.aligner is None:self.aligner=Aligner(self.root/"models")
 

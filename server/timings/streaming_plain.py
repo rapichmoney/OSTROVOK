@@ -13,14 +13,16 @@ class PlainPrefix:
         self.consumed=0
         self.last_batch=None
         self.mismatch=False
+        self.index=0
 
     def consume(self, batch):
         signature=tuple((word["word"],word["start"],word["end"]) for word in batch)
         if not batch or signature==self.last_batch or self.mismatch:return
-        self.last_batch=signature;self.words.extend(batch)
+        self.last_batch=signature;self.words.extend(word for word in batch if normalized(word["word"]))
         changed=False
-        while len(self.output)<len(self.lines):
-            text=self.lines[len(self.output)];tokens=re.findall(r"\S+",text)
+        while self.index<len(self.lines):
+            text=self.lines[self.index];tokens=[token for token in re.findall(r"\S+",text) if normalized(token)]
+            if not tokens:self.index+=1;continue
             if len(self.words)-self.consumed<len(tokens):break
             raw=self.words[self.consumed:self.consumed+len(tokens)]
             if any(normalized(token)!=normalized(word["word"]) for token,word in zip(tokens,raw)):
@@ -30,7 +32,7 @@ class PlainPrefix:
             line={"start":a,"end":b,"text":text}
             words=interpolate(line,accepted_words(line,{"words":raw}))
             if not words:break
-            self.output.append({**line,"words":words});self.consumed+=len(tokens);changed=True
+            self.output.append({**line,"words":words});self.consumed+=len(tokens);self.index+=1;changed=True
         if changed:self.publish(list(self.output))
 
 

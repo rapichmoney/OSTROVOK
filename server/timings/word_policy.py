@@ -3,7 +3,7 @@ import math
 import re
 from alignment import normalized
 
-WORD_POLICY = "partial-anchors-v1"
+WORD_POLICY = "partial-anchors-v2"
 
 
 def spans(line):
@@ -13,8 +13,8 @@ def spans(line):
 
 
 def accepted_words(line, output, offset=0, minimum_confidence=0):
-    tokens = spans(line)
-    raw = output.get("words", [])
+    tokens = [(token,start,length) for token,start,length in spans(line) if normalized(token.group())]
+    raw = [word for word in output.get("words", []) if normalized(str(word.get("word","")))]
     # A changed token count can move repeated words to another occurrence.
     if len(raw) != len(tokens):
         return []

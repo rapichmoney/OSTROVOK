@@ -43,7 +43,7 @@ internal static class DeviceServiceVerification
     internal static async Task<int> RunProgressiveAsync(string[] args)
     {
         string Arg(string name)=>args.SkipWhile(value=>value!=name).Skip(1).First();
-        var checks=new List<object>();int failures=0,fragments=0;double first=-1;
+        var checks=new List<object>();int failures=0,fragments=0,firstLines=0;double first=-1,firstUsable=-1;
         void Check(string name,bool pass){checks.Add(new{name,pass});if(!pass)failures++;}
         try
         {
@@ -62,7 +62,8 @@ internal static class DeviceServiceVerification
             var accepted=new Dictionary<(double,string),LyricWord[]>();bool immutable=true,partialOnly=true;
             var result=await service.ResolveAsync(id,track,connection,default,partial=>
             {
-                if(first<0)first=clock.Elapsed.TotalSeconds;
+                if(first<0){first=clock.Elapsed.TotalSeconds;firstLines=partial.Lines.Length;}
+                if(firstUsable<0&&new PendingWordTimings().Stage("progress-check",null,partial,clock.Elapsed.TotalSeconds))firstUsable=clock.Elapsed.TotalSeconds;
                 fragments++;partialOnly&=!partial.ServerWordsComplete;
                 foreach(var line in partial.Lines.Where(line=>line.Words?.Length>0))
                 {
@@ -74,12 +75,13 @@ internal static class DeviceServiceVerification
             });
             double total=clock.Elapsed.TotalSeconds;
             Check("real recording provides partial words before the complete result",fragments>0&&first<total&&partialOnly);
+            Check("an early fragment can be applied at an upcoming playback boundary",firstUsable>=0&&firstUsable<total);
             Check("complete result is explicitly marked for the small synchronization indicator",result?.ServerWordsComplete==true);
             if(result!=null)foreach(var line in result.Lines.Where(line=>line.Words?.Length>0))if(accepted.TryGetValue((line.Seconds,line.Text),out var words))immutable&=words.SequenceEqual(line.Words!);
             Check("previously accepted real word times stay identical across fragments and final result",immutable&&accepted.Count>0);
             clock.Restart();var cached=await service.ResolveAsync(id,track,connection,default);double cacheMs=clock.Elapsed.TotalMilliseconds;
             Check("complete real result is reused from the local cache",cached?.ServerWordsComplete==true&&cacheMs<1000);
-            File.WriteAllText(Arg("--report"),JsonSerializer.Serialize(new{failures,firstPartialSeconds=first,totalSeconds=total,fragments,cacheMs,checks},new JsonSerializerOptions{WriteIndented=true}));
+            File.WriteAllText(Arg("--report"),JsonSerializer.Serialize(new{failures,firstPartialSeconds=first,firstUsableSeconds=firstUsable,firstLines,totalSeconds=total,fragments,cacheMs,checks},new JsonSerializerOptions{WriteIndented=true}));
             return failures==0?0:1;
         }
         catch(Exception error){File.WriteAllText(Arg("--report"),JsonSerializer.Serialize(new{failures=failures+1,error=error.ToString(),checks},new JsonSerializerOptions{WriteIndented=true}));return 1;}
