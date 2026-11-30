@@ -6,6 +6,40 @@ using DesktopIsland.Services;
 namespace DesktopIsland;
 internal static class DeviceServiceVerification
 {
+    internal static async Task<int> RunRefreshAsync(string[] args)
+    {
+        string Arg(string name)=>args.SkipWhile(value=>value!=name).Skip(1).First();
+        var checks=new List<object>();int failures=0;double? repeatedWord=null;
+        void Check(string name,bool pass){checks.Add(new{name,pass});if(!pass)failures++;}
+        try
+        {
+            var store=new LocalStore();var connection=store.Load("word-timing-server.json",()=>new WordTimingConnection());
+            using var input=JsonDocument.Parse(File.ReadAllText(Arg("--track")));var owner=input.RootElement;
+            string id=owner.GetProperty("id").GetString()!;
+            var track=new LyricTrack(owner.GetProperty("title").GetString()!,owner.GetProperty("artist").GetString()!,"",owner.GetProperty("duration").GetDouble());
+            var endpoint=new Uri(connection.Endpoint);
+            using var http=new HttpClient(new SocketsHttpHandler{UseProxy=!endpoint.IsLoopback}){Timeout=TimeSpan.FromSeconds(15),MaxResponseContentBufferSize=2_000_000};
+            var identity=await DeviceAuthorization.RegisterAsync(http,endpoint,store.Root,default);
+            using var request=DeviceAuthorization.SignedRequest(identity!,endpoint,"v1/resolve",WordTimingClient.RequestJson(id,track));
+            using var response=await http.SendAsync(request);response.EnsureSuccessStatusCode();string json=await response.Content.ReadAsStringAsync();
+            using var document=JsonDocument.Parse(json);var root=document.RootElement;
+            Check("live server has a completed recording",root.GetProperty("status").GetString()=="ready");
+            var expected=WordTimingClient.ParseResult(root.GetProperty("result"),id,track.Duration);
+            var actual=await new WordTimingClient(http,store).ResolveAsync(id,track,connection,default);
+            Check("real client receives the same current words as the live server",actual!=null&&JsonSerializer.Serialize(actual)==JsonSerializer.Serialize(expected));
+            Check("downloaded timings remain marked as completed",actual?.ServerWordsComplete==true);
+            if(id=="22771")
+            {
+                repeatedWord=actual?.Lines.FirstOrDefault(line=>Math.Abs(line.Seconds-146.16)<.01)?.Words?.ElementAtOrDefault(3)?.Seconds;
+                Check("Du Hast repeats du at the corrected acoustic onset",repeatedWord is >149.8 and <149.95);
+                Check("Du Hast server result identifies German phonetic alignment",root.GetProperty("result").GetProperty("language").GetString()=="de"&&root.GetProperty("result").GetProperty("alignment").GetString()=="torchaudio-2.5-voxpopuli-de");
+            }
+            if(args.Contains("--timing-result"))File.WriteAllText(Arg("--timing-result"),json);
+            File.WriteAllText(Arg("--report"),JsonSerializer.Serialize(new{failures,repeatedWord,checks},new JsonSerializerOptions{WriteIndented=true}));
+        }
+        catch(Exception error){File.WriteAllText(Arg("--report"),JsonSerializer.Serialize(new{failures=++failures,error=error.ToString(),checks},new JsonSerializerOptions{WriteIndented=true}));}
+        return failures==0?0:1;
+    }
     internal static async Task<int> RunProgressiveAsync(string[] args)
     {
         string Arg(string name)=>args.SkipWhile(value=>value!=name).Skip(1).First();

@@ -14,6 +14,24 @@ class SourceUnavailable(Exception):
     pass
 
 
+_language_identifier = None
+
+
+def lyric_language(text, classifier=None):
+    global _language_identifier
+    if classifier is None:
+        if _language_identifier is None:
+            from langid.langid import LanguageIdentifier, model
+            from stable_whisper.whisper_compatibility import LANGUAGES
+            _language_identifier = LanguageIdentifier.from_modelstring(model, norm_probs=True)
+            _language_identifier.set_languages(sorted(set(_language_identifier.nb_classes) & set(LANGUAGES)))
+        classifier = _language_identifier.classify
+    language, confidence = classifier(text)
+    if confidence < .8:
+        raise SourceUnavailable("lyrics-language-uncertain")
+    return language
+
+
 def parse_lrc(content, duration):
     lines = []
     offset_match=re.search(r"\[offset:([+-]?\d+)\]",content,re.I)
@@ -122,7 +140,7 @@ class YandexSource:
         if abs(len(samples)/16000 - duration) > 1.0:
             raise SourceUnavailable("incomplete-recording")
         text = " ".join(line["text"] for line in lines) if lines else plain
-        language = "ru" if len(re.findall(r"[а-яё]", text, re.I)) > len(re.findall(r"[a-z]", text, re.I)) else "en"
+        language = lyric_language(text)
         return samples, lines, plain, language
 
 
@@ -132,11 +150,48 @@ class TrackProcessor:
         self.progress=progress
         self.source = YandexSource(root,progress)
         self.aligner = None
+        self.phonetic_model = None
+        self.phonetic_rejections = []
+
+    def align_german_line(self, samples, line, offset):
+        import torch
+        if self.phonetic_model is None:
+            import torchaudio
+            import whisperx
+            torch.set_num_threads(2)
+            model, metadata = whisperx.load_align_model("de", "cpu", model_dir=str(self.root / "models/ctc"))
+            self.phonetic_model = model, metadata["dictionary"], torchaudio.pipelines.MMS_FA.get_aligner()
+        model, dictionary, align = self.phonetic_model
+        words = re.findall(r"\S+", line["text"])
+        characters = [[char for char in word.lower() if char.isalnum()] for word in words]
+        if not words or any(not word or any(char not in dictionary for char in word) for word in characters):
+            return []
+        tokens = [[dictionary[char] for char in word] for word in characters]
+        waveform = torch.as_tensor(samples).unsqueeze(0)
+        with torch.inference_mode():
+            emission = model(waveform)[0].log_softmax(-1)
+            spans = align(emission[0], tokens)
+        step = len(samples) / 16000 / emission.shape[1]
+        if len(spans) != len(words) or any(not group for group in spans):
+            return []
+        if any(sum(span.score * (span.end-span.start) for span in group) / max(1, sum(span.end-span.start for span in group)) < .03 for group in spans):
+            self.phonetic_rejections.append({"start":line["start"],"reason":"low-acoustic-confidence"})
+            return []
+        stamped = [{"word": word, "start": group[0].start * step, "end": group[-1].end * step} for word, group in zip(words, spans)]
+        validated = validated_line(line, {"words": stamped}, offset)
+        if not validated:self.phonetic_rejections.append({"start":line["start"],"reason":"word-contract"})
+        return [{**line, "words": validated}] if validated else []
 
     def resolve(self, track, publish=lambda result: None):
+        self.phonetic_rejections = []
         samples, lines, plain, language = self.source.fetch(track)
         self.progress("model")
-        if self.aligner is None:
+        phonetic = language == "de" and bool(lines)
+        if phonetic:
+            self.aligner = None
+        else:
+            self.phonetic_model = None
+        if not phonetic and self.aligner is None:
             self.aligner = Aligner(self.root / "models")
         if lines:
             # Keep working memory bounded: align complete source lines in windows of at most 30 seconds.
@@ -147,12 +202,13 @@ class TrackProcessor:
                 start, end = max(0, line["start"]-.25), min(len(samples)/16000, line["end"]+.25)
                 if end-start > 30:
                     continue
-                aligned = self.aligner.align(samples[int(start*16000):int(end*16000)], [line], start, language)
+                chunk = samples[int(start*16000):int(end*16000)]
+                aligned = self.align_german_line(chunk, line, start) if phonetic else self.aligner.align(chunk, [line], start, language)
                 output.extend(aligned)
                 if aligned:
                     accepted[index] = aligned[0]
                 if output and (index + 1) % 2 == 0:
-                    publish({"lines": [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)], "coverage": len(output)/len(lines), "language": language})
+                    publish({"lines": [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)], "coverage": len(output)/len(lines), "language": language, "alignment": "torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts"})
             if output:
                 # Keep the entire source grid, including lines whose words were rejected.
                 output = [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)]
@@ -166,4 +222,4 @@ class TrackProcessor:
                     output.append({**line, "words": words})
         if not output:
             raise SourceUnavailable("alignment-not-accepted")
-        return {"lines": output, "coverage": len(accepted)/len(lines) if lines else None, "language": language}
+        return {"lines": output, "coverage": len(accepted)/len(lines) if lines else None, "language": language, "alignment": "torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts", "rejected": self.phonetic_rejections}

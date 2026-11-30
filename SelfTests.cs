@@ -10,6 +10,7 @@ internal static class SelfTests
     {
         if(args.Contains("--verify-device-service"))return await DeviceServiceVerification.RunAsync(args);
         if(args.Contains("--verify-progressive-timings"))return await DeviceServiceVerification.RunProgressiveAsync(args);
+        if(args.Contains("--verify-timing-refresh"))return await DeviceServiceVerification.RunRefreshAsync(args);
         var report = new List<object>();
         var root = Path.Combine(Path.GetTempPath(), "DesktopIsland-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);

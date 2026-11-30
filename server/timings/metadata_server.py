@@ -127,7 +127,7 @@ def worker():
             result.update(model=MODEL_REVISION, track=track, computeSeconds=round(time.monotonic()-before, 3))
             if first_partial is not None:
                 result["firstPartialSeconds"] = first_partial
-            STATE["modelReady"] = processor.aligner is not None
+            STATE["modelReady"] = processor.aligner is not None or processor.phonetic_model is not None
             save_result(key, "ready", result)
         except Exception as error:
             code = str(error) if isinstance(error, SourceUnavailable) else type(error).__name__

@@ -1,11 +1,61 @@
 import unittest
 from alignment import edition_key, validated_line
-from provider import TrackProcessor, fallback_lyrics
+from provider import TrackProcessor, fallback_lyrics, lyric_language, SourceUnavailable
 
 
 class AlignmentContract(unittest.TestCase):
     track = {"provider": "yandex", "id": "123", "title": "Song", "artist": "Artist", "duration": 90}
     lines = [{"start": 10., "end": 12., "text": "Hello world"}]
+
+    def test_latin_lyrics_are_not_automatically_forced_to_english(self):
+        self.assertEqual(lyric_language("Du hast mich gefragt", lambda text: ("de", .99)), "de")
+        self.assertEqual(lyric_language("Bonjour", lambda text: ("fr", .95)), "fr")
+
+    def test_uncertain_language_does_not_create_a_false_ready_result(self):
+        with self.assertRaises(SourceUnavailable):
+            lyric_language("Du", lambda text: ("lv", .201))
+
+    def test_german_progressive_mode_uses_the_acoustic_provider_and_keeps_grid(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        source=[{"start":0.,"end":2.,"text":"Du hast"},{"start":2.,"end":4.,"text":"♪"}]
+        class Samples:
+            def __len__(self):return 64000
+            def __getitem__(self,value):return self
+        processor=TrackProcessor(".");processor.source=SimpleNamespace(fetch=lambda track:(Samples(),source,"","de"))
+        calls=[]
+        def acoustic(samples,line,offset):
+            calls.append(line["text"])
+            return [{**line,"words":[{"seconds":.3,"endSeconds":.5,"start":0,"length":2}]}] if line["text"]!="♪" else []
+        with patch.object(processor,"align_german_line",side_effect=acoustic):result=processor.resolve(self.track)
+        self.assertEqual(calls,["Du hast","♪"])
+        self.assertIsNone(processor.aligner)
+        self.assertEqual(result["alignment"],"torchaudio-2.5-voxpopuli-de")
+        self.assertEqual(len(result["lines"]),2)
+        self.assertEqual(result["lines"][1]["words"],[])
+
+    def test_cache_language_repair_preserves_english_and_backs_up_before_promotion(self):
+        import tempfile,sqlite3,json
+        from contextlib import closing
+        from pathlib import Path
+        from repair_language_cache import repair
+        from alignment import MODEL_REVISION
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);(root/"data").mkdir()
+            german={"track":{**self.track,"id":"22771"},"lines":[{"text":"Du hast"}],"language":"en"}
+            english={"track":self.track,"lines":[{"text":"Hello world"}],"language":"en"}
+            with closing(sqlite3.connect(root/"data/resolved.sqlite")) as db,db:
+                db.execute("CREATE TABLE tracks(key TEXT PRIMARY KEY,status TEXT,result TEXT,updated REAL)")
+                db.executemany("INSERT INTO tracks VALUES (?,'ready',?,1)",[("german",json.dumps(german)),("english",json.dumps(english))])
+            classifier=lambda text:"de" if text.startswith("Du") else "en"
+            candidate=root/"candidate.json";candidate.write_text(json.dumps({**german,"language":"de","alignment":"torchaudio-2.5-voxpopuli-de","coverage":1,"model":MODEL_REVISION}))
+            self.assertFalse(repair(root,candidate,classifier=classifier)["applied"])
+            changed=repair(root,candidate,True,classifier)
+            self.assertTrue(Path(changed["backup"]).is_file())
+            with closing(sqlite3.connect(root/"data/resolved.sqlite")) as db:
+                self.assertEqual(db.execute("SELECT status FROM tracks WHERE key='english'").fetchone()[0],"ready")
+                self.assertEqual(db.execute("SELECT status FROM tracks WHERE key='german'").fetchone()[0],"interrupted")
+                self.assertEqual(db.execute("SELECT count(*) FROM tracks WHERE status='ready'").fetchone()[0],2)
 
     def test_recordings_and_lyric_editions_do_not_collide(self):
         original = edition_key(self.track, self.lines)

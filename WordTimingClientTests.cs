@@ -19,12 +19,17 @@ internal static class WordTimingClientTests
         var result=await service.ResolveAsync("123",track,connection,default);
         check("ready server response supplies validated source word offsets",result?.Lines[1].Words?[1] is {Start:7,Seconds:6,EndSeconds:7},"");
         handler.Fail=true;var cached=await service.ResolveAsync("123",track,connection,default);
-        check("client reuses downloaded timings without a network call",cached?.Lines.Length==2&&handler.Calls==1&&handler.Registrations==1,"");
+        check("network failure preserves the last complete local timing result",cached?.Lines.Length==2&&handler.Calls==1&&handler.Registrations==1,"");
         string cachedPath=Directory.GetFiles(Path.Combine(local.Root,"word-timings"),"*.json").Single();
         local.Save(Path.GetRelativePath(local.Root,cachedPath),cached! with{ServerWordsComplete=false});
         var migrated=await service.ResolveAsync("123",track,connection,default);
         check("completed caches from earlier versions acquire the synchronization indicator without recalculation",migrated?.ServerWordsComplete==true&&handler.Calls==1,"");
         check("timing requests use a device signature without a shared bearer token",handler.SignedRequests==2,"");
+        handler.Fail=false;handler.Responses=new Queue<string>([payload.Replace("\"seconds\":1,\"endSeconds\":2","\"seconds\":1.3,\"endSeconds\":2")]);
+        var corrected=await service.ResolveAsync("123",track,connection,default);
+        check("a corrected server result replaces a week-old local copy immediately",corrected?.Lines[0].Words?[1].Seconds==1.3&&handler.Calls==2,"");
+        handler.Fail=true;var correctedOffline=await service.ResolveAsync("123",track,connection,default);
+        check("offline fallback uses the corrected result after it has been downloaded",correctedOffline?.Lines[0].Words?[1].Seconds==1.3,"");
         using var wrong=JsonDocument.Parse(payload.Replace("\"id\":\"123\"","\"id\":\"999\""));
         check("server result must match the exact requested recording",WordTimingClient.ParseResult(wrong.RootElement.GetProperty("result"),"123",30)==null,"");
         using var invalid=JsonDocument.Parse(payload.Replace("\"length\":6","\"length\":900"));

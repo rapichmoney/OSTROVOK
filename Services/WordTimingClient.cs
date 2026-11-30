@@ -17,7 +17,12 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
         string request=RequestJson(id,track);
         string cache="word-timings/"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.AbsoluteUri+"\n"+request)))+".json";
         var cached=File.GetLastWriteTimeUtc(Path.Combine(store.Root,cache))>DateTime.UtcNow.AddDays(-7)?store.Load<LyricsResult?>(cache,()=>null):null;
-        if(cached!=null)return cached with{ServerWordsComplete=true}; // Older client caches also contain complete results only.
+        try{return await ResolveOnlineAsync(id,track,endpoint,request,cache,cancellation,onUpdate);}
+        catch(HttpRequestException)when(cached!=null){return cached with{ServerWordsComplete=true};}
+        catch(OperationCanceledException)when(!cancellation.IsCancellationRequested&&cached!=null){return cached with{ServerWordsComplete=true};}
+    }
+    private async Task<LyricsResult?> ResolveOnlineAsync(string id,LyricTrack track,Uri endpoint,string request,string cache,CancellationToken cancellation,Func<LyricsResult,Task>? onUpdate)
+    {
         var identity=await DeviceAuthorization.RegisterAsync(http,endpoint,store.Root,cancellation);if(identity==null)return null;
         string revision="";string delivered="";
         var elapsed=System.Diagnostics.Stopwatch.StartNew();
