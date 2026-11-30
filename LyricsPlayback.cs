@@ -20,6 +20,7 @@ public partial class MainWindow
     private readonly List<TextBlock> lyricViews = [];
     private readonly List<KaraokeLine> lyricFills = [];
     private KaraokeLine? compactReadAlong;
+    private LyricSeekHint? lyricSeekHint;
     private bool localLyrics;
     private bool serverWordTimingsVisible;
     private bool lyricScrollPending;
@@ -30,6 +31,8 @@ public partial class MainWindow
 
     private void InitializeLyrics()
     {
+        lyricSeekHint=new LyricSeekHint(LyricsScroll,view=>TryGetLyricSeekTarget(view,out double when)?"Перейти к "+FormatTime(when):CanSeekSelectedPlayer?null:"Плеер не разрешает перемотку");
+        Closed+=(_,_)=>lyricSeekHint?.Dispose();
         compactReadAlong = new KaraokeLine(CompactTrack, singleLine: true) { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         CompactTextContent.Children.Add(compactReadAlong);
         lyricTimer.Tick += (_, _) => UpdateLyricPosition(media.Position);
@@ -125,6 +128,7 @@ public partial class MainWindow
         if(!loading)SkeletonLoading.Set(LyricsScroll,false,"lyrics");
         if (!loading) lyricsReadyVisualKey = CurrentVisualKey;
         LyricMotion.Stop(LyricsScroll);
+        lyricSeekHint?.Clear();
         lyricsResult = result; currentLyricIndex = -1; lyricViews.Clear(); lyricFills.Clear(); LyricsLines.Children.Clear();
         if (!loading) App.Diagnostics?.Event(result?.Synced == true || !string.IsNullOrWhiteSpace(result?.PlainText) ? DiagnosticEvent.LyricsReady : DiagnosticEvent.LyricsMissing, DiagnosticArea.Lyrics, result?.Lines.Length ?? 0);
         LyricsStatus.Text = result?.Synced == true ? "Текст песни" : !string.IsNullOrWhiteSpace(result?.PlainText) ? "Текст без таймкодов" : result != null ? "Текст песни не найден" : status.StartsWith("Не удалось", StringComparison.Ordinal) ? "Текст песни недоступен" : status;
@@ -152,11 +156,10 @@ public partial class MainWindow
                 System.Windows.Automation.AutomationProperties.SetAutomationId(view, "LyricLine-" + lyricViews.Count);
                 System.Windows.Automation.AutomationProperties.SetHelpText(view, line.Seconds.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
                 view.Cursor = CanSeekSelectedPlayer ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow;
-                view.ToolTip = CanSeekSelectedPlayer ? "Перейти к " + FormatTime(line.Seconds) : "Плеер не разрешает перемотку";
                 view.Focusable = true;
                 view.MouseLeftButtonUp += async (_, e) => { e.Handled = true; await SeekLyricAsync(view); };
                 view.KeyDown += async (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; await SeekLyricAsync(view); } };
-                var row = new Grid();
+                var row = new Grid{Background=Brushes.Transparent,Tag=view};
                 var fill = new KaraokeLine(view) { Margin = new Thickness(0, 8, 0, 8), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
                 row.Children.Add(view); row.Children.Add(fill);
                 lyricViews.Add(view); lyricFills.Add(fill); LyricsLines.Children.Add(row);

@@ -82,7 +82,7 @@ internal static class PopupMotion
         catch(InvalidOperationException){}
         finally{Motion.ClearContentMotion(surface);}
     }
-    private static void MakeClickThrough(IntPtr handle)=>SetWindowLong(handle,-20,GetWindowLong(handle,-20)|0x08000020);
+    internal static void MakeClickThrough(IntPtr handle)=>SetWindowLong(handle,-20,GetWindowLong(handle,-20)|0x08000020);
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongW")]private static extern int GetWindowLong(IntPtr handle,int index);
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowLongW")]private static extern int SetWindowLong(IntPtr handle,int index,int value);
 }
