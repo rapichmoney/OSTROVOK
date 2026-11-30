@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
-from acoustic_refinement import AcousticRefiner,QUALITY_POLICY
+from acoustic_refinement import AcousticRefiner,RefinementSession,QUALITY_POLICY
 from provider import TrackProcessor
 
 
@@ -43,6 +43,7 @@ class AcousticRefinement(unittest.TestCase):
 
     def test_upcoming_rows_are_refined_before_already_played_intro(self):
         refiner=AcousticRefiner(Path('.'));order=[]
+        refiner.seconds_per_audio=.1
         rows=[{**self.row,'start':float(start),'end':float(start+2)} for start in (0,10,20,30)]
         def line(samples,context,offset):order.append(context['start']);return []
         class LongerSamples(self.Samples):
@@ -57,6 +58,75 @@ class AcousticRefinement(unittest.TestCase):
         processor.source=SimpleNamespace(fetch=lambda track:(self.Samples(),[self.row],'','ru'));processor.aligner=SimpleNamespace(align=lambda *args:[self.row])
         result=processor.resolve({})
         self.assertEqual(result['lines'],[self.row]);self.assertFalse(result['qualityComplete'])
+
+    def test_early_native_row_is_refined_before_remaining_first_pass_lines(self):
+        order=[];refiner=AcousticRefiner(Path('.'))
+        rows=[{**self.row,'start':float(start),'end':float(start+2)} for start in (0,10,20)]
+        class LongerSamples(self.Samples):
+            def __len__(self):return 480000
+        def acoustic(samples,line,offset):order.append('quality');return []
+        def baseline(samples,lines,offset,language):order.append('baseline');return [lines[0]]
+        processor=TrackProcessor('.',resources={'refiner':refiner},refinement_enabled=True,incremental_refinement=True)
+        processor.source=SimpleNamespace(fetch=lambda track:(LongerSamples(),rows,'','ru'));processor.aligner=SimpleNamespace(align=baseline)
+        with patch.object(refiner,'load'),patch.object(refiner,'line',side_effect=acoustic):
+            processor.resolve({},lambda value:order.append('published'))
+        self.assertLess(order.index('published'),order.index('quality'))
+        self.assertEqual(order[:4],['baseline','published','quality','published'])
+
+    def test_growing_prefix_refines_closed_rows_once_and_keeps_them_in_next_prefix(self):
+        refiner=AcousticRefiner(Path('.'));calls=[]
+        class LongerSamples(self.Samples):
+            def __len__(self):return 480000
+        first={**self.result,'lines':[self.row,{**self.row,'start':4.,'end':6.}],'growingGrid':True}
+        session=RefinementSession(refiner,LongerSamples())
+        def acoustic(samples,line,offset):
+            calls.append(line['start']);return [{'seconds':line['start']+.2,'endSeconds':line['start']+.6,'start':0,'length':4}]
+        with patch.object(refiner,'load'),patch.object(refiner,'line',side_effect=acoustic):
+            self.assertTrue(session.step(first,upcoming_only=True));self.assertFalse(session.step(first,upcoming_only=True))
+            extension={**first,'lines':first['lines']+[{**self.row,'start':8.,'end':10.}]}
+            self.assertTrue(session.step(extension,upcoming_only=True))
+            refined=session.finish(extension,lambda value:None)
+        self.assertEqual(calls,[1.,4.,8.])
+        self.assertEqual(refined['lines'][0]['words'][0]['seconds'],1.2)
+        self.assertTrue(refined['qualityComplete'])
+
+    def test_cold_load_rechecks_clock_and_does_not_spend_time_on_expired_prefix(self):
+        refiner=AcousticRefiner(Path('.'));position=[0.]
+        session=RefinementSession(refiner,self.Samples(),playback=lambda:position[0])
+        with patch.object(refiner,'load',side_effect=lambda:position.__setitem__(0,20.)),patch.object(refiner,'line') as infer:
+            self.assertFalse(session.step(self.result,upcoming_only=True))
+        infer.assert_not_called()
+
+    def test_failed_early_load_is_not_repeated_for_every_prefix(self):
+        refiner=AcousticRefiner(Path('.'))
+        rows=[{**self.row,'start':float(start),'end':float(start+1)} for start in (0,1,2)]
+        processor=TrackProcessor('.',resources={'refiner':refiner},refinement_enabled=True,incremental_refinement=True)
+        processor.source=SimpleNamespace(fetch=lambda track:(self.Samples(),rows,'','ru'))
+        processor.aligner=SimpleNamespace(align=lambda samples,lines,*args:lines)
+        with patch.object(refiner,'load',side_effect=OSError('fixture')) as load:
+            result=processor.resolve({})
+        self.assertEqual(load.call_count,1)
+        self.assertEqual(len(result['lines']),3);self.assertFalse(result['qualityComplete'])
+        self.assertEqual(result['refinementError'],'OSError')
+
+    def test_upcoming_selection_accounts_for_measured_acoustic_window_cost(self):
+        refiner=AcousticRefiner(Path('.'));refiner.observe_seconds(4.,8.)
+        class LongerSamples(self.Samples):
+            def __len__(self):return 480000
+        rows=[{**self.row,'start':float(start),'end':float(start+2)} for start in (10,14,20,24)]
+        session=RefinementSession(refiner,LongerSamples(),playback=lambda:10.)
+        self.assertEqual(session.choose({**self.result,'lines':rows},False),2)
+
+    def test_waiting_fresh_request_defers_optional_early_acoustic_work(self):
+        order=[];refiner=AcousticRefiner(Path('.'))
+        processor=TrackProcessor('.',resources={'refiner':refiner},refinement_enabled=True,incremental_refinement=True,
+            retry_allowed=lambda:False,background=lambda:order.append('background'))
+        processor.source=SimpleNamespace(fetch=lambda track:(self.Samples(),[self.row],'','ru'))
+        processor.aligner=SimpleNamespace(align=lambda *args:[self.row])
+        with patch.object(refiner,'load'),patch.object(refiner,'line',side_effect=lambda *args:order.append('quality') or []):
+            processor.resolve({},lambda value:order.append('published'))
+        self.assertLess(order.index('published'),order.index('background'))
+        self.assertLess(order.index('background'),order.index('quality'))
 
 
 if __name__=='__main__':unittest.main()

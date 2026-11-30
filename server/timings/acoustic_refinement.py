@@ -5,10 +5,11 @@ from alignment import configure_threads
 from word_policy import accepted_words,interpolate,statistics
 
 QUALITY_POLICY='ru-ctc-refinement-v1'
+REFINEMENT_SCHEDULER='incremental-rows-v1'
 
 
 class AcousticRefiner:
-    def __init__(self,root):self.root=root;self.loaded=None
+    def __init__(self,root):self.root=root;self.loaded=None;self.seconds_per_audio=None
 
     def load(self):
         if self.loaded is None:
@@ -35,29 +36,75 @@ class AcousticRefiner:
         return accepted_words(line,{'words':stamped},offset,minimum_confidence=.03)
 
     def refine(self,samples,result,publish,checkpoint=lambda:None,playback=lambda:0.):
-        # Source text and line starts remain immutable. The existing client stages
-        # each new grid at the next line, retaining the current highlighted word.
-        self.load()
-        rows=list(result['lines']);failures=0;refined=0;pending=set(range(len(rows)));last_cost=0.
-        while pending:
-            checkpoint()
-            position=playback();lookahead=position+max(2.,last_cost) if position>0 else 0
-            index=next((i for i in sorted(pending) if rows[i]['start']>=lookahead),min(pending));pending.remove(index)
-            original=rows[index]
-            end=max(original['end'],rows[index+1]['start'] if index+1<len(rows) else original['end'])
-            context={**original,'end':end}
-            a=max(0,original['start']-.25);b=min(len(samples)/16000,end+.25)
-            if not any(c.isalnum() for c in original['text']) or not 0<b-a<=30:continue
-            began=time.monotonic()
-            try:anchors=self.line(samples[int(a*16000):int(b*16000)],context,a)
-            except (ValueError,RuntimeError):failures+=1;continue
-            last_cost=time.monotonic()-began
-            if anchors:
-                # Preserve a first-pass row when the acoustic model has no
-                # evidence. Holes within accepted acoustic rows remain estimates.
-                rows[index]={**context,'words':interpolate(context,anchors)};refined+=1
-                current={**result,'lines':list(rows),'qualityPolicy':QUALITY_POLICY,'qualityComplete':False,
-                    'refinement':{'rows':refined,'failures':failures},'wordStats':statistics(rows)}
-                publish(current)
-        return {**result,'lines':rows,'qualityPolicy':QUALITY_POLICY,'qualityComplete':True,
-            'refinement':{'rows':refined,'failures':failures},'wordStats':statistics(rows)}
+        return RefinementSession(self,samples,playback,checkpoint).finish(result,publish)
+
+    def expected_seconds(self,audio_seconds):
+        # Until the first measurement, allow a full acoustic window to finish.
+        return max(2.,audio_seconds*(self.seconds_per_audio if self.seconds_per_audio is not None else 1.5))
+
+    def observe_seconds(self,audio_seconds,elapsed):
+        ratio=elapsed/max(.1,audio_seconds)
+        self.seconds_per_audio=ratio if self.seconds_per_audio is None else self.seconds_per_audio*.7+ratio*.3
+
+
+class RefinementSession:
+    """Per-recording acoustic state; only closed, committed source rows are used."""
+    def __init__(self,refiner,samples,playback=lambda:0.,checkpoint=lambda:None):
+        self.refiner=refiner;self.samples=samples;self.playback=playback;self.checkpoint=checkpoint
+        self.accepted={};self.attempted=set();self.failures=0;self.last_cost=0.;self.started=False
+        self.disabled=False;self.error=None
+
+    @staticmethod
+    def context(rows,index):
+        original=rows[index]
+        end=max(original['end'],rows[index+1]['start'] if index+1<len(rows) else original['end'])
+        return {**original,'end':end}
+
+    @staticmethod
+    def key(line):return line['start'],line['end'],line['text']
+
+    def overlay(self,result,complete=False):
+        if not self.started:return result
+        rows=[self.accepted.get(self.key(self.context(result['lines'],i)),row) for i,row in enumerate(result['lines'])]
+        return {**result,'lines':rows,'qualityPolicy':QUALITY_POLICY,'qualityComplete':complete,
+            'refinement':{'rows':len(self.accepted),'failures':self.failures,'scheduler':REFINEMENT_SCHEDULER},'wordStats':statistics(rows)}
+
+    def choose(self,result,upcoming_only):
+        if self.disabled:return None
+        rows=result['lines'];eligible=[]
+        for index in range(len(rows)-(1 if upcoming_only and result.get('growingGrid') else 0)):
+            line=self.context(rows,index)
+            a=max(0,line['start']-.25);b=min(len(self.samples)/16000,line['end']+.25)
+            if self.key(line) not in self.attempted and any(c.isalnum() for c in line['text']) and 0<b-a<=30:eligible.append(index)
+        if not eligible:return None
+        position=self.playback()
+        def can_finish(index):
+            line=self.context(rows,index)
+            duration=min(len(self.samples)/16000,line['end']+.25)-max(0,line['start']-.25)
+            return rows[index]['start']>=position+self.refiner.expected_seconds(duration) if position>0 else True
+        upcoming=next((i for i in eligible if can_finish(i)),None)
+        return upcoming if upcoming is not None else None if upcoming_only else eligible[0]
+
+    def step(self,result,upcoming_only=False):
+        if self.choose(result,upcoming_only) is None:return False
+        self.checkpoint()
+        self.refiner.load()
+        # A cold model load may outlast the first prefix. Re-read the live clock
+        # before choosing a row, rather than spending time on an expired line.
+        index=self.choose(result,upcoming_only)
+        if index is None:return False
+        self.started=True;context=self.context(result['lines'],index);key=self.key(context)
+        self.attempted.add(key);a=max(0,context['start']-.25);b=min(len(self.samples)/16000,context['end']+.25)
+        began=time.monotonic()
+        try:anchors=self.refiner.line(self.samples[int(a*16000):int(b*16000)],context,a)
+        except (ValueError,RuntimeError):self.failures+=1;return True
+        self.last_cost=time.monotonic()-began
+        self.refiner.observe_seconds(b-a,self.last_cost)
+        if anchors:self.accepted[key]={**context,'words':interpolate(context,anchors)}
+        return True
+
+    def finish(self,result,publish):
+        while self.step(result):publish(self.overlay(result))
+        if self.disabled:return {**self.overlay(result),'qualityComplete':False,'refinementError':self.error}
+        self.started=True
+        return self.overlay(result,complete=True)

@@ -172,7 +172,7 @@ class YandexSource:
 
 
 class TrackProcessor:
-    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.):
+    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.,incremental_refinement=False):
         self.root = Path(root)
         self.progress=progress
         self.retry_allowed=retry_allowed
@@ -180,6 +180,7 @@ class TrackProcessor:
         self.refinement_enabled=refinement_enabled
         self.background=background
         self.playback=playback
+        self.incremental_refinement=incremental_refinement
         self.resources=resources if resources is not None else {}
         if "source" not in self.resources:self.resources["source"]=YandexSource(root,progress)
         self.source = self.resources["source"]
@@ -239,6 +240,18 @@ class TrackProcessor:
         self.progress("model")
         phonetic = language == "de" and bool(lines)
         if not phonetic:self.ensure_aligner()
+        session=None
+        if self.refinement_enabled and self.incremental_refinement and language=='ru':
+            from acoustic_refinement import AcousticRefiner,RefinementSession
+            if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
+            session=RefinementSession(self.resources['refiner'],samples,self.playback,self.checkpoint)
+        def deliver(partial):
+            publish(session.overlay(partial) if session else partial)
+            if session and self.retry_allowed():
+                try:
+                    if session.step(partial,upcoming_only=True):publish(session.overlay(partial))
+                except (ValueError,RuntimeError,OSError) as error:
+                    session.disabled=True;session.error=type(error).__name__
         if lines:
             # Keep working memory bounded: align complete source lines in windows of at most 30 seconds.
             output = []
@@ -249,7 +262,7 @@ class TrackProcessor:
             published = False
             def emit():
                 grid = [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)]
-                publish({"lines":grid,"coverage":len(accepted)/len(lines),"language":language,"alignment":"torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(grid)})
+                deliver({"lines":grid,"coverage":len(accepted)/len(lines),"language":language,"alignment":"torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(grid)})
             for index, line in enumerate(lines):
                 self.progress("align")
                 start, end = max(0, line["start"]-.25), min(len(samples)/16000, line["end"]+.25)
@@ -305,7 +318,7 @@ class TrackProcessor:
             self.progress("align")
             from streaming_plain import align_plain
             def prefix_ready(prefix):
-                publish({"lines":prefix,"growingGrid":True,"coverage":None,"language":language,"alignment":"stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(prefix)})
+                deliver({"lines":prefix,"growingGrid":True,"coverage":None,"language":language,"alignment":"stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(prefix)})
             result, prefixes = align_plain(self.aligner.model,samples,plain,language,prefix_ready,self.checkpoint)
             output = []
             for segment in result.to_dict()["segments"]:
@@ -325,13 +338,13 @@ class TrackProcessor:
                 "wordPolicy":WORD_POLICY, "growingGrid":not bool(lines), "wordStats":statistics(output),
                 "retryStats":{"attempts":retries if lines else 0,"audioSeconds":round(retry_seconds,3) if lines else 0,"recoveredWords":recovered if lines else 0,"failures":retry_failures if lines else 0}}
         if self.refinement_enabled and language=='ru':
-            publish(final)
+            publish(session.overlay(final) if session else final)
             self.background()
             self.progress('refine')
             from acoustic_refinement import AcousticRefiner
             if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
-            try:return self.resources['refiner'].refine(samples,final,publish,self.checkpoint,self.playback)
+            try:return session.finish(final,publish) if session else self.resources['refiner'].refine(samples,final,publish,self.checkpoint,self.playback)
             except (ValueError,RuntimeError,OSError) as error:
                 # A failed optional model load cannot discard usable first rows.
-                return {**final,'qualityComplete':False,'refinementError':type(error).__name__}
+                return {**(session.overlay(final) if session else final),'qualityComplete':False,'refinementError':type(error).__name__}
         return final

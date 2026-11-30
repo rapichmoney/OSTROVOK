@@ -20,7 +20,7 @@ import base64
 import heapq
 from concurrent.futures import ThreadPoolExecutor
 from cooperative_worker import CooperativeGate
-from acoustic_refinement import QUALITY_POLICY
+from acoustic_refinement import QUALITY_POLICY,REFINEMENT_SCHEDULER
 
 SCHEDULER_REVISION="cooperative-rows-v1"
 
@@ -207,7 +207,7 @@ def worker(stop_event=None):
         try:
             with gate.acquire(2 if refresh else 0) as permit:
                 task=TrackProcessor(ROOT,progress,retry_allowed=lambda:JOBS.empty() and not gate.has_fresh_waiter(),
-                    resources=resources,checkpoint=permit.checkpoint,refinement_enabled=refinement_enabled(),background=permit.background,playback=lambda:playback_position(key))
+                    resources=resources,checkpoint=permit.checkpoint,refinement_enabled=refinement_enabled(),background=permit.background,playback=lambda:playback_position(key),incremental_refinement=True)
                 process_job(task,key,track,refresh,checkpoint=permit.checkpoint,managed=True)
         finally:
             with ENQUEUE:
@@ -249,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/health":
             return self.reply(404, {"error": "not-found"})
-        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "wordPolicy":WORD_POLICY,"scheduler":SCHEDULER_REVISION,"qualityPolicy":QUALITY_POLICY,"refinementEnabled":refinement_enabled(), "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
+        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "wordPolicy":WORD_POLICY,"scheduler":SCHEDULER_REVISION,"refinementScheduler":REFINEMENT_SCHEDULER,"qualityPolicy":QUALITY_POLICY,"refinementEnabled":refinement_enabled(), "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
     def do_POST(self):
         self.connection.settimeout(10)
         path = urlsplit(self.path)
