@@ -128,5 +128,34 @@ class AcousticRefinement(unittest.TestCase):
         self.assertLess(order.index('published'),order.index('background'))
         self.assertLess(order.index('background'),order.index('quality'))
 
+    def test_complete_refined_row_skips_overwritten_baseline_and_keeps_final_words(self):
+        class LongerSamples(self.Samples):
+            def __len__(self):return 480000
+        rows=[{**self.row,'start':float(start),'end':float(start+2)} for start in (0,10,20)]
+        final=[];calls=[]
+        for reuse in (False,True):
+            refiner=AcousticRefiner(Path('.'));baseline=[]
+            refiner.seconds_per_audio=.1
+            def acoustic(samples,line,offset):
+                return [{'seconds':line['start']+.2,'endSeconds':line['start']+.6,'start':0,'length':4},
+                    {'seconds':line['start']+.7,'endSeconds':line['start']+1.,'start':5,'length':3}]
+            processor=TrackProcessor('.',resources={'refiner':refiner},refinement_enabled=True,incremental_refinement=True,reuse_refined_rows=reuse,playback=lambda:15.)
+            processor.source=SimpleNamespace(fetch=lambda unused:(LongerSamples(),rows,'','ru'))
+            processor.aligner=SimpleNamespace(align=lambda samples,source,*args:baseline.append(source[0]['start']) or source)
+            with patch.object(refiner,'load'),patch.object(refiner,'line',side_effect=acoustic):final.append(processor.resolve({}))
+            calls.append(baseline)
+        self.assertEqual(final[0]['lines'],final[1]['lines'])
+        self.assertEqual(calls,[[0.,10.,20.],[0.,10.]])
+
+    def test_partial_or_different_context_never_skips_baseline_fallback(self):
+        session=RefinementSession(AcousticRefiner(Path('.')),self.Samples())
+        key=session.key(self.row)
+        session.accepted[key]={**self.row,'words':self.row['words'][:1]}
+        self.assertIsNone(session.reusable_row([self.row],0))
+        session.accepted[key]={**self.row,'words':[{**word,'estimated':True} for word in self.row['words']]}
+        self.assertIsNone(session.reusable_row([self.row],0))
+        session.accepted[key]=self.row
+        self.assertIsNone(session.reusable_row([{**self.row,'end':4.}],0))
+
 
 if __name__=='__main__':unittest.main()

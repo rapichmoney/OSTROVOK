@@ -2,7 +2,7 @@
 import re
 import time
 from alignment import configure_threads
-from word_policy import accepted_words,interpolate,statistics
+from word_policy import accepted_words,interpolate,statistics,missing_words
 
 QUALITY_POLICY='ru-ctc-refinement-v1'
 REFINEMENT_SCHEDULER='incremental-rows-v1'
@@ -62,6 +62,12 @@ class RefinementSession:
 
     @staticmethod
     def key(line):return line['start'],line['end'],line['text']
+
+    def reusable_row(self,rows,index):
+        row=self.accepted.get(self.key(self.context(rows,index)))
+        if row and row.get('words') and not any(word.get('estimated') for word in row['words']) and not missing_words(row,row['words']):
+            return row
+        return None
 
     def overlay(self,result,complete=False):
         if not self.started:return result

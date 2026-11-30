@@ -22,6 +22,7 @@ internal static class SelfTests
             NotificationTests.Run(Check);
             DeviceIdentityTests.Run(root,Check,args);
             PendingWordTimingsTests.Run(Check);
+            KaraokeDrawingTests.Run(Check);
             await WordTimingClientTests.RunAsync(root,Check);
             await ArtworkTests.RunAsync(Check);
             Check("VPN detection recognizes routed clients and excludes ordinary LAN and Teredo",VpnConnections.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Tunnel,"sing-tun Tunnel")&&VpnConnections.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,"WireGuard Tunnel")&&!VpnConnections.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Ethernet,"Realtek Gaming GbE")&&!VpnConnections.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Tunnel,"Teredo Tunneling"));

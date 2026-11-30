@@ -172,7 +172,7 @@ class YandexSource:
 
 
 class TrackProcessor:
-    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.,incremental_refinement=False):
+    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.,incremental_refinement=False,reuse_refined_rows=True):
         self.root = Path(root)
         self.progress=progress
         self.retry_allowed=retry_allowed
@@ -181,6 +181,7 @@ class TrackProcessor:
         self.background=background
         self.playback=playback
         self.incremental_refinement=incremental_refinement
+        self.reuse_refined_rows=reuse_refined_rows
         self.resources=resources if resources is not None else {}
         if "source" not in self.resources:self.resources["source"]=YandexSource(root,progress)
         self.source = self.resources["source"]
@@ -264,6 +265,14 @@ class TrackProcessor:
                 grid = [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)]
                 deliver({"lines":grid,"coverage":len(accepted)/len(lines),"language":language,"alignment":"torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(grid)})
             for index, line in enumerate(lines):
+                ready=session.reusable_row(lines,index) if session and self.reuse_refined_rows else None
+                if ready is not None:
+                    # The final acoustic overlay already owns every word of this
+                    # exact source row. A baseline pass would be overwritten.
+                    accepted[index]=ready;original_anchors[index]=ready['words']
+                    if (index+1)%2==0:emit()
+                    self.checkpoint()
+                    continue
                 self.progress("align")
                 start, end = max(0, line["start"]-.25), min(len(samples)/16000, line["end"]+.25)
                 if end-start > 30:

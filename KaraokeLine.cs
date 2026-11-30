@@ -11,11 +11,17 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
 {
     private FormattedText? formatted;
     private FormattedText? mutedText,darkText;
+    private DrawingGroup? readDrawing,mutedDrawing,darkDrawing;
     private static readonly Brush upcomingInk=new SolidColorBrush(Color.FromRgb(133,141,150));
     private static readonly Brush markerInk=new SolidColorBrush(Color.FromRgb(20,22,25));
     private Match[] words = [];
     private double measuredWidth, measuredDpi;
-    private string measuredKey = "";
+    private string measuredText = "";
+    private FontFamily? measuredFamily;
+    private double measuredFontSize;
+    private FontWeight measuredWeight;
+    private FontStyle measuredStyle;
+    private FontStretch measuredStretch;
     private bool readAlong;
     private int markerStart = -1;
     private int markerRevision;
@@ -85,10 +91,11 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
     {
         string text = source.Text;
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        string key = source.FontFamily.Source + source.FontSize + source.FontWeight + text;
-        if (formatted == null || measuredWidth != ActualWidth || measuredDpi != dpi || measuredKey != key)
+        if (formatted == null || measuredWidth != ActualWidth || measuredDpi != dpi || measuredText != text ||
+            !Equals(measuredFamily,source.FontFamily)||measuredFontSize!=source.FontSize||measuredWeight!=source.FontWeight||measuredStyle!=source.FontStyle||measuredStretch!=source.FontStretch)
         {
-            measuredKey = key; measuredWidth = ActualWidth; measuredDpi = dpi; ResetMarker();highlights.Clear();
+            measuredText=text;measuredFamily=source.FontFamily;measuredFontSize=source.FontSize;measuredWeight=source.FontWeight;measuredStyle=source.FontStyle;measuredStretch=source.FontStretch;
+            measuredWidth = ActualWidth; measuredDpi = dpi; ResetMarker();highlights.Clear();readDrawing=mutedDrawing=darkDrawing=null;
             formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(source.FontFamily, source.FontStyle, source.FontWeight, source.FontStretch), source.FontSize, Brushes.White, dpi);
             formatted.MaxTextWidth = singleLine ? Math.Max(ActualWidth, formatted.WidthIncludingTrailingWhitespace + 1) : ActualWidth;
@@ -105,10 +112,10 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         double rows = singleLine ? 1 : Math.Max(1, Math.Round(source.ActualHeight / source.LineHeight));
         double firstBaseline = source.BaselineOffset - (rows - 1) * (singleLine ? 0 : source.LineHeight);
         var origin = new Point(0, firstBaseline - formatted.Baseline + (singleLine ? source.TranslatePoint(new Point(), this).Y : 0));
-        if(highlightOrigin!=origin){highlightOrigin=origin;highlights.Clear();}
+        if(highlightOrigin!=origin){highlightOrigin=origin;highlights.Clear();readDrawing=mutedDrawing=darkDrawing=null;}
         if (singleLine && ReadAlong)
         {
-            dc.DrawText(mutedText!,origin);
+            dc.DrawDrawing(mutedDrawing??=ShapeText(mutedText!,origin));
         }
         if (ReadAlong)
         {
@@ -175,7 +182,14 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
             var bounds = next.Bounds;
             if (!bounds.IsEmpty) clip.Children.Add(new RectangleGeometry(new Rect(bounds.X, bounds.Y, bounds.Width * (characters - complete), bounds.Height)));
         }
-        dc.PushClip(clip); dc.DrawText(formatted, origin); dc.Pop();
+        dc.PushClip(clip); dc.DrawDrawing(readDrawing??=ShapeText(formatted,origin)); dc.Pop();
+    }
+    private static DrawingGroup ShapeText(FormattedText text,Point origin)
+    {
+        var drawing=new DrawingGroup();
+        using(var dc=drawing.Open())dc.DrawText(text,origin);
+        if(drawing.CanFreeze)drawing.Freeze();
+        return drawing;
     }
     private Geometry? Highlight(Point origin,int start,int length)
     {
@@ -203,12 +217,12 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         double read=PlayedInk;
         var complete=words.LastOrDefault(word=>word.Index+word.Length<=read);
         int through=complete==null?0:complete.Index+complete.Length;
-        if(through>0&&Highlight(origin,0,through) is Geometry played){dc.PushClip(played);dc.DrawText(formatted!,origin);dc.Pop();}
+        if(through>0&&Highlight(origin,0,through) is Geometry played){dc.PushClip(played);dc.DrawDrawing(readDrawing??=ShapeText(formatted!,origin));dc.Pop();}
         var current=words.FirstOrDefault(word=>word.Index<read&&word.Index+word.Length>read);
         if(current==null||Highlight(origin,current.Index,current.Length) is not Geometry partial)return;
         var bounds=partial.Bounds;
         dc.PushClip(partial);dc.PushClip(new RectangleGeometry(new Rect(bounds.X,bounds.Y,bounds.Width*(read-current.Index)/current.Length,bounds.Height)));
-        dc.DrawText(formatted!,origin);dc.Pop();dc.Pop();
+        dc.DrawDrawing(readDrawing??=ShapeText(formatted!,origin));dc.Pop();dc.Pop();
     }
     private void DrawMarker(DrawingContext dc, Point origin)
     {
@@ -222,7 +236,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         // Keep intermediate animation frames visible instead of clipping them to the next word.
         dc.PushOpacity(alpha); dc.DrawRoundedRectangle(Brushes.WhiteSmoke, null, marker, 3, 3);
         dc.PushClip(new RectangleGeometry(marker, 3, 3));
-        dc.DrawText(darkText!,origin);
+        dc.DrawDrawing(darkDrawing??=ShapeText(darkText!,origin));
         dc.Pop(); dc.Pop();
     }
 }
