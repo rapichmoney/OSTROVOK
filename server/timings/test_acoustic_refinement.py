@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
-from acoustic_refinement import AcousticRefiner,RefinementSession,QUALITY_POLICY
+from acoustic_refinement import AcousticRefiner,RefinementSession,RefinementContinuation,QUALITY_POLICY
 from provider import TrackProcessor
 
 
@@ -156,6 +156,27 @@ class AcousticRefinement(unittest.TestCase):
         self.assertIsNone(session.reusable_row([self.row],0))
         session.accepted[key]=self.row
         self.assertIsNone(session.reusable_row([{**self.row,'end':4.}],0))
+
+    def test_deferred_first_pass_attempts_one_early_row_then_preserves_all_final_words(self):
+        class LongerSamples(self.Samples):
+            def __len__(self):return 960000
+        rows=[{**self.row,'start':float(start),'end':float(start+2)} for start in range(0,40,4)]
+        finals=[];early=[]
+        for limit in (None,1):
+            refiner=AcousticRefiner(Path('.'));calls=[]
+            def acoustic(samples,row,offset):
+                calls.append(row['start'])
+                return [{'seconds':row['start']+.2,'endSeconds':row['start']+.6,'start':0,'length':4}]
+            processor=TrackProcessor('.',resources={'refiner':refiner},refinement_enabled=True,incremental_refinement=True,defer_refinement=True,early_refinement_limit=limit)
+            processor.source=SimpleNamespace(fetch=lambda unused:(LongerSamples(),rows,'','ru'))
+            processor.aligner=SimpleNamespace(align=lambda samples,source,*args:source)
+            with patch.object(refiner,'load'),patch.object(refiner,'line',side_effect=acoustic):
+                result=processor.resolve({});early.append(len(calls))
+                while isinstance(result,RefinementContinuation):result=result.advance()
+            finals.append(result)
+        self.assertGreater(early[0],1);self.assertEqual(early[1],1)
+        self.assertEqual(finals[0]['lines'],finals[1]['lines'])
+        self.assertEqual(finals[0]['wordStats'],finals[1]['wordStats'])
 
 
 if __name__=='__main__':unittest.main()

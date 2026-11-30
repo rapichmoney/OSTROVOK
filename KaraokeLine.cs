@@ -12,6 +12,8 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
     private FormattedText? formatted;
     private FormattedText? mutedText,darkText;
     private DrawingGroup? readDrawing,mutedDrawing,darkDrawing;
+    private int progressCharacter=-1;
+    private Geometry? progressComplete,progressNext;
     private static readonly Brush upcomingInk=new SolidColorBrush(Color.FromRgb(133,141,150));
     private static readonly Brush markerInk=new SolidColorBrush(Color.FromRgb(20,22,25));
     private Match[] words = [];
@@ -95,7 +97,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
             !Equals(measuredFamily,source.FontFamily)||measuredFontSize!=source.FontSize||measuredWeight!=source.FontWeight||measuredStyle!=source.FontStyle||measuredStretch!=source.FontStretch)
         {
             measuredText=text;measuredFamily=source.FontFamily;measuredFontSize=source.FontSize;measuredWeight=source.FontWeight;measuredStyle=source.FontStyle;measuredStretch=source.FontStretch;
-            measuredWidth = ActualWidth; measuredDpi = dpi; ResetMarker();highlights.Clear();readDrawing=mutedDrawing=darkDrawing=null;
+            measuredWidth = ActualWidth; measuredDpi = dpi; ResetMarker();highlights.Clear();readDrawing=mutedDrawing=darkDrawing=null;progressCharacter=-1;
             formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(source.FontFamily, source.FontStyle, source.FontWeight, source.FontStretch), source.FontSize, Brushes.White, dpi);
             formatted.MaxTextWidth = singleLine ? Math.Max(ActualWidth, formatted.WidthIncludingTrailingWhitespace + 1) : ActualWidth;
@@ -112,7 +114,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         double rows = singleLine ? 1 : Math.Max(1, Math.Round(source.ActualHeight / source.LineHeight));
         double firstBaseline = source.BaselineOffset - (rows - 1) * (singleLine ? 0 : source.LineHeight);
         var origin = new Point(0, firstBaseline - formatted.Baseline + (singleLine ? source.TranslatePoint(new Point(), this).Y : 0));
-        if(highlightOrigin!=origin){highlightOrigin=origin;highlights.Clear();readDrawing=mutedDrawing=darkDrawing=null;}
+        if(highlightOrigin!=origin){highlightOrigin=origin;highlights.Clear();readDrawing=mutedDrawing=darkDrawing=null;progressCharacter=-1;}
         if (singleLine && ReadAlong)
         {
             dc.DrawDrawing(mutedDrawing??=ShapeText(mutedText!,origin));
@@ -175,9 +177,18 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
             return;
         }
         int complete = Math.Clamp((int)characters, 0, text.Length);
+        if(progressCharacter!=complete)
+        {
+            progressComplete=complete>0?formatted.BuildHighlightGeometry(origin,0,complete):null;
+            progressNext=complete<text.Length?formatted.BuildHighlightGeometry(origin,complete,1):null;
+            if(progressComplete?.CanFreeze==true)progressComplete.Freeze();
+            if(progressNext?.CanFreeze==true)progressNext.Freeze();
+            GeometryBuildCount+=(progressComplete!=null?1:0)+(progressNext!=null?1:0);
+            progressCharacter=complete;
+        }
         var clip = new GeometryGroup();
-        if (complete > 0 && formatted.BuildHighlightGeometry(origin, 0, complete) is Geometry filled) clip.Children.Add(filled);
-        if (complete < text.Length && formatted.BuildHighlightGeometry(origin, complete, 1) is Geometry next)
+        if (progressComplete is Geometry filled) clip.Children.Add(filled);
+        if (progressNext is Geometry next)
         {
             var bounds = next.Bounds;
             if (!bounds.IsEmpty) clip.Children.Add(new RectangleGeometry(new Rect(bounds.X, bounds.Y, bounds.Width * (characters - complete), bounds.Height)));

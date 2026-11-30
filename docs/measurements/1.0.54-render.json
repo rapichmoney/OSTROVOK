@@ -1,0 +1,138 @@
+{
+  "scope": "KaraokeLine fixed ordinary-fill position, warmed OnRender, A/B/B/A; not application FPS",
+  "rendersPerRun": 4000,
+  "runs": [
+    {
+      "variant": "before",
+      "results": [
+        {
+          "compact": false,
+          "count": 4000,
+          "bytes": 98208000,
+          "bytesPerRender": 24552,
+          "milliseconds": 1737.0527,
+          "microsecondsPerRender": 434.263175,
+          "geometry": 0
+        },
+        {
+          "compact": true,
+          "count": 4000,
+          "bytes": 62624000,
+          "bytesPerRender": 15656,
+          "milliseconds": 593.0739,
+          "microsecondsPerRender": 148.268475,
+          "geometry": 0
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "results": [
+        {
+          "compact": false,
+          "count": 4000,
+          "bytes": 14272000,
+          "bytesPerRender": 3568,
+          "milliseconds": 61.371,
+          "microsecondsPerRender": 15.34275,
+          "geometry": 2
+        },
+        {
+          "compact": true,
+          "count": 4000,
+          "bytes": 14272000,
+          "bytesPerRender": 3568,
+          "milliseconds": 63.9598,
+          "microsecondsPerRender": 15.98995,
+          "geometry": 2
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "results": [
+        {
+          "compact": false,
+          "count": 4000,
+          "bytes": 14272000,
+          "bytesPerRender": 3568,
+          "milliseconds": 50.1032,
+          "microsecondsPerRender": 12.5258,
+          "geometry": 2
+        },
+        {
+          "compact": true,
+          "count": 4000,
+          "bytes": 14272000,
+          "bytesPerRender": 3568,
+          "milliseconds": 46.2876,
+          "microsecondsPerRender": 11.5719,
+          "geometry": 2
+        }
+      ]
+    },
+    {
+      "variant": "before",
+      "results": [
+        {
+          "compact": false,
+          "count": 4000,
+          "bytes": 98208000,
+          "bytesPerRender": 24552,
+          "milliseconds": 1613.554,
+          "microsecondsPerRender": 403.3885,
+          "geometry": 0
+        },
+        {
+          "compact": true,
+          "count": 4000,
+          "bytes": 62624000,
+          "bytesPerRender": 15656,
+          "milliseconds": 626.1861,
+          "microsecondsPerRender": 156.546525,
+          "geometry": 0
+        }
+      ]
+    }
+  ],
+  "summary": [
+    {
+      "compact": false,
+      "before": {
+        "microsecondsPerRender": 418.82583750000003,
+        "bytesPerRender": 24552
+      },
+      "after": {
+        "microsecondsPerRender": 13.934275,
+        "bytesPerRender": 3568
+      }
+    },
+    {
+      "compact": true,
+      "before": {
+        "microsecondsPerRender": 152.4075,
+        "bytesPerRender": 15656
+      },
+      "after": {
+        "microsecondsPerRender": 13.780925,
+        "bytesPerRender": 3568
+      }
+    }
+  ],
+  "pixelChecks": [
+    {
+      "compact": false,
+      "pixelIdentical": true,
+      "nonempty": true,
+      "beforePNG_SHA256": "71cdea2d0191e82a0499cda765ec5470a96aa5321ac2f00247d6b03bb54ec5e8",
+      "afterPNG_SHA256": "71cdea2d0191e82a0499cda765ec5470a96aa5321ac2f00247d6b03bb54ec5e8"
+    },
+    {
+      "compact": true,
+      "pixelIdentical": true,
+      "nonempty": true,
+      "beforePNG_SHA256": "6fb0acd387569b98d224a378aff0dde211e3f92c551b060083a02f027e6923d3",
+      "afterPNG_SHA256": "6fb0acd387569b98d224a378aff0dde211e3f92c551b060083a02f027e6923d3"
+    }
+  ]
+}

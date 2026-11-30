@@ -36,6 +36,13 @@ internal static class KaraokeDrawingTests
                 line.ReadAlong=false;line.Progress=.5;
                 using(var dc=output.Open())draw(dc);
                 check("ordinary lyric fill retains a visible cached text layer",Pixels(output,(int)panel.Width).Any(value=>value!=0),"");
+                geometry=line.GeometryBuildCount;before=GC.GetAllocatedBytesForCurrentThread();
+                for(int i=0;i<100;i++){line.Progress=.5+(i%2)*.001;using var dc=output.Open();draw(dc);}
+                bytes=GC.GetAllocatedBytesForCurrentThread()-before;
+                check("ordinary fill reuses only the current character geometry in "+(compact?"compact":"expanded")+" frames",bytes<1_200_000&&line.GeometryBuildCount==geometry,$"bytes={bytes}, renders=100");
+                old=Pixels(output,(int)panel.Width);line.Progress=.8;
+                using(var dc=output.Open())draw(dc);
+                check("ordinary fill advances its mask when another character starts",line.GeometryBuildCount>geometry&&!old.AsSpan().SequenceEqual(Pixels(output,(int)panel.Width)),"");
             }
         }
         finally{Motion.Reduced=reduced;}

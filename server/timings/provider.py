@@ -18,6 +18,9 @@ class SourceUnavailable(Exception):
 _language_identifier = None
 
 
+def has_lyric_words(text):return any(character.isalnum() for character in text)
+
+
 def lyric_language(text, classifier=None):
     global _language_identifier
     if classifier is None:
@@ -69,7 +72,8 @@ def fallback_lyrics(track, duration, checkpoint=lambda:None):
                 synced=candidate.get("syncedLyrics") or "";plain=candidate.get("plainLyrics") or ""
                 if not isinstance(synced,str) or not isinstance(plain,str) or len(synced)+len(plain)>200000:continue
                 lines=parse_lrc(synced,duration)
-                if lines or plain.strip():return lines,plain.strip()
+                if lines and any(has_lyric_words(line['text']) for line in lines):return lines,plain.strip()
+                if has_lyric_words(plain):return [],plain.strip()
         except (URLError,TimeoutError,ValueError,OSError):
             continue
         finally:checkpoint()
@@ -128,6 +132,7 @@ class YandexSource:
             lyric_content=""
         checkpoint()
         lines = parse_lrc(lyric_content, duration)
+        if lines and not any(has_lyric_words(line['text']) for line in lines):lines=[]
         plain = ""
         if not lines:
             try:
@@ -137,8 +142,11 @@ class YandexSource:
             except NotFoundError:
                 plain=""
             checkpoint()
-            if not plain:lines,plain=fallback_lyrics(requested,duration,checkpoint)
-            if not lines and not plain:raise SourceUnavailable("lyrics-unavailable")
+            if not has_lyric_words(plain):lines,plain=fallback_lyrics(requested,duration,checkpoint)
+            if not lines and not has_lyric_words(plain):raise SourceUnavailable("lyrics-unavailable")
+        text = " ".join(line["text"] for line in lines) if lines else plain
+        if not has_lyric_words(text):raise SourceUnavailable('lyrics-unavailable')
+        language = lyric_language(text)
         self.progress("audio")
         infos = track.get_download_info(timeout=15)
         checkpoint()
@@ -166,13 +174,11 @@ class YandexSource:
         if abs(len(samples)/16000 - duration) > 1.0:
             raise SourceUnavailable("incomplete-recording")
         checkpoint()
-        text = " ".join(line["text"] for line in lines) if lines else plain
-        language = lyric_language(text)
         return samples, lines, plain, language
 
 
 class TrackProcessor:
-    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.,incremental_refinement=False,reuse_refined_rows=True,defer_refinement=False):
+    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.,incremental_refinement=False,reuse_refined_rows=True,defer_refinement=False,early_refinement_limit=1):
         self.root = Path(root)
         self.progress=progress
         self.retry_allowed=retry_allowed
@@ -183,6 +189,7 @@ class TrackProcessor:
         self.incremental_refinement=incremental_refinement
         self.reuse_refined_rows=reuse_refined_rows
         self.defer_refinement=defer_refinement
+        self.early_refinement_limit=early_refinement_limit
         self.resources=resources if resources is not None else {}
         if "source" not in self.resources:self.resources["source"]=YandexSource(root,progress)
         self.source = self.resources["source"]
@@ -249,7 +256,8 @@ class TrackProcessor:
             session=RefinementSession(self.resources['refiner'],samples,self.playback,self.checkpoint)
         def deliver(partial):
             publish(session.overlay(partial) if session else partial)
-            if session and self.retry_allowed():
+            early_allowed=not self.defer_refinement or self.early_refinement_limit is None or session is not None and len(session.attempted)<self.early_refinement_limit
+            if session and early_allowed and self.retry_allowed():
                 try:
                     if session.step(partial,upcoming_only=True):publish(session.overlay(partial))
                 except (ValueError,RuntimeError,OSError) as error:
