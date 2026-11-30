@@ -172,7 +172,7 @@ class YandexSource:
 
 
 class TrackProcessor:
-    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.,incremental_refinement=False,reuse_refined_rows=True):
+    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.,incremental_refinement=False,reuse_refined_rows=True,defer_refinement=False):
         self.root = Path(root)
         self.progress=progress
         self.retry_allowed=retry_allowed
@@ -182,6 +182,7 @@ class TrackProcessor:
         self.playback=playback
         self.incremental_refinement=incremental_refinement
         self.reuse_refined_rows=reuse_refined_rows
+        self.defer_refinement=defer_refinement
         self.resources=resources if resources is not None else {}
         if "source" not in self.resources:self.resources["source"]=YandexSource(root,progress)
         self.source = self.resources["source"]
@@ -348,6 +349,11 @@ class TrackProcessor:
                 "retryStats":{"attempts":retries if lines else 0,"audioSeconds":round(retry_seconds,3) if lines else 0,"recoveredWords":recovered if lines else 0,"failures":retry_failures if lines else 0}}
         if self.refinement_enabled and language=='ru':
             publish(session.overlay(final) if session else final)
+            if self.defer_refinement:
+                from acoustic_refinement import AcousticRefiner,RefinementSession,RefinementContinuation
+                if session and session.disabled:return {**session.overlay(final),'qualityComplete':False,'refinementError':session.error}
+                if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
+                return RefinementContinuation(session or RefinementSession(self.resources['refiner'],samples),final)
             self.background()
             self.progress('refine')
             from acoustic_refinement import AcousticRefiner
@@ -357,3 +363,16 @@ class TrackProcessor:
                 # A failed optional model load cannot discard usable first rows.
                 return {**(session.overlay(final) if session else final),'qualityComplete':False,'refinementError':type(error).__name__}
         return final
+
+    def restore_refinement(self,track,state):
+        from acoustic_refinement import AcousticRefiner,RefinementContinuation
+        result=state['result']
+        fetcher=getattr(self.source,'fetch_checkpointed',None)
+        samples,lines,plain,language=fetcher(track,self.checkpoint) if fetcher else self.source.fetch(track)
+        source_text=' '.join(line['text'] for line in lines) if lines else plain
+        old_text=' '.join(line['text'] for line in result['lines'])
+        tokens=lambda text:[normalized(token) for token in re.findall(r'\S+',text) if normalized(token)]
+        if language!=result['language'] or tokens(source_text)!=tokens(old_text):raise SourceUnavailable('checkpoint-source-changed')
+        if lines and [(line['start'],line['text'].strip()) for line in lines]!=[(line['start'],line['text'].strip()) for line in result['lines']]:raise SourceUnavailable('checkpoint-grid-changed')
+        if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
+        return RefinementContinuation.restore(self.resources['refiner'],samples,state)

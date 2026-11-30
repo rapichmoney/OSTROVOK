@@ -114,3 +114,32 @@ class RefinementSession:
         if self.disabled:return {**self.overlay(result),'qualityComplete':False,'refinementError':self.error}
         self.started=True
         return self.overlay(result,complete=True)
+
+
+class RefinementContinuation:
+    """One acoustic row per dispatch; the executor is released between rows."""
+    def __init__(self,session,result):self.session=session;self.result=result
+
+    def snapshot(self):return self.session.overlay(self.result)
+
+    def advance(self,checkpoint=lambda:None,playback=lambda:0.):
+        self.session.checkpoint=checkpoint;self.session.playback=playback
+        try:
+            if self.session.step(self.result) and self.session.choose(self.result,False) is not None:return self
+            if self.session.disabled:return {**self.snapshot(),'qualityComplete':False,'refinementError':self.session.error}
+            self.session.started=True
+            return self.session.overlay(self.result,complete=True)
+        except (ValueError,RuntimeError,OSError) as error:
+            return {**self.snapshot(),'qualityComplete':False,'refinementError':type(error).__name__}
+
+    def export(self):
+        return {'result':self.result,'accepted':list(self.session.accepted.values()),'attempted':[list(key) for key in self.session.attempted],
+            'failures':self.session.failures,'started':self.session.started,'disabled':self.session.disabled,'error':self.session.error}
+
+    @classmethod
+    def restore(cls,refiner,samples,state):
+        session=RefinementSession(refiner,samples)
+        session.accepted={session.key(row):row for row in state['accepted']}
+        session.attempted={tuple(key) for key in state['attempted']}
+        session.failures=state['failures'];session.started=state['started'];session.disabled=state['disabled'];session.error=state['error']
+        return cls(session,state['result'])

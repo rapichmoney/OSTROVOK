@@ -20,9 +20,10 @@ import base64
 import heapq
 from concurrent.futures import ThreadPoolExecutor
 from cooperative_worker import CooperativeGate
-from acoustic_refinement import QUALITY_POLICY,REFINEMENT_SCHEDULER
+from acoustic_refinement import QUALITY_POLICY,REFINEMENT_SCHEDULER,RefinementContinuation
+from refinement_backlog import RefinementBacklog
 
-SCHEDULER_REVISION="cooperative-rows-v1"
+SCHEDULER_REVISION="cooperative-slices-v2"
 
 
 class ComputationQueue(queue.Queue):
@@ -83,6 +84,11 @@ def playback_position(key):
     return min(duration,position+(time.monotonic()-when if playing else 0))
 
 
+def live_playback_keys():
+    now=time.monotonic()
+    with ENQUEUE:return {key for key,(_,playing,when,_) in PLAYBACK.items() if playing and now-when<20}
+
+
 def key_for(track):
     return hashlib.sha256(canonical([MODEL_REVISION, track["provider"], track["id"], round(track["duration"], 2)]).encode()).hexdigest()
 
@@ -141,8 +147,9 @@ def wait_for_result(key, after, seconds):
         WAITERS.release()
 
 
-def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs:None, managed=False):
+def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs:None, managed=False,continuation=None,elapsed=0.,first_partial=None):
     """A cache upgrade leaves the last ready recording readable until success."""
+    deferred=False
     try:
         if not managed:STATE["running"]=True
         STATE["error"]=None
@@ -150,7 +157,7 @@ def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs
             with database() as db:
                 db.execute("UPDATE tracks SET status='running' WHERE key=?", (key,))
         before = time.monotonic()
-        last_published, first_partial = None, None
+        last_published = None
         def publish(partial):
             nonlocal last_published, first_partial
             if refresh and partial.get('qualityPolicy')!=QUALITY_POLICY:
@@ -159,12 +166,19 @@ def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs
             if last_published is not None and now-last_published < 1.5:
                 return
             if first_partial is None:
-                first_partial = round(now-before, 3)
+                first_partial = round(elapsed+now-before, 3)
             last_published = now
             save_result(key, "ready" if refresh else "running", {**partial, "model": MODEL_REVISION, "track": track, "firstPartialSeconds": first_partial})
             checkpoint(delivered=True)
-        result = processor.resolve(track, publish)
-        result.update(model=MODEL_REVISION, track=track, computeSeconds=round(time.monotonic()-before, 3))
+        if continuation is not None:
+            if not isinstance(continuation,RefinementContinuation):continuation=processor.restore_refinement(track,continuation)
+            result=continuation.advance(checkpoint,processor.playback)
+        else:result = processor.resolve(track, publish)
+        duration=elapsed+time.monotonic()-before
+        if isinstance(result,RefinementContinuation):
+            publish(result.snapshot());deferred=True
+            return result,duration,first_partial
+        result.update(model=MODEL_REVISION, track=track, computeSeconds=round(duration, 3))
         if first_partial is not None:
             result["firstPartialSeconds"] = first_partial
         STATE["modelReady"] = processor.aligner is not None or processor.phonetic_model is not None
@@ -172,7 +186,11 @@ def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs
     except Exception as error:
         code = str(error) if isinstance(error, SourceUnavailable) else type(error).__name__
         STATE["error"] = code
-        if not refresh:
+        if continuation is not None:
+            old=snapshot(key)
+            if old and old['result']:
+                save_result(key,'ready',{**old['result'],'qualityComplete':False,'refinementError':code})
+        elif not refresh:
             save_result(key, "unavailable", {"reason": code, "track": track, "model": MODEL_REVISION})
         else:
             # Keep the previous words and add a cooldown for optional background retry.
@@ -180,8 +198,8 @@ def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs
                 db.execute("UPDATE tracks SET updated=? WHERE key=?", (time.time(),key))
     finally:
         if not managed:STATE["running"] = False
-        with ENQUEUE:
-            REFRESHING.discard(key)
+        if not deferred:
+            with ENQUEUE:REFRESHING.discard(key)
         with CHANGED:
             CHANGED.notify_all()
 
@@ -194,6 +212,20 @@ def worker(stop_event=None):
     resources={}
     gate=CooperativeGate()
     capacity=threading.BoundedSemaphore(4)
+    backlog=RefinementBacklog(DATA/'refinement')
+    with database() as db:
+        for key in backlog.keys():
+            row=db.execute('SELECT status,result FROM tracks WHERE key=?',(key,)).fetchone()
+            value=json.loads(row[1] or '{}') if row else {}
+            if row and row[0]=='ready' and value.get('qualityComplete') is True and value.get('model')==MODEL_REVISION and value.get('qualityPolicy')==QUALITY_POLICY and value.get('wordPolicy')==WORD_POLICY:
+                backlog.discard(key)
+            elif row:db.execute("UPDATE tracks SET status='running' WHERE key=? AND status='interrupted'",(key,))
+            else:
+                entry=backlog.read(key);work=RefinementContinuation.restore(None,None,entry['work'])
+                value={**work.snapshot(),'model':MODEL_REVISION,'track':entry['track'],'firstPartialSeconds':entry['firstPartial']}
+                db.execute("INSERT INTO tracks VALUES (?,'running',?,?)",(key,canonical(value),time.time()))
+    with ENQUEUE:REFRESHING.update(backlog.refreshing_keys())
+    STATE['pendingRefinements']=len(backlog);STATE['running']=bool(len(backlog))
     progress=lambda phase:STATE.update(phase=phase)
     processor = TrackProcessor(ROOT,progress,retry_allowed=lambda:JOBS.empty(),resources=resources)
     try:
@@ -203,29 +235,54 @@ def worker(stop_event=None):
     except Exception as error:
         STATE["error"]="warmup-"+type(error).__name__
     STATE["phase"]="idle"
-    def run(key,track,refresh):
+    def run(key,track,refresh,entry=None):
         try:
-            with gate.acquire(2 if refresh else 0) as permit:
+            priority=(1 if key in live_playback_keys() else 2) if entry else 2 if refresh else 0
+            with gate.acquire(priority) as permit:
                 task=TrackProcessor(ROOT,progress,retry_allowed=lambda:JOBS.empty() and not gate.has_fresh_waiter(),
-                    resources=resources,checkpoint=permit.checkpoint,refinement_enabled=refinement_enabled(),background=permit.background,playback=lambda:playback_position(key),incremental_refinement=True)
-                process_job(task,key,track,refresh,checkpoint=permit.checkpoint,managed=True)
+                    resources=resources,checkpoint=permit.checkpoint,refinement_enabled=refinement_enabled(),background=permit.background,playback=lambda:playback_position(key),incremental_refinement=True,defer_refinement=True)
+                if entry:progress('refine')
+                outcome=process_job(task,key,track,refresh,checkpoint=permit.checkpoint,managed=True,
+                    continuation=entry['work'] if entry else None,elapsed=entry['elapsed'] if entry else 0.,first_partial=entry['firstPartial'] if entry else None)
+                if outcome is not None:
+                    work,elapsed,first_partial=outcome
+                    backlog.put(key,track,refresh,work,elapsed,first_partial)
+                    with JOBS.not_empty:JOBS.not_empty.notify_all()
+                else:
+                    current=snapshot(key)
+                    if not current or not current['result'] or not current['result'].get('refinementError'):backlog.discard(key)
+        except Exception as error:
+            STATE['error']='checkpoint-'+type(error).__name__
+            current=snapshot(key)
+            if current and current['result']:save_result(key,'ready',{**current['result'],'qualityComplete':False,'refinementError':STATE['error']})
         finally:
             with ENQUEUE:
                 STATE["activeJobs"]-=1
-                STATE["running"]=STATE["activeJobs"]>0
-            JOBS.task_done()
+                STATE['pendingRefinements']=len(backlog)
+                STATE['refinementResidentBytes']=backlog.resident_bytes()
+                STATE["running"]=STATE["activeJobs"]>0 or bool(len(backlog)) or not JOBS.empty()
+                if not STATE['running']:STATE['phase']='idle'
+            if entry is None:JOBS.task_done()
             capacity.release()
     with ThreadPoolExecutor(max_workers=4,thread_name_prefix="timing-request") as pool:
         while stop_event is None or not stop_event.is_set():
             if not capacity.acquire(timeout=.25):continue
-            try:key,track,refresh=JOBS.get(timeout=.25)
+            entry=None
+            try:key,track,refresh=JOBS.get_nowait()
             except queue.Empty:
-                capacity.release()
-                continue
+                live=live_playback_keys()
+                entry=backlog.take(lambda key:key in live)
+                if entry is not None:key,track,refresh=entry['key'],entry['track'],entry['refresh']
+                else:
+                    capacity.release()
+                    with JOBS.not_empty:
+                        if not JOBS._qsize() and not len(backlog):JOBS.not_empty.wait(.1)
+                    continue
             with ENQUEUE:
                 STATE["activeJobs"]+=1
+                STATE['pendingRefinements']=len(backlog)
                 STATE["running"]=True
-            pool.submit(run,key,track,refresh)
+            pool.submit(run,key,track,refresh,entry)
 
 
 class Handler(BaseHTTPRequestHandler):
