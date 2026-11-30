@@ -10,6 +10,52 @@ from yandex_transport import make_client
 
 
 class YandexTransport(unittest.TestCase):
+    def test_source_checkpoints_do_not_mix_recordings_with_a_shared_client(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from cooperative_worker import CooperativeGate
+        import threading
+        class Array:
+            def __init__(self,identity):self.identity=identity
+            def __len__(self):return 32000
+            def reshape(self,*args):return self
+            def astype(self,*args):return self
+            def __truediv__(self,*args):return self
+        class Frame:
+            def __init__(self,identity):self.identity=identity
+            def to_ndarray(self):return Array(self.identity)
+        class Resampler:
+            def __init__(self,**kwargs):pass
+            def resample(self,frame):return [frame] if frame else []
+        class Container:
+            def __init__(self,audio):self.identity=audio.read().decode()
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def decode(self,**kwargs):yield Frame(self.identity)
+        class NotFoundError(Exception):pass
+        class Track:
+            codec='mp3';preview=False;bitrate_in_kbps=128;duration_ms=2000
+            def __init__(self,identity):self.id=self.real_id=identity
+            def get_lyrics(self,**kwargs):return SimpleNamespace(download_url=self.id)
+            def get_download_info(self,**kwargs):return [self]
+            def download_bytes(self,**kwargs):return self.id.encode()
+        client=SimpleNamespace(tracks=lambda identity,**kwargs:[Track(identity)],
+            request=SimpleNamespace(retrieve=lambda identity,**kwargs:('[00:00.00]Song '+identity).encode()))
+        modules={'av':SimpleNamespace(open=Container,AudioResampler=Resampler),
+            'numpy':SimpleNamespace(concatenate=lambda arrays:arrays[0],float32=object()),
+            'yandex_music.exceptions':SimpleNamespace(NotFoundError=NotFoundError)}
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);(root/'data').mkdir();(root/'data/yandex-auth.json').write_text('{}')
+            source=YandexSource(root);gate=CooperativeGate();ready=threading.Barrier(2)
+            def recording(identity):
+                ready.wait(3)
+                with gate.acquire() as permit:
+                    return source.fetch_checkpointed({'id':identity,'duration':2},permit.checkpoint)
+            with patch.dict(sys.modules,modules),patch.object(source,'authorized_client',return_value=client),patch('provider.lyric_language',return_value='en'),ThreadPoolExecutor(2) as pool:
+                a=pool.submit(recording,'101');b=pool.submit(recording,'102')
+                first,second=a.result(3),b.result(3)
+            self.assertEqual((first[0].identity,first[1][0]['text']),('101','Song 101'))
+            self.assertEqual((second[0].identity,second[1][0]['text']),('102','Song 102'))
+
     def test_pool_preserves_sdk_request_options_and_closes_response(self):
         class Timeout(Exception):pass
         class RequestError(Exception):pass

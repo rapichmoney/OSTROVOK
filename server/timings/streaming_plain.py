@@ -36,7 +36,7 @@ class PlainPrefix:
         if changed:self.publish(list(self.output))
 
 
-def align_plain(model, samples, text, language, on_prefix):
+def align_plain(model, samples, text, language, on_prefix, on_checkpoint=lambda:None):
     # Reuse the library's tokenizer and inference; no ASR model or weights change.
     from stable_whisper.alignment import as_vanilla, get_alignment_tokenizer, get_whisper_alignment_func, AllOptions, SAMPLE_RATE, TOKENS_PER_SECOND, N_SAMPLES
     from stable_whisper.non_whisper.alignment import Aligner
@@ -53,6 +53,7 @@ def align_plain(model, samples, text, language, on_prefix):
             # the library result are exposed, never provisional attention scores.
             batch=[{"word":word.word,"start":word.start,"end":word.end,"probability":getattr(word,"probability",1)} for word in getattr(self,"_curr_words",[])]
             prefix.consume(batch)
+            on_checkpoint()
 
     aligner=PublishingAligner(inference_func=inference,decode=tokenizer.decode,encode=tokenizer.encode,
         split_words_by_space=language not in {"zh","ja","th","lo","my"},sample_rate=SAMPLE_RATE,

@@ -112,7 +112,7 @@ class AlignmentContract(unittest.TestCase):
         processor.aligner=SimpleNamespace(model=model)
         from unittest.mock import patch
         fragments=[]
-        with patch("streaming_plain.align_plain",side_effect=lambda model,samples,plain,language,publish:(model.align(),[])):
+        with patch("streaming_plain.align_plain",side_effect=lambda model,samples,plain,language,publish,checkpoint:(model.align(),[])):
             result=processor.resolve(self.track,fragments.append)
         self.assertEqual(fragments,[])
         self.assertEqual(result["lines"][0]["words"][0]["seconds"],0)

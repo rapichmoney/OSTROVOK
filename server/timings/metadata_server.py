@@ -18,6 +18,10 @@ from word_policy import WORD_POLICY
 from device_auth import DeviceRegistry, AccessDenied
 import base64
 import heapq
+from concurrent.futures import ThreadPoolExecutor
+from cooperative_worker import CooperativeGate
+
+SCHEDULER_REVISION="cooperative-rows-v1"
 
 
 class ComputationQueue(queue.Queue):
@@ -34,7 +38,7 @@ DEVICES = DeviceRegistry(DATA)
 JOBS = ComputationQueue(maxsize=4)
 ENQUEUE = threading.Lock()
 REFRESHING = set()
-STATE = {"running": False, "modelReady": False, "error": None}
+STATE = {"running": False, "modelReady": False, "error": None, "activeJobs":0}
 CHANGED = threading.Condition()
 WAITERS = threading.BoundedSemaphore(32)
 
@@ -112,10 +116,11 @@ def wait_for_result(key, after, seconds):
         WAITERS.release()
 
 
-def process_job(processor, key, track, refresh=False):
+def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs:None, managed=False):
     """A cache upgrade leaves the last ready recording readable until success."""
     try:
-        STATE.update(running=True, error=None)
+        if not managed:STATE["running"]=True
+        STATE["error"]=None
         if not refresh:
             with database() as db:
                 db.execute("UPDATE tracks SET status='running' WHERE key=?", (key,))
@@ -132,6 +137,7 @@ def process_job(processor, key, track, refresh=False):
                 first_partial = round(now-before, 3)
             last_published = now
             save_result(key, "running", {**partial, "model": MODEL_REVISION, "track": track, "firstPartialSeconds": first_partial})
+            checkpoint(delivered=True)
         result = processor.resolve(track, publish)
         result.update(model=MODEL_REVISION, track=track, computeSeconds=round(time.monotonic()-before, 3))
         if first_partial is not None:
@@ -148,19 +154,23 @@ def process_job(processor, key, track, refresh=False):
             with database() as db:
                 db.execute("UPDATE tracks SET updated=? WHERE key=?", (time.time(),key))
     finally:
-        STATE["running"] = False
+        if not managed:STATE["running"] = False
         with ENQUEUE:
             REFRESHING.discard(key)
         with CHANGED:
             CHANGED.notify_all()
 
 
-def worker():
+def worker(stop_event=None):
     if os.name == "nt":
         import ctypes
         kernel = ctypes.windll.kernel32
         kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x4000)
-    processor = TrackProcessor(ROOT,lambda phase:STATE.update(phase=phase),retry_allowed=lambda:JOBS.empty())
+    resources={}
+    gate=CooperativeGate()
+    capacity=threading.BoundedSemaphore(4)
+    progress=lambda phase:STATE.update(phase=phase)
+    processor = TrackProcessor(ROOT,progress,retry_allowed=lambda:JOBS.empty(),resources=resources)
     try:
         STATE["phase"]="warmup"
         processor.warmup()
@@ -168,12 +178,29 @@ def worker():
     except Exception as error:
         STATE["error"]="warmup-"+type(error).__name__
     STATE["phase"]="idle"
-    while True:
-        key, track, refresh = JOBS.get()
+    def run(key,track,refresh):
         try:
-            process_job(processor,key,track,refresh)
+            with gate.acquire(2 if refresh else 0) as permit:
+                task=TrackProcessor(ROOT,progress,retry_allowed=lambda:JOBS.empty() and not gate.has_fresh_waiter(),
+                    resources=resources,checkpoint=permit.checkpoint)
+                process_job(task,key,track,refresh,checkpoint=permit.checkpoint,managed=True)
         finally:
+            with ENQUEUE:
+                STATE["activeJobs"]-=1
+                STATE["running"]=STATE["activeJobs"]>0
             JOBS.task_done()
+            capacity.release()
+    with ThreadPoolExecutor(max_workers=4,thread_name_prefix="timing-request") as pool:
+        while stop_event is None or not stop_event.is_set():
+            if not capacity.acquire(timeout=.25):continue
+            try:key,track,refresh=JOBS.get(timeout=.25)
+            except queue.Empty:
+                capacity.release()
+                continue
+            with ENQUEUE:
+                STATE["activeJobs"]+=1
+                STATE["running"]=True
+            pool.submit(run,key,track,refresh)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -197,7 +224,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/health":
             return self.reply(404, {"error": "not-found"})
-        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "wordPolicy":WORD_POLICY, "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
+        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "wordPolicy":WORD_POLICY,"scheduler":SCHEDULER_REVISION, "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
     def do_POST(self):
         self.connection.settimeout(10)
         path = urlsplit(self.path)

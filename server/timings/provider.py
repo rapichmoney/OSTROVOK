@@ -52,7 +52,7 @@ def parse_lrc(content, duration):
     return [line for line in lines if line["end"] > line["start"]]
 
 
-def fallback_lyrics(track, duration):
+def fallback_lyrics(track, duration, checkpoint=lambda:None):
     query=urlencode({"track_name":track["title"],"artist_name":track["artist"],"duration":round(duration)})
     endpoints=("https://lrclib.net/api/get?","https://lrclib.net/api/search?","https://api.lrcmux.dev/compat/lrclib/api/get?")
     for endpoint in endpoints:
@@ -72,6 +72,7 @@ def fallback_lyrics(track, duration):
                 if lines or plain.strip():return lines,plain.strip()
         except (URLError,TimeoutError,ValueError,OSError):
             continue
+        finally:checkpoint()
     return [],""
 
 
@@ -99,6 +100,9 @@ class YandexSource:
         return (self.root / "data/yandex-auth.json").is_file()
 
     def fetch(self, requested):
+        return self.fetch_checkpointed(requested,lambda:None)
+
+    def fetch_checkpointed(self, requested, checkpoint):
         if not self.authorized:
             raise SourceUnavailable("yandex-login-required")
         import av
@@ -108,6 +112,7 @@ class YandexSource:
         client = self.authorized_client()
         self.progress("metadata")
         candidates = client.tracks(requested["id"],timeout=15)
+        checkpoint()
         if len(candidates) != 1:
             raise SourceUnavailable("track-not-found")
         track = candidates[0]
@@ -117,27 +122,33 @@ class YandexSource:
         self.progress("lyrics")
         try:
             lyric=track.get_lyrics(format_="LRC",timeout=15)
+            checkpoint()
             lyric_content=client.request.retrieve(lyric.download_url,timeout=15).decode("utf-8") if lyric else ""
         except NotFoundError:
             lyric_content=""
+        checkpoint()
         lines = parse_lrc(lyric_content, duration)
         plain = ""
         if not lines:
             try:
                 lyric=track.get_lyrics(format_="TEXT",timeout=15)
+                checkpoint()
                 plain=client.request.retrieve(lyric.download_url,timeout=15).decode("utf-8").strip() if lyric else ""
             except NotFoundError:
                 plain=""
-            if not plain:lines,plain=fallback_lyrics(requested,duration)
+            checkpoint()
+            if not plain:lines,plain=fallback_lyrics(requested,duration,checkpoint)
             if not lines and not plain:raise SourceUnavailable("lyrics-unavailable")
         self.progress("audio")
         infos = track.get_download_info(timeout=15)
+        checkpoint()
         options = sorted((item for item in infos if item.codec == "mp3" and not item.preview), key=lambda item: item.bitrate_in_kbps)
         if not options:
             raise SourceUnavailable("full-recording-unavailable")
         audio = track.download_bytes(codec="mp3", bitrate_in_kbps=options[0].bitrate_in_kbps, timeout=30)
         if len(audio) > 40_000_000:
             raise SourceUnavailable("audio-size-limit")
+        checkpoint()
         self.progress("decode")
         frames = []
         decoded_samples = 0
@@ -154,36 +165,47 @@ class YandexSource:
         samples = np.concatenate(frames).astype(np.float32) / 32768
         if abs(len(samples)/16000 - duration) > 1.0:
             raise SourceUnavailable("incomplete-recording")
+        checkpoint()
         text = " ".join(line["text"] for line in lines) if lines else plain
         language = lyric_language(text)
         return samples, lines, plain, language
 
 
 class TrackProcessor:
-    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True):
+    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None):
         self.root = Path(root)
         self.progress=progress
         self.retry_allowed=retry_allowed
-        self.source = YandexSource(root,progress)
-        self.aligner = None
-        self.phonetic_model = None
+        self.checkpoint=checkpoint
+        self.resources=resources if resources is not None else {}
+        if "source" not in self.resources:self.resources["source"]=YandexSource(root,progress)
+        self.source = self.resources["source"]
+        self.aligner = self.resources.get("aligner")
+        self.phonetic_model = self.resources.get("phonetic")
         self.phonetic_rejections = []
+
+    def ensure_aligner(self):
+        if self.aligner is None:
+            if "aligner" not in self.resources:self.resources["aligner"]=Aligner(self.root/"models")
+            self.aligner=self.resources["aligner"]
 
     def warmup(self):
         if not self.source.authorized:return
         configure_threads()
         self.source.authorized_client()
         lyric_language("Мы остаёмся здесь и продолжаем наш разговор")
-        if self.aligner is None:self.aligner=Aligner(self.root/"models")
+        self.ensure_aligner()
 
     def align_german_line(self, samples, line, offset):
         import torch
+        if self.phonetic_model is None:self.phonetic_model=self.resources.get("phonetic")
         if self.phonetic_model is None:
             import torchaudio
             import whisperx
             configure_threads()
             model, metadata = whisperx.load_align_model("de", "cpu", model_dir=str(self.root / "models/ctc"))
             self.phonetic_model = model, metadata["dictionary"], torchaudio.pipelines.MMS_FA.get_aligner()
+            self.resources["phonetic"]=self.phonetic_model
         model, dictionary, align = self.phonetic_model
         words = re.findall(r"\S+", line["text"])
         characters = [[char for char in word.lower() if char.isalnum()] for word in words]
@@ -209,11 +231,11 @@ class TrackProcessor:
 
     def resolve(self, track, publish=lambda result: None):
         self.phonetic_rejections = []
-        samples, lines, plain, language = self.source.fetch(track)
+        fetcher=getattr(self.source,"fetch_checkpointed",None)
+        samples,lines,plain,language=fetcher(track,self.checkpoint) if fetcher else self.source.fetch(track)
         self.progress("model")
         phonetic = language == "de" and bool(lines)
-        if not phonetic and self.aligner is None:
-            self.aligner = Aligner(self.root / "models")
+        if not phonetic:self.ensure_aligner()
         if lines:
             # Keep working memory bounded: align complete source lines in windows of at most 30 seconds.
             output = []
@@ -238,6 +260,7 @@ class TrackProcessor:
                 if words:accepted[index] = {**line,"words":words}
                 if accepted and (not published or (index+1)%2==0):
                     emit();published=True
+                self.checkpoint()
             # Send the first pass before spending time on any optional retry.
             for index,line in enumerate(lines):
                 anchors = original_anchors.get(index,[])
@@ -271,6 +294,7 @@ class TrackProcessor:
                 if aligned:
                     accepted[index] = aligned[0]
                 if len(anchors)>len(original_anchors.get(index,[])):emit()
+                self.checkpoint()
             if accepted:
                 # Keep the entire source grid, including lines whose words were rejected.
                 output = [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)]
@@ -279,7 +303,7 @@ class TrackProcessor:
             from streaming_plain import align_plain
             def prefix_ready(prefix):
                 publish({"lines":prefix,"growingGrid":True,"coverage":None,"language":language,"alignment":"stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(prefix)})
-            result, prefixes = align_plain(self.aligner.model,samples,plain,language,prefix_ready)
+            result, prefixes = align_plain(self.aligner.model,samples,plain,language,prefix_ready,self.checkpoint)
             output = []
             for segment in result.to_dict()["segments"]:
                 line = {"start": segment["start"], "end": segment["end"], "text": segment["text"].strip()}
