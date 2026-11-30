@@ -120,7 +120,7 @@ class MetadataApi(unittest.TestCase):
         track = {**self.track, "id": "456"}
         key = self.api.key_for(track)
         with self.api.database() as db:
-            db.execute("INSERT INTO tracks VALUES (?,'ready',?,0)", (key, json.dumps({"lines": [{"start": 1, "end": 2, "text": "Hello", "words": [{"seconds": 1, "endSeconds": 1.5, "start": 0, "length": 5}]}]})))
+            db.execute("INSERT INTO tracks VALUES (?,'ready',?,0)", (key, json.dumps({"wordPolicy":self.api.WORD_POLICY,"lines": [{"start": 1, "end": 2, "text": "Hello", "words": [{"seconds": 1, "endSeconds": 1.5, "start": 0, "length": 5}]}]})))
         size = self.api.JOBS.qsize()
         status, result = self.post({"track": track})
         self.assertEqual((status, result["status"]), (200, "ready"))
@@ -128,6 +128,47 @@ class MetadataApi(unittest.TestCase):
 
     def test_identifies_different_recording_durations(self):
         self.assertNotEqual(self.api.key_for(self.track), self.api.key_for({**self.track, "duration": 95}))
+
+    def test_new_recordings_take_priority_over_queued_background_upgrades(self):
+        jobs=self.api.ComputationQueue(4)
+        jobs.put_nowait(("old",{},True));jobs.put_nowait(("new-first",{},False));jobs.put_nowait(("new-next",{},False))
+        self.assertEqual([jobs.get_nowait()[0] for _ in range(3)],["new-first","new-next","old"])
+
+    def test_stale_ready_cache_is_returned_while_one_background_upgrade_is_queued(self):
+        import queue
+        from types import SimpleNamespace
+        track={**self.track,"id":"1010"};key=self.api.key_for(track)
+        old={"track":track,"lines":[{"start":0,"end":2,"text":"Hello","words":[]}]}
+        with self.api.database() as db:db.execute("INSERT INTO tracks VALUES (?,'ready',?,0)",(key,json.dumps(old)))
+        jobs=queue.Queue(maxsize=4)
+        with patch.object(self.api,"JOBS",jobs),patch.object(self.api,"REFRESHING",set()):
+            self.assertEqual(self.post({"track":track})[1]["result"],old)
+            self.assertEqual(self.post({"track":track})[1]["status"],"ready")
+            self.assertEqual(jobs.qsize(),1)
+            job=jobs.get_nowait();self.assertEqual(job,(key,track,True))
+            def resolve(track,publish):
+                publish({"lines":[]})
+                self.assertEqual(self.api.snapshot(key)["result"],old)
+                return {**old,"wordPolicy":self.api.WORD_POLICY}
+            processor=SimpleNamespace(resolve=resolve,aligner=object(),phonetic_model=None)
+            self.api.process_job(processor,*job)
+            self.assertEqual(self.api.snapshot(key)["result"]["wordPolicy"],self.api.WORD_POLICY)
+            self.post({"track":track});self.assertTrue(jobs.empty())
+
+    def test_failed_cache_upgrade_keeps_last_ready_result_and_cools_down(self):
+        import queue
+        from types import SimpleNamespace
+        track={**self.track,"id":"1011"};key=self.api.key_for(track)
+        old={"track":track,"lines":[]}
+        with self.api.database() as db:db.execute("INSERT INTO tracks VALUES (?,'ready',?,0)",(key,json.dumps(old)))
+        jobs=queue.Queue(maxsize=4)
+        with patch.object(self.api,"JOBS",jobs),patch.object(self.api,"REFRESHING",set()):
+            self.post({"track":track});job=jobs.get_nowait()
+            def fail(*args):raise RuntimeError("failed optional calculation")
+            self.api.process_job(SimpleNamespace(resolve=fail),*job)
+            current=self.api.snapshot(key)
+            self.assertEqual((current["status"],current["result"]),("ready",old))
+            self.post({"track":track});self.assertTrue(jobs.empty())
 
     def test_running_fragments_wake_a_signed_long_poll_before_completion(self):
         track={**self.track,"id":"700"};key=self.api.key_for(track)

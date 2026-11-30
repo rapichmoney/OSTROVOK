@@ -7,7 +7,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import URLError
 from pathlib import Path
-from alignment import Aligner, normalized, validated_line
+from alignment import Aligner, normalized, configure_threads
+from word_policy import WORD_POLICY, accepted_words, missing_words, merge_retry, retry_gap, interpolate, statistics
 
 
 class SourceUnavailable(Exception):
@@ -127,12 +128,14 @@ class YandexSource:
             raise SourceUnavailable("audio-size-limit")
         self.progress("decode")
         frames = []
+        decoded_samples = 0
         with av.open(io.BytesIO(audio)) as container:
             resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
             for frame in container.decode(audio=0):
                 for converted in resampler.resample(frame):
                     frames.append(converted.to_ndarray().reshape(-1))
-                    if sum(len(part) for part in frames) > 16000 * 900:
+                    decoded_samples += len(frames[-1])
+                    if decoded_samples > 16000 * 900:
                         raise SourceUnavailable("duration-limit")
             for converted in resampler.resample(None):
                 frames.append(converted.to_ndarray().reshape(-1))
@@ -145,41 +148,50 @@ class YandexSource:
 
 
 class TrackProcessor:
-    def __init__(self, root, progress=lambda phase: None):
+    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True):
         self.root = Path(root)
         self.progress=progress
+        self.retry_allowed=retry_allowed
         self.source = YandexSource(root,progress)
         self.aligner = None
         self.phonetic_model = None
         self.phonetic_rejections = []
+
+    def warmup(self):
+        if not self.source.authorized:return
+        configure_threads()
+        lyric_language("Мы остаёмся здесь и продолжаем наш разговор")
+        if self.aligner is None:self.aligner=Aligner(self.root/"models")
 
     def align_german_line(self, samples, line, offset):
         import torch
         if self.phonetic_model is None:
             import torchaudio
             import whisperx
-            torch.set_num_threads(2)
+            configure_threads()
             model, metadata = whisperx.load_align_model("de", "cpu", model_dir=str(self.root / "models/ctc"))
             self.phonetic_model = model, metadata["dictionary"], torchaudio.pipelines.MMS_FA.get_aligner()
         model, dictionary, align = self.phonetic_model
         words = re.findall(r"\S+", line["text"])
         characters = [[char for char in word.lower() if char.isalnum()] for word in words]
-        if not words or any(not word or any(char not in dictionary for char in word) for word in characters):
+        supported = [index for index, word in enumerate(characters) if word and all(char in dictionary for char in word)]
+        if not supported:
             return []
-        tokens = [[dictionary[char] for char in word] for word in characters]
+        tokens = [[dictionary[char] for char in characters[index]] for index in supported]
         waveform = torch.as_tensor(samples).unsqueeze(0)
         with torch.inference_mode():
             emission = model(waveform)[0].log_softmax(-1)
             spans = align(emission[0], tokens)
         step = len(samples) / 16000 / emission.shape[1]
-        if len(spans) != len(words) or any(not group for group in spans):
+        if len(spans) != len(supported):
             return []
-        if any(sum(span.score * (span.end-span.start) for span in group) / max(1, sum(span.end-span.start for span in group)) < .03 for group in spans):
-            self.phonetic_rejections.append({"start":line["start"],"reason":"low-acoustic-confidence"})
-            return []
-        stamped = [{"word": word, "start": group[0].start * step, "end": group[-1].end * step} for word, group in zip(words, spans)]
-        validated = validated_line(line, {"words": stamped}, offset)
-        if not validated:self.phonetic_rejections.append({"start":line["start"],"reason":"word-contract"})
+        groups = {index:group for index,group in zip(supported,spans)}
+        stamped = [{"word": word, "start": group[0].start * step if group else 0,
+                    "end": group[-1].end * step if group else 0,
+                    "probability": sum(span.score * (span.end-span.start) for span in group) / max(1, sum(span.end-span.start for span in group))}
+                   for index, word in enumerate(words) for group in [groups.get(index,[])]]
+        validated = accepted_words(line, {"words": stamped}, offset, minimum_confidence=.03)
+        if len(validated) != len(words):self.phonetic_rejections.append({"start":line["start"],"reason":"partial-word-contract","accepted":len(validated),"total":len(words)})
         return [{**line, "words": validated}] if validated else []
 
     def resolve(self, track, publish=lambda result: None):
@@ -187,16 +199,19 @@ class TrackProcessor:
         samples, lines, plain, language = self.source.fetch(track)
         self.progress("model")
         phonetic = language == "de" and bool(lines)
-        if phonetic:
-            self.aligner = None
-        else:
-            self.phonetic_model = None
         if not phonetic and self.aligner is None:
             self.aligner = Aligner(self.root / "models")
         if lines:
             # Keep working memory bounded: align complete source lines in windows of at most 30 seconds.
             output = []
             accepted = {}
+            original_anchors = {}
+            retries, retry_seconds, recovered, retry_failures = 0, 0., 0, 0
+            retry_limit = min(8, max(1, len(lines)//4))
+            published = False
+            def emit():
+                grid = [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)]
+                publish({"lines":grid,"coverage":len(accepted)/len(lines),"language":language,"alignment":"torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(grid)})
             for index, line in enumerate(lines):
                 self.progress("align")
                 start, end = max(0, line["start"]-.25), min(len(samples)/16000, line["end"]+.25)
@@ -204,22 +219,68 @@ class TrackProcessor:
                     continue
                 chunk = samples[int(start*16000):int(end*16000)]
                 aligned = self.align_german_line(chunk, line, start) if phonetic else self.aligner.align(chunk, [line], start, language)
-                output.extend(aligned)
+                anchors = aligned[0]["words"] if aligned else []
+                original_anchors[index] = anchors
+                words = interpolate(line, anchors)
+                if words:accepted[index] = {**line,"words":words}
+                if accepted and (not published or (index+1)%2==0):
+                    emit();published=True
+            # Send the first pass before spending time on any optional retry.
+            for index,line in enumerate(lines):
+                anchors = original_anchors.get(index,[])
+                if missing_words(line, anchors) and retries < retry_limit and self.retry_allowed():
+                    # A single bounded second pass after the first usable grid.
+                    gap = retry_gap(line, anchors) if anchors else None
+                    target = gap[0] if gap else line
+                    context = [target] if gap or phonetic else lines[max(0,index-1):min(len(lines),index+2)]
+                    left = max(0, context[0]["start"]-.85)
+                    right = min(len(samples)/16000, context[-1]["end"]+.85)
+                    if right-left <= 30 and retry_seconds + right-left <= 120:
+                        self.progress("retry")
+                        retries += 1; retry_seconds += right-left
+                        retry_chunk = samples[int(left*16000):int(right*16000)]
+                        try:
+                            retried = self.align_german_line(retry_chunk,target,left) if phonetic else self.aligner.align(retry_chunk,context,left,language)
+                        except (ValueError, RuntimeError):
+                            # Optional recovery must not discard the successful first pass.
+                            retry_failures += 1
+                            retried = []
+                        candidate = next((row["words"] for row in retried if row["start"]==target["start"] and row["text"]==target["text"]), [])
+                        if gap:
+                            # The fragment was aligned inside fixed neighboring anchors.
+                            # Its UTF-16 indices are relative to the fragment's own text.
+                            candidate = anchors + [{**word,"start":word["start"]+gap[1]} for word in candidate]
+                        merged = merge_retry(line, anchors, candidate)
+                        recovered += len(merged)-len(anchors)
+                        anchors = merged
+                words = interpolate(line, anchors)
+                aligned = [{**line,"words":words}] if words else []
                 if aligned:
                     accepted[index] = aligned[0]
-                if output and (index + 1) % 2 == 0:
-                    publish({"lines": [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)], "coverage": len(output)/len(lines), "language": language, "alignment": "torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts"})
-            if output:
+                if len(anchors)>len(original_anchors.get(index,[])):emit()
+            if accepted:
                 # Keep the entire source grid, including lines whose words were rejected.
                 output = [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)]
         else:
-            result = self.aligner.model.align(samples, plain, language=language, original_split=True, verbose=None, suppress_silence=False)
+            self.progress("align")
+            from streaming_plain import align_plain
+            def prefix_ready(prefix):
+                publish({"lines":prefix,"growingGrid":True,"coverage":None,"language":language,"alignment":"stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(prefix)})
+            result, prefixes = align_plain(self.aligner.model,samples,plain,language,prefix_ready)
             output = []
             for segment in result.to_dict()["segments"]:
                 line = {"start": segment["start"], "end": segment["end"], "text": segment["text"].strip()}
-                words = validated_line(line, segment, 0)
+                words = interpolate(line, accepted_words(line, segment, 0))
                 if words:
                     output.append({**line, "words": words})
+            if prefixes:
+                # Published rows are the same committed batches used by stable-ts.
+                # Refuse a late rewrite of the visible prefix.
+                if len(output)<len(prefixes) or any(row["text"]!=output[i]["text"] or abs(row["start"]-output[i]["start"])>.02 for i,row in enumerate(prefixes)):
+                    raise SourceUnavailable("plain-prefix-contract")
+                output[:len(prefixes)]=prefixes
         if not output:
             raise SourceUnavailable("alignment-not-accepted")
-        return {"lines": output, "coverage": len(accepted)/len(lines) if lines else None, "language": language, "alignment": "torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts", "rejected": self.phonetic_rejections}
+        return {"lines": output, "coverage": len(accepted)/len(lines) if lines else None, "language": language, "alignment": "torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts", "rejected": self.phonetic_rejections,
+                "wordPolicy":WORD_POLICY, "growingGrid":not bool(lines), "wordStats":statistics(output),
+                "retryStats":{"attempts":retries if lines else 0,"audioSeconds":round(retry_seconds,3) if lines else 0,"recoveredWords":recovered if lines else 0,"failures":retry_failures if lines else 0}}

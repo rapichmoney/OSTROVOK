@@ -89,6 +89,8 @@ public partial class MainWindow
         if(lyricsResult?.Synced==true)
         {
             // Existing controls, line scroll and active word animation stay intact.
+            if(lyricsResult.ServerGrowingGrid&&ready.ServerGrowingGrid)
+                foreach(var line in ready.Lines.Skip(lyricViews.Count))AppendLyricRow(line);
             lyricsResult=ready;
         }
         else
@@ -103,7 +105,8 @@ public partial class MainWindow
     {
         var available=AvailableRemoteWordTimings;
         bool ready=available!=null&&!media.IsVideo;
-        int count=available?.Lines.Count(line=>line.Words?.Length>0)??0;
+        int count=available?.Lines.Count(line=>line.Words?.Any(word=>!word.Estimated)==true)??0;
+        int approximate=available?.Lines.Sum(line=>line.Words?.Count(word=>word.Estimated)??0)??0;
         if(timingHistoryOwner!=RemoteTimingKey){timingHistoryOwner=RemoteTimingKey;timingHistoryKnown=timingHistoryAttempted=timingHistoryPlaybackAttempted=false;}
         if(ready&&!IsolatedMode&&(!timingHistoryAttempted||!timingHistoryPlaybackAttempted&&media.Playing))
         {
@@ -120,7 +123,7 @@ public partial class MainWindow
             bool applied=serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true;
             string stage=applied?"Метки модели применены к бегущей строке.":"Метки слов готовы. Применятся со следующей строки.";
             content.Children.Add(new TextBlock{Text=$"{stage}\nСтрок с метками: {count}.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
-            content.Children.Add(new TextBlock{Text="Без меток слов Read Along рассчитывается по таймкодам строк.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
+            content.Children.Add(new TextBlock{Text=approximate>0?$"Слов с приблизительным временем: {approximate}. Пробелы заполнены между метками модели.":"Без меток слов Read Along рассчитывается по таймкодам строк.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
             content.Children.Add(new TextBlock{Text="Модель может ошибаться во времени отдельных слов.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
             content.Children.Add(new TextBlock{Text=timingHistoryKnown?"Трек уже включался в OSTROVOK.":"Результат сохранён в кэше OSTROVOK.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
             mark.ToolTip=new ToolTip{Content=content,FontFamily=FontFamily,FontSize=12};

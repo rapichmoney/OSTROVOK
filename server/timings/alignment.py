@@ -6,6 +6,19 @@ import re
 import unicodedata
 
 MODEL_REVISION = "whisper-base-ct2-stable-ts-2.19.1-v2"
+_threads_configured = False
+
+
+def configure_threads():
+    global _threads_configured
+    if _threads_configured:return
+    import torch
+    torch.set_num_threads(2)
+    if torch.get_num_interop_threads()!=1:
+        try:torch.set_num_interop_threads(1)
+        except RuntimeError as error:
+            if "cannot set number of interop threads" not in str(error):raise
+    _threads_configured=True
 
 
 def canonical(value):
@@ -56,8 +69,7 @@ class Aligner:
     def __init__(self, model_folder, engine="ct2"):
         import torch
         import stable_whisper
-        torch.set_num_threads(2)
-        torch.set_num_interop_threads(1)
+        configure_threads()
         if engine=="ct2":
             self.model=stable_whisper.load_faster_whisper("base",device="cpu",compute_type="int8",cpu_threads=2,num_workers=1,download_root=str(model_folder/"ct2"))
         else:
@@ -71,7 +83,8 @@ class Aligner:
             raise ValueError("alignment changed line count")
         output = []
         for line, segment in zip(lines, aligned):
-            words = validated_line(line, segment, offset)
+            from word_policy import accepted_words
+            words = accepted_words(line, segment, offset)
             if words:
                 output.append({**line, "words": words})
         return output

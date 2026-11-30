@@ -8,13 +8,13 @@ using System.Threading;
 
 namespace DesktopIsland.Services;
 
-public sealed record LyricWord(double Seconds, int Start, int Length, double? EndSeconds = null);
+public sealed record LyricWord(double Seconds, int Start, int Length, double? EndSeconds = null, bool Estimated = false);
 public sealed record LyricLine(double Seconds, string Text, double? EndSeconds = null, LyricWord[]? Words = null);
 public sealed record LyricTrack(string Title, string Artist, string Album, double Duration)
 {
     public string Key => $"{Title.Trim()}\n{Artist.Trim()}\n{Album.Trim()}\n{Math.Round(Duration)}";
 }
-public sealed record LyricsResult(string Status, LyricLine[] Lines, string PlainText = "", long? RecordId = null, bool Instrumental = false, bool ServerWordsComplete = false)
+public sealed record LyricsResult(string Status, LyricLine[] Lines, string PlainText = "", long? RecordId = null, bool Instrumental = false, bool ServerWordsComplete = false, bool ServerGrowingGrid = false)
 {
     public bool Synced => Lines.Length > 0;
 }

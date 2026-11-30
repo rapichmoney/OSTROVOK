@@ -26,7 +26,7 @@ class AlignmentContract(unittest.TestCase):
         calls=[]
         def acoustic(samples,line,offset):
             calls.append(line["text"])
-            return [{**line,"words":[{"seconds":.3,"endSeconds":.5,"start":0,"length":2}]}] if line["text"]!="♪" else []
+            return [{**line,"words":[{"seconds":.3,"endSeconds":.5,"start":0,"length":2},{"seconds":.6,"endSeconds":1.,"start":3,"length":4}]}] if line["text"]!="♪" else []
         with patch.object(processor,"align_german_line",side_effect=acoustic):result=processor.resolve(self.track)
         self.assertEqual(calls,["Du hast","♪"])
         self.assertIsNone(processor.aligner)
@@ -97,7 +97,7 @@ class AlignmentContract(unittest.TestCase):
         processor.aligner=SimpleNamespace(align=align)
         def publish(result):
             fragments.append(result)
-            if len(fragments)==1:self.assertEqual(events,[0,2])
+            if len(fragments)==1:self.assertEqual(events,[0])
         final=processor.resolve(self.track,publish)
         self.assertEqual(len(final["lines"]),4)
         self.assertEqual(fragments[0]["lines"][0],final["lines"][0])
@@ -110,7 +110,10 @@ class AlignmentContract(unittest.TestCase):
         processor=TrackProcessor(".");processor.source=SimpleNamespace(fetch=lambda track:([],[],"Hello","en"))
         model=SimpleNamespace(align=lambda *args,**kwargs:SimpleNamespace(to_dict=lambda:{"segments":[{"start":0,"end":1,"text":"Hello","words":[{"start":0,"end":1,"word":"Hello"}]}]}))
         processor.aligner=SimpleNamespace(model=model)
-        fragments=[];result=processor.resolve(self.track,fragments.append)
+        from unittest.mock import patch
+        fragments=[]
+        with patch("streaming_plain.align_plain",side_effect=lambda model,samples,plain,language,publish:(model.align(),[])):
+            result=processor.resolve(self.track,fragments.append)
         self.assertEqual(fragments,[])
         self.assertEqual(result["lines"][0]["words"][0]["seconds"],0)
 

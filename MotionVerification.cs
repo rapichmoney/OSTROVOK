@@ -70,6 +70,12 @@ public partial class MainWindow
             await Task.Delay(280);UpdateExpandedLyricProgress(.9);Capture(Path.Combine(output,"read-along-word-return.png"));
             await Task.Delay(280); Capture(Path.Combine(output, "read-along-word-after.png"));
             Check("source word transition reaches the next word", lyricFills[0].MarkerBounds.Left > markerBefore.Left + 2 && lyricFills[0].TimingFrame?.Start == 6);
+            UpdateExpandedLyricProgress(.3);Capture(Path.Combine(output,"read-along-rewind-no-future.png"));
+            Check("rewinding immediately removes future read ink",lyricFills[0].PlayedInk==0&&lyricFills[0].TimingFrame?.Start==0);
+            Check("rewinding does not leave a capsule on a future word",Math.Abs(lyricFills[0].MarkerBounds.X-lyricFills[0].MarkerTargetBounds.X)<.1);
+            await Task.Delay(220);Capture(Path.Combine(output,"read-along-rewind-settled.png"));
+            Check("an interrupted highlight cannot later repaint unread words",lyricFills[0].PlayedInk==0&&lyricFills[0].ReadInk==0);
+            UpdateExpandedLyricProgress(.9);await Task.Delay(280);Capture(Path.Combine(output,"read-along-resumed.png"));
             Check("Read Along word capsule stays within a compact height",lyricFills[0].MarkerBounds.Height<=lyricViews[0].FontSize*1.25+.1);
             int geometryBefore=lyricFills[0].GeometryBuildCount;
             for(int frame=0;frame<24;frame++){UpdateExpandedLyricProgress(.91+frame*.001);lyricFills[0].InvalidateVisual();UpdateLayout();new System.Windows.Media.Imaging.RenderTargetBitmap(440,620,96,96,System.Windows.Media.PixelFormats.Pbgra32).Render(lyricFills[0]);}
@@ -159,6 +165,12 @@ public partial class MainWindow
             Check("plain lyrics remain visible while measured word timings wait for the next line",liveStage.Stage("live-conversion",plain,timed,2.5)&&liveStage.Take("live-conversion",plain,2.9)==null&&lyricsResult?.Synced==false);
             CommitRemoteWordTimings(liveStage.Take("live-conversion",plain,3)!);settings.ReadAlong=true;UpdateLyricPosition(3.05);UpdateLayout();
             Check("plain lyrics become timed controls live without restarting playback",Math.Abs(media.Position-playbackBefore)<.05&&lyricsResult?.Synced==true&&currentLyricIndex==1&&lyricViews.Count==fixture.Lines.Length&&lyricFills[1].TimingFrame?.FromSource==true);
+            var prefix=timed with{ServerWordsComplete=false,ServerGrowingGrid=true,Lines=timed.Lines.Take(2).ToArray()};
+            ShowLyrics(prefix,prefix.Status);UpdateLyricPosition(.9);UpdateLayout();
+            var prefixViews=lyricViews.ToArray();var prefixFills=lyricFills.ToArray();int activePrefix=currentLyricIndex;
+            CommitRemoteWordTimings(timed with{ServerGrowingGrid=true});UpdateLayout();
+            Check("growing plain-text timings append rows while preserving existing controls",lyricViews.Count==timed.Lines.Length&&prefixViews.SequenceEqual(lyricViews.Take(2))&&prefixFills.SequenceEqual(lyricFills.Take(2)));
+            Check("appending a timing fragment keeps the active lyric row",currentLyricIndex==activePrefix);
             SetExpanded(false);await AwaitShellAsync();UpdateLyricPosition(.9);RefreshIdleContent();UpdateCompactLyricProgress(.9,0);await Task.Delay(180);
             Check("live converted words reach the compact island as well",compactReadAlong?.IsVisible==true&&compactReadAlong.TimingFrame?.FromSource==true);
             SetExpanded(true);await AwaitShellAsync();

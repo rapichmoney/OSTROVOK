@@ -134,6 +134,19 @@ public partial class MainWindow
         {
             foreach (var line in result.Lines)
             {
+                AppendLyricRow(line);
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(result?.PlainText)) LyricsLines.Children.Add(new TextBlock { Text = result.PlainText, TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(188, 188, 188)), LineHeight = 22 });
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(RefreshLoadingShapes));
+        if (!manualLyricsScroll) LyricsScroll.ScrollToHome();
+        if (!loading) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryCommitTrackVisual));
+        if (!IsolatedMode && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available && !applyingRemoteTiming) AnimateExpansion(true);
+        if(!loading)RequestRemoteWordTimings();
+        UpdateWordTimingIndicator();
+    }
+    private void AppendLyricRow(LyricLine line)
+    {
                 var view = new TextBlock { Text = line.Text.Length == 0 ? " " : line.Text, FontSize = 16, FontWeight=FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(181, 189, 198)), Margin = new Thickness(0, 8, 0, 8), LineHeight = 24 };
                 view.CacheMode=new BitmapCache(Math.Max(1,ExpandedUiScale)){EnableClearType=false,SnapsToDevicePixels=false};
                 System.Windows.Automation.AutomationProperties.SetAutomationId(view, "LyricLine-" + lyricViews.Count);
@@ -147,15 +160,6 @@ public partial class MainWindow
                 var fill = new KaraokeLine(view) { Margin = new Thickness(0, 8, 0, 8), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
                 row.Children.Add(view); row.Children.Add(fill);
                 lyricViews.Add(view); lyricFills.Add(fill); LyricsLines.Children.Add(row);
-            }
-        }
-        else if (!string.IsNullOrWhiteSpace(result?.PlainText)) LyricsLines.Children.Add(new TextBlock { Text = result.PlainText, TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(188, 188, 188)), LineHeight = 22 });
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(RefreshLoadingShapes));
-        if (!manualLyricsScroll) LyricsScroll.ScrollToHome();
-        if (!loading) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryCommitTrackVisual));
-        if (!IsolatedMode && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available && !applyingRemoteTiming) AnimateExpansion(true);
-        if(!loading)RequestRemoteWordTimings();
-        UpdateWordTimingIndicator();
     }
     private void UpdateLyricPosition(double position)
     {

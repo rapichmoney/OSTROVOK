@@ -16,7 +16,11 @@ internal sealed class PendingWordTimings
         Clear();
         if(string.IsNullOrEmpty(trackKey)||!double.IsFinite(position)||!result.Synced||!result.Lines.Any(x=>x.Words?.Length>0))return false;
         LyricsResult candidate=result;
-        if(current?.Synced==true)
+        if(current?.Synced==true&&current.ServerGrowingGrid&&result.ServerGrowingGrid)
+        {
+            if(result.Lines.Length<current.Lines.Length||current.Lines.Where((line,i)=>Math.Abs(line.Seconds-result.Lines[i].Seconds)>.02||line.Text!=result.Lines[i].Text).Any())return false;
+        }
+        else if(current?.Synced==true)
         {
             var mapped=new Dictionary<int,LyricLine>();
             foreach(var remote in result.Lines)

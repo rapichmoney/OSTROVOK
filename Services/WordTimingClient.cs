@@ -50,13 +50,18 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
                     if(update!=null){await onUpdate(update);delivered=content;}
                 }
             }
+            bool refreshing=status=="ready"&&root.TryGetProperty("refreshing",out var upgrade)&&upgrade.ValueKind==JsonValueKind.True;
             if(status=="ready")
             {
                 var result=ParseResult(root.GetProperty("result"),id,track.Duration);
-                if(result!=null){Directory.CreateDirectory(Path.Combine(store.Root,"word-timings"));store.Save(cache,result);}
-                return result;
+                if(result==null)return null;
+                string content=root.GetProperty("result").GetRawText();
+                if(!refreshing||content!=delivered){Directory.CreateDirectory(Path.Combine(store.Root,"word-timings"));store.Save(cache,result);}
+                if(!refreshing)return result;
+                if(onUpdate!=null&&content!=delivered)await onUpdate(result);
+                delivered=content;
             }
-            if(status is not ("queued" or "running"))return null;
+            if(status is not ("queued" or "running")&&!refreshing)return null;
             // Long polling returns as soon as the server publishes a fragment.
             // Limit immediate retries as well, staying below the device request quota.
             var remaining=TimeSpan.FromMilliseconds(1500)-started.Elapsed;
@@ -78,11 +83,18 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
             {
                 double when=word.GetProperty("seconds").GetDouble(),until=word.GetProperty("endSeconds").GetDouble();int offset=word.GetProperty("start").GetInt32(),length=word.GetProperty("length").GetInt32();
                 if(!double.IsFinite(when+until)||when<previousWord-.02||until<=when||when<start-.15||until>end+.15||offset<previousCharacter||length<=0||offset>text.Length-length)return null;
-                words.Add(new(when,offset,length,until));previousWord=until;previousCharacter=offset+length;
+                bool estimated=false;
+                if(word.TryGetProperty("estimated",out var approximation))
+                {
+                    if(approximation.ValueKind is not (JsonValueKind.True or JsonValueKind.False))return null;
+                    estimated=approximation.GetBoolean();
+                }
+                words.Add(new(when,offset,length,until,estimated));previousWord=until;previousCharacter=offset+length;
             }
             lines.Add(new(start,text,end,words.ToArray()));previous=start;
             if(lines.Count>500)return null;
         }
-        return lines.Count==0||!lines.Any(line=>line.Words?.Length>0)?null:new("Сервер · метки слов",lines.ToArray(),ServerWordsComplete:complete);
+        bool growing=result.TryGetProperty("growingGrid",out var grid)&&grid.ValueKind==JsonValueKind.True;
+        return lines.Count==0||!lines.Any(line=>line.Words?.Length>0)?null:new("Сервер · метки слов",lines.ToArray(),ServerWordsComplete:complete,ServerGrowingGrid:growing);
     }
 }

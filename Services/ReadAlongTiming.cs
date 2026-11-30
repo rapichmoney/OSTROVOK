@@ -27,7 +27,7 @@ internal static class ReadAlongTiming
             if (time < word.Seconds) break;
             double finish = Math.Min(end, word.EndSeconds ?? end);
             if (time < finish)
-                return new(word.Start, word.Length, word.Start, Math.Max(.02, finish - word.Seconds), plan.FromSource);
+                return new(word.Start, word.Length, word.Start, Math.Max(.02, finish - word.Seconds), plan.FromSource && !word.Estimated);
             read = word.Start + word.Length;
         }
         return new(-1, 0, read, 0, plan.FromSource);

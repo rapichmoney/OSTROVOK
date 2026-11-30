@@ -14,15 +14,26 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from alignment import MODEL_REVISION, canonical
 from provider import TrackProcessor, SourceUnavailable
+from word_policy import WORD_POLICY
 from device_auth import DeviceRegistry, AccessDenied
 import base64
+import heapq
+
+
+class ComputationQueue(queue.Queue):
+    def _init(self,maxsize):self.queue=[];self.order=0
+    def _put(self,item):
+        self.order+=1
+        heapq.heappush(self.queue,(int(item[2]),self.order,item))
+    def _get(self):return heapq.heappop(self.queue)[2]
 
 ROOT = Path(os.environ.get("OSTROVOK_TIMING_ROOT", str(Path(__file__).resolve().parent)))
 DATA = ROOT / "data"
 DATA.mkdir(exist_ok=True)
 DEVICES = DeviceRegistry(DATA)
-JOBS = queue.Queue(maxsize=4)
+JOBS = ComputationQueue(maxsize=4)
 ENQUEUE = threading.Lock()
+REFRESHING = set()
 STATE = {"running": False, "modelReady": False, "error": None}
 CHANGED = threading.Condition()
 WAITERS = threading.BoundedSemaphore(32)
@@ -72,8 +83,9 @@ def snapshot(key):
         row = db.execute("SELECT status,result FROM tracks WHERE key=?", (key,)).fetchone()
     if not row:
         return None
-    revision = hashlib.sha256(canonical(row).encode()).hexdigest()[:16]
-    return {"key": key, "status": row[0], "revision": revision, "result": json.loads(row[1]) if row[1] else None}
+    refreshing = key in REFRESHING
+    revision = hashlib.sha256(canonical([row,refreshing]).encode()).hexdigest()[:16]
+    return {"key": key, "status": row[0], "revision": revision, "refreshing":refreshing, "result": json.loads(row[1]) if row[1] else None}
 
 
 def save_result(key, status, result):
@@ -93,11 +105,54 @@ def wait_for_result(key, after, seconds):
             while True:
                 result = snapshot(key)
                 remaining = deadline - time.monotonic()
-                if result is None or result["revision"] != after or result["status"] not in ("queued", "running") or remaining <= 0:
+                if result is None or result["revision"] != after or (result["status"] not in ("queued", "running") and not result["refreshing"]) or remaining <= 0:
                     return result
                 CHANGED.wait(remaining)
     finally:
         WAITERS.release()
+
+
+def process_job(processor, key, track, refresh=False):
+    """A cache upgrade leaves the last ready recording readable until success."""
+    try:
+        STATE.update(running=True, error=None)
+        if not refresh:
+            with database() as db:
+                db.execute("UPDATE tracks SET status='running' WHERE key=?", (key,))
+        before = time.monotonic()
+        last_published, first_partial = None, None
+        def publish(partial):
+            nonlocal last_published, first_partial
+            if refresh:
+                return
+            now = time.monotonic()
+            if last_published is not None and now-last_published < 1.5:
+                return
+            if first_partial is None:
+                first_partial = round(now-before, 3)
+            last_published = now
+            save_result(key, "running", {**partial, "model": MODEL_REVISION, "track": track, "firstPartialSeconds": first_partial})
+        result = processor.resolve(track, publish)
+        result.update(model=MODEL_REVISION, track=track, computeSeconds=round(time.monotonic()-before, 3))
+        if first_partial is not None:
+            result["firstPartialSeconds"] = first_partial
+        STATE["modelReady"] = processor.aligner is not None or processor.phonetic_model is not None
+        save_result(key, "ready", result)
+    except Exception as error:
+        code = str(error) if isinstance(error, SourceUnavailable) else type(error).__name__
+        STATE["error"] = code
+        if not refresh:
+            save_result(key, "unavailable", {"reason": code, "track": track, "model": MODEL_REVISION})
+        else:
+            # Keep the previous words and add a cooldown for optional background retry.
+            with database() as db:
+                db.execute("UPDATE tracks SET updated=? WHERE key=?", (time.time(),key))
+    finally:
+        STATE["running"] = False
+        with ENQUEUE:
+            REFRESHING.discard(key)
+        with CHANGED:
+            CHANGED.notify_all()
 
 
 def worker():
@@ -105,37 +160,19 @@ def worker():
         import ctypes
         kernel = ctypes.windll.kernel32
         kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x4000)
-    processor = TrackProcessor(ROOT,lambda phase:STATE.update(phase=phase))
+    processor = TrackProcessor(ROOT,lambda phase:STATE.update(phase=phase),retry_allowed=lambda:JOBS.empty())
+    try:
+        STATE["phase"]="warmup"
+        processor.warmup()
+        STATE["modelReady"]=processor.aligner is not None
+    except Exception as error:
+        STATE["error"]="warmup-"+type(error).__name__
+    STATE["phase"]="idle"
     while True:
-        key, track = JOBS.get()
+        key, track, refresh = JOBS.get()
         try:
-            STATE.update(running=True, error=None)
-            with database() as db:
-                db.execute("UPDATE tracks SET status='running' WHERE key=?", (key,))
-            before = time.monotonic()
-            last_published, first_partial = None, None
-            def publish(partial):
-                nonlocal last_published, first_partial
-                now = time.monotonic()
-                if last_published is not None and now-last_published < 1.5:
-                    return
-                if first_partial is None:
-                    first_partial = round(now-before, 3)
-                last_published = now
-                save_result(key, "running", {**partial, "model": MODEL_REVISION, "track": track, "firstPartialSeconds": first_partial})
-            result = processor.resolve(track, publish)
-            result.update(model=MODEL_REVISION, track=track, computeSeconds=round(time.monotonic()-before, 3))
-            if first_partial is not None:
-                result["firstPartialSeconds"] = first_partial
-            STATE["modelReady"] = processor.aligner is not None or processor.phonetic_model is not None
-            save_result(key, "ready", result)
-        except Exception as error:
-            code = str(error) if isinstance(error, SourceUnavailable) else type(error).__name__
-            STATE["error"] = code
-            # Never advertise an unfinished result as a complete cache entry.
-            save_result(key, "unavailable", {"reason": code, "track": track, "model": MODEL_REVISION})
+            process_job(processor,key,track,refresh)
         finally:
-            STATE["running"] = False
             JOBS.task_done()
 
 
@@ -160,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/health":
             return self.reply(404, {"error": "not-found"})
-        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
+        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "wordPolicy":WORD_POLICY, "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
     def do_POST(self):
         self.connection.settimeout(10)
         path = urlsplit(self.path)
@@ -194,6 +231,17 @@ class Handler(BaseHTTPRequestHandler):
                 row = db.execute("SELECT status,result,updated FROM tracks WHERE key=?", (key,)).fetchone()
                 if row and (row[0] in ("ready", "queued", "running") or time.time()-row[2] < 120):
                     existing = True
+                    if row[0]=="ready" and key not in REFRESHING and time.time()-row[2]>=120 and not JOBS.full() and json.loads(row[1] or "{}").get("wordPolicy")!=WORD_POLICY:
+                        try:
+                            DEVICES.allow_computation(device,self.client_address[0])
+                        except AccessDenied:
+                            pass  # Reading an old ready result never requires computation quota.
+                        else:
+                            REFRESHING.add(key)
+                            try:
+                                JOBS.put_nowait((key,track,True))
+                            except queue.Full:
+                                REFRESHING.discard(key)
                 else:
                     existing = False
                     if JOBS.full():
@@ -203,7 +251,7 @@ class Handler(BaseHTTPRequestHandler):
             if existing:
                 return self.reply(200, wait_for_result(key, after, wait) if wait else snapshot(key))
             try:
-                JOBS.put_nowait((key, track))
+                JOBS.put_nowait((key, track, False))
             except queue.Full:
                 with database() as db:
                     db.execute("UPDATE tracks SET status='interrupted' WHERE key=?", (key,))
