@@ -35,6 +35,49 @@ class WordPolicy(unittest.TestCase):
         self.assertEqual(events[0][0]["text"],"One - two")
         self.assertEqual([(word["start"],word["length"]) for word in events[0][0]["words"]],[(0,3),(6,3)])
 
+    def test_failed_plain_row_does_not_hold_following_committed_rows(self):
+        events=[];prefix=PlainPrefix('Before\nMissing two\nAfter',events.append)
+        prefix.consume([{'word':'Before','start':1.,'end':2.}])
+        first=events[0][0]
+        prefix.consume([{'word':'Missing','start':2.,'end':2.}])
+        self.assertEqual(len(events),1)
+        prefix.consume([{'word':'two','start':2.,'end':2.},{'word':'After','start':2.,'end':3.}])
+        self.assertEqual([row['text'] for row in events[-1]],['Before','After'])
+        self.assertEqual(events[-1][0],first)
+        self.assertEqual(prefix.consumed,4)
+        self.assertFalse(prefix.mismatch)
+
+    def test_failed_plain_first_row_keeps_later_words_at_their_actual_times(self):
+        events=[];prefix=PlainPrefix('Missing\nAfter',events.append)
+        prefix.consume([{'word':'Missing','start':0.,'end':0.},{'word':'After','start':4.,'end':5.}])
+        self.assertEqual([(row['text'],row['start']) for row in events[-1]],[('After',4.)])
+        self.assertEqual(events[-1][0]['words'][0]['seconds'],4.)
+
+    def test_invalid_noninstant_row_is_not_skipped_as_a_failed_source_row(self):
+        events=[];prefix=PlainPrefix('Wrong order\nAfter',events.append)
+        prefix.consume([{'word':'Wrong','start':2.,'end':2.5},{'word':'order','start':1.,'end':2.},
+                        {'word':'After','start':3.,'end':4.}])
+        self.assertEqual(events,[])
+        self.assertEqual(prefix.consumed,0)
+
+    def test_a_skipped_plain_row_keeps_the_final_provider_prefix_contract(self):
+        from unittest.mock import patch
+        segments=[{'start':1.,'end':2.,'text':'Before','words':[{'word':'Before','start':1.,'end':2.}]},
+                  {'start':2.,'end':2.,'text':'Missing','words':[{'word':'Missing','start':2.,'end':2.}]},
+                  {'start':2.,'end':3.,'text':'After','words':[{'word':'After','start':2.,'end':3.}]}]
+        processor=TrackProcessor('.')
+        processor.source=SimpleNamespace(fetch=lambda track:([],[],'Before\nMissing\nAfter','en'))
+        processor.aligner=SimpleNamespace(model=object())
+        published=[]
+        def align(model,samples,text,language,publish,checkpoint):
+            prefix=PlainPrefix(text,publish)
+            for segment in segments:prefix.consume(segment['words'])
+            return SimpleNamespace(to_dict=lambda:{'segments':segments}),prefix.output
+        with patch('streaming_plain.align_plain',side_effect=align):
+            result=processor.resolve({},published.append)
+        self.assertEqual(published[-1]['lines'],result['lines'])
+        self.assertEqual([row['text'] for row in result['lines']],['Before','After'])
+
     def test_one_zero_or_nonfinite_word_does_not_discard_good_anchors(self):
         for change in ({"end":1.},{"start":math.nan},{"probability":.01},{"word":"wrong"},{"end":None}):
             raw=self.raw();raw["words"][1].update(change)

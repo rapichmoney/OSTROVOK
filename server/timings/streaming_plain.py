@@ -28,6 +28,11 @@ class PlainPrefix:
             if any(normalized(token)!=normalized(word["word"]) for token,word in zip(tokens,raw)):
                 self.mismatch=True;break
             a,b=round(raw[0]["start"],3),round(raw[-1]["end"],3)
+            if a==b and a>=0 and all(word['start']==word['end']==raw[0]['start'] for word in raw):
+                # stable-ts retains failed rows as instant words. The completed
+                # result omits these rows too; they must not hold later committed
+                # rows until the entire recording finishes. Do not invent times.
+                self.consumed+=len(tokens);self.index+=1;continue
             if b<=a or a<0 or self.output and a<self.output[-1]["end"]:break
             line={"start":a,"end":b,"text":text}
             words=interpolate(line,accepted_words(line,{"words":raw}))
