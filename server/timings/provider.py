@@ -3,6 +3,7 @@ import io
 import json
 import re
 import math
+import hashlib
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import URLError
@@ -246,6 +247,8 @@ class TrackProcessor:
         self.phonetic_rejections = []
         fetcher=getattr(self.source,"fetch_checkpointed",None)
         samples,lines,plain,language=fetcher(track,self.checkpoint) if fetcher else self.source.fetch(track)
+        source_text=' '.join(line['text'] for line in lines) if lines else plain
+        source_hash=hashlib.sha256(source_text.encode('utf-8')).hexdigest()
         self.progress("model")
         phonetic = language == "de" and bool(lines)
         if not phonetic:self.ensure_aligner()
@@ -255,9 +258,13 @@ class TrackProcessor:
             if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
             session=RefinementSession(self.resources['refiner'],samples,self.playback,self.checkpoint)
         def deliver(partial):
+            partial={**partial,'sourceTextSHA256':source_hash}
             publish(session.overlay(partial) if session else partial)
             early_allowed=not self.defer_refinement or self.early_refinement_limit is None or session is not None and len(session.attempted)<self.early_refinement_limit
-            if session and early_allowed and self.retry_allowed():
+            # Loading the optional acoustic stack can take longer than a prefix.
+            # A cold model must not hold up the remaining first-pass rows.
+            early_ready=not self.defer_refinement or session is not None and session.refiner.loaded is not None
+            if session and early_ready and early_allowed and self.retry_allowed():
                 try:
                     if session.step(partial,upcoming_only=True):publish(session.overlay(partial))
                 except (ValueError,RuntimeError,OSError) as error:
@@ -353,7 +360,7 @@ class TrackProcessor:
         if not output:
             raise SourceUnavailable("alignment-not-accepted")
         final={"lines": output, "coverage": len(accepted)/len(lines) if lines else None, "language": language, "alignment": "torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts", "rejected": self.phonetic_rejections,
-                "wordPolicy":WORD_POLICY, "growingGrid":not bool(lines), "wordStats":statistics(output),
+                "wordPolicy":WORD_POLICY, "sourceTextSHA256":source_hash,"growingGrid":not bool(lines), "wordStats":statistics(output),
                 "retryStats":{"attempts":retries if lines else 0,"audioSeconds":round(retry_seconds,3) if lines else 0,"recoveredWords":recovered if lines else 0,"failures":retry_failures if lines else 0}}
         if self.refinement_enabled and language=='ru':
             publish(session.overlay(final) if session else final)
@@ -361,7 +368,7 @@ class TrackProcessor:
                 from acoustic_refinement import AcousticRefiner,RefinementSession,RefinementContinuation
                 if session and session.disabled:return {**session.overlay(final),'qualityComplete':False,'refinementError':session.error}
                 if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
-                return RefinementContinuation(session or RefinementSession(self.resources['refiner'],samples),final)
+                return RefinementContinuation(session or RefinementSession(self.resources['refiner'],samples),final,async_model=True)
             self.background()
             self.progress('refine')
             from acoustic_refinement import AcousticRefiner
@@ -380,7 +387,14 @@ class TrackProcessor:
         source_text=' '.join(line['text'] for line in lines) if lines else plain
         old_text=' '.join(line['text'] for line in result['lines'])
         tokens=lambda text:[normalized(token) for token in re.findall(r'\S+',text) if normalized(token)]
-        if language!=result['language'] or tokens(source_text)!=tokens(old_text):raise SourceUnavailable('checkpoint-source-changed')
+        fingerprint=result.get('sourceTextSHA256')
+        same_text=(isinstance(fingerprint,str) and re.fullmatch('[a-f0-9]{64}',fingerprint) and hashlib.sha256(source_text.encode('utf-8')).hexdigest()==fingerprint) if 'sourceTextSHA256' in result else tokens(source_text)==tokens(old_text)
+        if same_text and 'sourceTextSHA256' in result:
+            remaining=iter(normalized(source_text))
+            same_text=all(any(candidate==character for candidate in remaining) for character in normalized(old_text))
+        if language!=result['language'] or not same_text:raise SourceUnavailable('checkpoint-source-changed')
         if lines and [(line['start'],line['text'].strip()) for line in lines]!=[(line['start'],line['text'].strip()) for line in result['lines']]:raise SourceUnavailable('checkpoint-grid-changed')
         if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
-        return RefinementContinuation.restore(self.resources['refiner'],samples,state)
+        restored=RefinementContinuation.restore(self.resources['refiner'],samples,state)
+        restored.async_model=True
+        return restored

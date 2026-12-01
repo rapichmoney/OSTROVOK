@@ -175,6 +175,9 @@ def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs
             result=continuation.advance(checkpoint,processor.playback)
         else:result = processor.resolve(track, publish)
         duration=elapsed+time.monotonic()-before
+        if continuation is None:
+            baseline=result.result if isinstance(result,RefinementContinuation) else result
+            baseline['firstPassSeconds']=round(duration,3)
         if isinstance(result,RefinementContinuation):
             publish(result.snapshot());deferred=True
             return result,duration,first_partial
@@ -250,7 +253,9 @@ def worker(stop_event=None):
                     with JOBS.not_empty:JOBS.not_empty.notify_all()
                 else:
                     current=snapshot(key)
-                    if not current or not current['result'] or not current['result'].get('refinementError'):backlog.discard(key)
+                    error=(current['result'] or {}).get('refinementError') if current else None
+                    if error in ('checkpoint-source-changed','checkpoint-grid-changed','KeyError'):backlog.quarantine(key,error)
+                    elif not error:backlog.discard(key)
         except Exception as error:
             STATE['error']='checkpoint-'+type(error).__name__
             current=snapshot(key)
@@ -260,6 +265,9 @@ def worker(stop_event=None):
                 STATE["activeJobs"]-=1
                 STATE['pendingRefinements']=len(backlog)
                 STATE['refinementResidentBytes']=backlog.resident_bytes()
+                refiner=resources.get('refiner')
+                STATE['acousticModelLoading']=bool(refiner and refiner.loading)
+                STATE['acousticModelReady']=bool(refiner and refiner.loaded is not None)
                 STATE["running"]=STATE["activeJobs"]>0 or bool(len(backlog)) or not JOBS.empty()
                 if not STATE['running']:STATE['phase']='idle'
             if entry is None:JOBS.task_done()
@@ -270,6 +278,14 @@ def worker(stop_event=None):
             entry=None
             try:key,track,refresh=JOBS.get_nowait()
             except queue.Empty:
+                refiner=resources.get('refiner')
+                if refiner is not None and refiner.loading:
+                    # The loader does not occupy an acoustic slot. Keep queued
+                    # continuations intact while fresh first passes are admitted.
+                    capacity.release()
+                    with JOBS.not_empty:
+                        if not JOBS._qsize():JOBS.not_empty.wait(.1)
+                    continue
                 live=live_playback_keys()
                 entry=backlog.take(lambda key:key in live)
                 if entry is not None:key,track,refresh=entry['key'],entry['track'],entry['refresh']

@@ -1,6 +1,7 @@
 """Optional second acoustic pass. First-pass delivery never waits for this model."""
 import re
 import time
+import threading
 from alignment import configure_threads
 from word_policy import accepted_words,interpolate,statistics,missing_words
 
@@ -9,13 +10,32 @@ REFINEMENT_SCHEDULER='incremental-rows-v1'
 
 
 class AcousticRefiner:
-    def __init__(self,root):self.root=root;self.loaded=None;self.seconds_per_audio=None
+    def __init__(self,root):
+        self.root=root;self.loaded=None;self.seconds_per_audio=None;self.model_lock=threading.Lock();self.loader_lock=threading.Lock();self.loader=None
+
+    @property
+    def loading(self):return self.loader is not None and self.loader.pending
+
+    def ready_async(self):
+        if self.loaded is not None:return True
+        with self.loader_lock:
+            if self.loader is None:
+                from model_loading import DeferredModelLoad
+                self.loader=DeferredModelLoad(self.load)
+            loader=self.loader
+        if not loader.ready():return False
+        if self.loaded is None:raise ValueError('acoustic-model-not-loaded')
+        return True
 
     def load(self):
-        if self.loaded is None:
+        with self.model_lock:
+            if self.loaded is not None:return self.loaded
             import torchaudio,whisperx
             configure_threads()
-            model,metadata=whisperx.load_align_model('ru','cpu',model_dir=str(self.root/'models/ctc'))
+            from model_cache import cached_snapshot
+            cache=self.root/'models/ctc'
+            cached=cached_snapshot(cache,'jonatasgrosman/wav2vec2-large-xlsr-53-russian',('config.json','preprocessor_config.json','vocab.json','special_tokens_map.json'),('model.safetensors','pytorch_model.bin'))
+            model,metadata=whisperx.load_align_model('ru','cpu',model_name=cached,model_dir=str(cache))
             self.loaded=model,metadata['dictionary'],torchaudio.pipelines.MMS_FA.get_aligner()
         return self.loaded
 
@@ -118,13 +138,14 @@ class RefinementSession:
 
 class RefinementContinuation:
     """One acoustic row per dispatch; the executor is released between rows."""
-    def __init__(self,session,result):self.session=session;self.result=result
+    def __init__(self,session,result,async_model=False):self.session=session;self.result=result;self.async_model=async_model
 
     def snapshot(self):return self.session.overlay(self.result)
 
     def advance(self,checkpoint=lambda:None,playback=lambda:0.):
         self.session.checkpoint=checkpoint;self.session.playback=playback
         try:
+            if self.async_model and self.session.choose(self.result,False) is not None and not self.session.refiner.ready_async():return self
             if self.session.step(self.result) and self.session.choose(self.result,False) is not None:return self
             if self.session.disabled:return {**self.snapshot(),'qualityComplete':False,'refinementError':self.session.error}
             self.session.started=True
@@ -133,7 +154,7 @@ class RefinementContinuation:
             return {**self.snapshot(),'qualityComplete':False,'refinementError':type(error).__name__}
 
     def export(self):
-        return {'result':self.result,'accepted':list(self.session.accepted.values()),'attempted':[list(key) for key in self.session.attempted],
+        return {'result':self.result,'asyncModel':self.async_model,'accepted':list(self.session.accepted.values()),'attempted':[list(key) for key in self.session.attempted],
             'failures':self.session.failures,'started':self.session.started,'disabled':self.session.disabled,'error':self.session.error}
 
     @classmethod
@@ -142,4 +163,4 @@ class RefinementContinuation:
         session.accepted={session.key(row):row for row in state['accepted']}
         session.attempted={tuple(key) for key in state['attempted']}
         session.failures=state['failures'];session.started=state['started'];session.disabled=state['disabled'];session.error=state['error']
-        return cls(session,state['result'])
+        return cls(session,state['result'],async_model=state.get('asyncModel',False))

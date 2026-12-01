@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import threading
+import time
 from collections import OrderedDict
 from alignment import MODEL_REVISION,canonical
 from word_policy import WORD_POLICY
@@ -73,3 +74,10 @@ class RefinementBacklog:
     def discard(self,key):
         with self.lock:
             self.pending.pop(key,None);self.resident.pop(key,None);self.path(key).unlink(missing_ok=True)
+
+    def quarantine(self,key,reason):
+        with self.lock:
+            path=self.path(key);self.pending.pop(key,None);self.resident.pop(key,None)
+            failed=self.folder.parent/'refinement-failed';failed.mkdir(parents=True,exist_ok=True)
+            if path.exists():path.replace(failed/(key+'.json'))
+            (failed/(key+'.failure.json')).write_text(json.dumps({'reason':reason,'time':time.time()}),encoding='utf-8')

@@ -71,7 +71,9 @@ class Aligner:
         import stable_whisper
         configure_threads()
         if engine=="ct2":
-            self.model=stable_whisper.load_faster_whisper("base",device="cpu",compute_type="int8",cpu_threads=2,num_workers=1,download_root=str(model_folder/"ct2"))
+            from model_cache import cached_snapshot
+            cached=cached_snapshot(model_folder/'ct2','Systran/faster-whisper-base',('config.json','tokenizer.json'),('model.bin',),required_any=(('vocabulary.json','vocabulary.txt'),))
+            self.model=stable_whisper.load_faster_whisper(cached or "base",device="cpu",compute_type="int8",cpu_threads=2,num_workers=1,download_root=str(model_folder/"ct2"))
         else:
             self.model = stable_whisper.load_model("base", device="cpu", dq=True, download_root=str(model_folder))
 

@@ -1,0 +1,15 @@
+{
+  "success": true,
+  "row": {
+    "start": 63.56,
+    "end": 64.58,
+    "words": 5
+  },
+  "newRefinedRows": 1,
+  "complete": true,
+  "refinementError": null,
+  "originalLineSHA256": "18055f6a5e33da89abc529b8f3667d918e7a8a2f4cdc9a8bd3b45dba78fe3712",
+  "recheckedLineSHA256": "18055f6a5e33da89abc529b8f3667d918e7a8a2f4cdc9a8bd3b45dba78fe3712",
+  "historicalCacheRestored": true,
+  "secondsObserved": 12.26500000001397
+}

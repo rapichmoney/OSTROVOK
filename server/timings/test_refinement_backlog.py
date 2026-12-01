@@ -24,6 +24,7 @@ class RefinementBacklogTests(unittest.TestCase):
         self.rows=[{'start':float(start),'end':float(start+1),'text':'один','words':[]} for start in (1,3,5)]
         self.result={'lines':self.rows,'language':'ru','growingGrid':False}
         self.refiner=AcousticRefiner(self.root)
+        self.refiner.loaded=object()
         self.refiner.load=lambda:None
         self.calls=[]
         self.refiner.line=lambda samples,row,offset:self.calls.append(row['start']) or [{'seconds':row['start']+.1,'endSeconds':row['start']+.5,'start':0,'length':4}]
@@ -76,6 +77,39 @@ class RefinementBacklogTests(unittest.TestCase):
         processor=TrackProcessor(self.root,resources={'refiner':self.refiner})
         processor.source=SimpleNamespace(fetch=lambda unused:(Samples(),[{**row,'start':row['start']+.5} for row in self.rows],'','ru'))
         with self.assertRaisesRegex(SourceUnavailable,'checkpoint-grid-changed'):processor.restore_refinement(self.track,self.work().export())
+
+    def test_exact_source_fingerprint_survives_lossy_plain_text_segmentation(self):
+        source='один-один\nодин';state=self.work().export()
+        state['result']={**state['result'],'sourceTextSHA256':hashlib.sha256(source.encode()).hexdigest()}
+        processor=TrackProcessor(self.root,resources={'refiner':self.refiner})
+        processor.source=SimpleNamespace(fetch=lambda unused:(Samples(),[],source,'ru'))
+        restored=processor.restore_refinement(self.track,state)
+        self.assertEqual(restored.result,state['result']);self.assertTrue(restored.async_model)
+        processor.source=SimpleNamespace(fetch=lambda unused:(Samples(),[],source+' другой текст','ru'))
+        with self.assertRaisesRegex(SourceUnavailable,'checkpoint-source-changed'):processor.restore_refinement(self.track,state)
+
+    def test_source_fingerprint_cannot_validate_unrelated_derived_words(self):
+        source='один один один';state=self.work().export()
+        state['result']={**state['result'],'sourceTextSHA256':hashlib.sha256(source.encode()).hexdigest(),'lines':[{**self.rows[0],'text':'чужие слова'}]}
+        processor=TrackProcessor(self.root,resources={'refiner':self.refiner})
+        processor.source=SimpleNamespace(fetch=lambda unused:(Samples(),[],source,'ru'))
+        with self.assertRaisesRegex(SourceUnavailable,'checkpoint-source-changed'):processor.restore_refinement(self.track,state)
+
+    def test_malformed_fingerprint_cannot_fall_back_to_legacy_matching(self):
+        state=self.work().export();state['result']['sourceTextSHA256']=None
+        processor=TrackProcessor(self.root,resources={'refiner':self.refiner})
+        processor.source=SimpleNamespace(fetch=lambda unused:(Samples(),self.rows,'','ru'))
+        with self.assertRaisesRegex(SourceUnavailable,'checkpoint-source-changed'):processor.restore_refinement(self.track,state)
+
+    def test_invalid_source_checkpoint_is_preserved_outside_the_resume_queue(self):
+        backlog=RefinementBacklog(self.root/'pending');work=self.work()
+        backlog.put(self.key,self.track,False,work,1.5,.1);original=backlog.path(self.key).read_bytes()
+        backlog.quarantine(self.key,'checkpoint-source-changed')
+        self.assertFalse(backlog.path(self.key).exists());self.assertEqual(len(backlog),0)
+        failed=self.root/'refinement-failed'
+        self.assertEqual((failed/(self.key+'.json')).read_bytes(),original)
+        self.assertEqual(json.loads((failed/(self.key+'.failure.json')).read_text())['reason'],'checkpoint-source-changed')
+        self.assertEqual(RefinementBacklog(self.root/'pending').keys(),[])
 
     def test_checkpoint_checksum_corruption_is_rejected(self):
         backlog=RefinementBacklog(self.root/'pending');backlog.put(self.key,self.track,False,self.work(),0,None)

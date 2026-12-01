@@ -28,6 +28,8 @@ internal sealed class DeviceAuthorization
             if(registered.ContainsKey(key))return identity;
             using var request=SignedRequest(identity,endpoint,"v1/devices/register",JsonSerializer.Serialize(new{publicKey=identity.PublicKey}));
             using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,cancellation);
+            if((int)response.StatusCode is 408 or 429 or >=500)
+                throw new HttpRequestException("Temporary timing registration response",null,response.StatusCode);
             if(!response.IsSuccessStatusCode||response.Content.Headers.ContentLength>4096)return null;
             using var stream=await response.Content.ReadAsStreamAsync(cancellation);
             using var buffer=new MemoryStream();byte[] part=new byte[1024];int count;

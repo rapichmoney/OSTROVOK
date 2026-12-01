@@ -1,0 +1,25 @@
+{
+  "track": {
+    "artist": "10AGE",
+    "duration": 203.7,
+    "id": "85025192",
+    "provider": "yandex",
+    "title": "\u041f\u0443\u0448\u043a\u0430"
+  },
+  "sourceSeconds": 17.51500000001397,
+  "baselineModelLoadSeconds": 6.39000000001397,
+  "firstPrefixSeconds": 3.85999999998603,
+  "firstPrefixRows": 8,
+  "allRowsFirstPassSeconds": 30.93799999996554,
+  "rows": 88,
+  "optionalModelLoads": 0,
+  "audioSHA256": "f03da864906d2ea447992cabc6d9c6638c9fe9acc7c21ff0d55c3e896871d9f9",
+  "fullTextUnchanged": true,
+  "sourceNativeRows": 0,
+  "sourcePlainCharacters": 2774,
+  "sourceTokens": 463,
+  "cachedTokens": 459,
+  "legacySourceWordTokensEqual": false,
+  "legacySourceCharactersEqual": false,
+  "scope": "real baseline inference, same PCM; source acquisition and baseline model initialization measured separately; optional acoustic model intentionally remains cold"
+}

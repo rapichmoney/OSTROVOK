@@ -243,6 +243,26 @@ class MetadataApi(unittest.TestCase):
         changed=original[:-1]+"2"
         self.assertEqual(self.send_raw(changed,raw,self.signer.headers(original,raw))[0],401)
 
+    def test_first_pass_duration_survives_deferred_refinement(self):
+        from pathlib import Path
+        from types import SimpleNamespace
+        from acoustic_refinement import AcousticRefiner,RefinementSession,RefinementContinuation
+        class Samples:
+            def __len__(self):return 160000
+            def __getitem__(self,key):return self
+        refiner=AcousticRefiner(Path('.'));refiner.load=lambda:None;refiner.line=lambda *args:[]
+        result={'lines':[{'start':1.,'end':3.,'text':'слово','words':[]}],'language':'ru'}
+        work=RefinementContinuation(RefinementSession(refiner,Samples()),result)
+        processor=SimpleNamespace(resolve=lambda track,publish:work,aligner=True,playback=lambda:0.)
+        track={**self.track,'id':'755'};key=self.api.key_for(track)
+        with self.api.database() as db:db.execute("INSERT INTO tracks VALUES (?,'queued',NULL,?)",(key,time.time()))
+        pending=self.api.process_job(processor,key,track)
+        seconds=work.result['firstPassSeconds'];self.assertGreaterEqual(seconds,0.)
+        self.api.process_job(processor,key,track,continuation=work,elapsed=pending[1],first_partial=pending[2])
+        final=self.api.snapshot(key)
+        self.assertEqual(final['status'],'ready');self.assertEqual(final['result']['firstPassSeconds'],seconds)
+        self.assertTrue(final['result']['qualityComplete'])
+
     def test_long_poll_timeout_and_capacity_do_not_create_duplicate_jobs(self):
         track={**self.track,"id":"701"};key=self.api.key_for(track)
         with self.api.database() as db:

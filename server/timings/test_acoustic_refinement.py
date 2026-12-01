@@ -163,7 +163,7 @@ class AcousticRefinement(unittest.TestCase):
         rows=[{**self.row,'start':float(start),'end':float(start+2)} for start in range(0,40,4)]
         finals=[];early=[]
         for limit in (None,1):
-            refiner=AcousticRefiner(Path('.'));calls=[]
+            refiner=AcousticRefiner(Path('.'));refiner.loaded=object();calls=[]
             def acoustic(samples,row,offset):
                 calls.append(row['start'])
                 return [{'seconds':row['start']+.2,'endSeconds':row['start']+.6,'start':0,'length':4}]
@@ -177,6 +177,53 @@ class AcousticRefinement(unittest.TestCase):
         self.assertGreater(early[0],1);self.assertEqual(early[1],1)
         self.assertEqual(finals[0]['lines'],finals[1]['lines'])
         self.assertEqual(finals[0]['wordStats'],finals[1]['wordStats'])
+
+    def test_cold_optional_model_does_not_interrupt_native_first_pass(self):
+        class LongerSamples(self.Samples):
+            def __len__(self):return 960000
+        rows=[{**self.row,'start':float(start),'end':float(start+2),'words':[
+            {'seconds':start+.1,'endSeconds':start+.5,'start':0,'length':4},
+            {'seconds':start+.7,'endSeconds':start+1.3,'start':5,'length':3}]} for start in range(0,40,4)]
+        finals=[]
+        for cold in (False,True):
+            events=[];refiner=AcousticRefiner(Path('.'));refiner.loaded=None if cold else object()
+            def load():events.append('load');refiner.loaded=object()
+            def acoustic(samples,row,offset):
+                return [{'seconds':row['start']+.2,'endSeconds':row['start']+.6,'start':0,'length':4}]
+            processor=TrackProcessor('.',resources={'refiner':refiner},refinement_enabled=True,incremental_refinement=True,defer_refinement=True)
+            processor.source=SimpleNamespace(fetch=lambda unused:(LongerSamples(),rows,'','ru'))
+            processor.aligner=SimpleNamespace(align=lambda samples,source,*args:events.append('baseline') or source)
+            updates=[]
+            with patch.object(refiner,'load',side_effect=load),patch.object(refiner,'line',side_effect=acoustic):
+                result=processor.resolve({},updates.append)
+                self.assertIsInstance(result,RefinementContinuation)
+                self.assertEqual(len(result.snapshot()['lines']),len(rows))
+                if cold:self.assertNotIn('load',events);self.assertEqual(len(result.session.attempted),0)
+                while isinstance(result,RefinementContinuation):result=result.advance()
+            finals.append(result)
+        self.assertEqual(finals[0]['lines'],finals[1]['lines'])
+        self.assertEqual(finals[0]['wordStats'],finals[1]['wordStats'])
+
+    def test_cold_optional_model_does_not_load_between_plain_text_prefixes(self):
+        import sys
+        class LongerSamples(self.Samples):
+            def __len__(self):return 960000
+        rows=[{**self.row,'start':float(start),'end':float(start+2),'words':[
+            {'seconds':start+.1,'endSeconds':start+.5,'start':0,'length':4},
+            {'seconds':start+.7,'endSeconds':start+1.3,'start':5,'length':3}]} for start in range(0,12,4)]
+        prefixes=[];refiner=AcousticRefiner(Path('.'))
+        def align_plain(model,samples,plain,language,publish,checkpoint):
+            for count in (2,3):publish(rows[:count]);prefixes.append(count)
+            segments=[{**row,'words':[{'word':text,'start':word['seconds'],'end':word['endSeconds'],'probability':.9} for text,word in zip(row['text'].split(),row['words'])]} for row in rows]
+            return SimpleNamespace(to_dict=lambda:{'segments':segments}),rows
+        processor=TrackProcessor('.',resources={'refiner':refiner},refinement_enabled=True,incremental_refinement=True,defer_refinement=True)
+        processor.source=SimpleNamespace(fetch=lambda unused:(LongerSamples(),[],'один два один два один два','ru'))
+        processor.aligner=SimpleNamespace(model=object())
+        with patch.dict(sys.modules,{'streaming_plain':SimpleNamespace(align_plain=align_plain)}),patch.object(refiner,'load') as load:
+            result=processor.resolve({})
+        self.assertEqual(prefixes,[2,3]);load.assert_not_called()
+        self.assertIsInstance(result,RefinementContinuation)
+        self.assertEqual(result.snapshot()['lines'],rows)
 
 
 if __name__=='__main__':unittest.main()

@@ -8,8 +8,9 @@ namespace DesktopIsland.Services;
 
 internal sealed record WordTimingConnection(string Endpoint="",bool Enabled=false);
 internal sealed record WordTimingPlayback(double Position,bool Playing);
-internal sealed class WordTimingClient(HttpClient http,LocalStore store)
+internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<TimeSpan,CancellationToken,Task>? wait=null)
 {
+    private const int LongPollSeconds=8;
     internal static bool ValidEndpoint(Uri endpoint)=>endpoint.Scheme=="https"||endpoint.Scheme=="http"&&endpoint.IsLoopback;
     internal static string RequestJson(string id,LyricTrack track,WordTimingPlayback? playback=null)
     {
@@ -24,28 +25,51 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
         string request=RequestJson(id,track);
         string cache="word-timings/"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.AbsoluteUri+"\n"+request)))+".json";
         var cached=File.GetLastWriteTimeUtc(Path.Combine(store.Root,cache))>DateTime.UtcNow.AddDays(-7)?store.Load<LyricsResult?>(cache,()=>null):null;
-        try{return await ResolveOnlineAsync(id,track,endpoint,request,cache,cancellation,onUpdate,playback);}
+        if(cached!=null&&onUpdate!=null)await onUpdate(cached with{ServerWordsComplete=true});
+        try{return await ResolveOnlineAsync(id,track,endpoint,request,cache,cached!=null,cancellation,onUpdate,playback);}
         catch(HttpRequestException)when(cached!=null){return cached with{ServerWordsComplete=true};}
         catch(OperationCanceledException)when(!cancellation.IsCancellationRequested&&cached!=null){return cached with{ServerWordsComplete=true};}
     }
-    private async Task<LyricsResult?> ResolveOnlineAsync(string id,LyricTrack track,Uri endpoint,string request,string cache,CancellationToken cancellation,Func<LyricsResult,Task>? onUpdate,Func<Task<WordTimingPlayback?>>? playback)
+    private Task PauseAsync(TimeSpan duration,CancellationToken cancellation)=>(wait??Task.Delay)(duration,cancellation);
+    private async Task<byte[]?> ReadReplyAsync(HttpRequestMessage message,CancellationToken cancellation)
     {
-        var identity=await DeviceAuthorization.RegisterAsync(http,endpoint,store.Root,cancellation);if(identity==null)return null;
-        string revision="";string delivered="";
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        if(http.Timeout>TimeSpan.Zero)deadline.CancelAfter(http.Timeout);
+        var token=deadline.Token;
+        using var response=await http.SendAsync(message,HttpCompletionOption.ResponseHeadersRead,token);
+        if((int)response.StatusCode is 408 or 429 or >=500)
+            throw new HttpRequestException("Temporary timing service response",null,response.StatusCode);
+        if(!response.IsSuccessStatusCode||response.Content.Headers.ContentLength>2_000_000)return null;
+        using var stream=await response.Content.ReadAsStreamAsync(token);
+        using var buffer=new MemoryStream();byte[] part=new byte[8192];int count;
+        while((count=await stream.ReadAsync(part,token))>0){if(buffer.Length+count>2_000_000)return null;await buffer.WriteAsync(part.AsMemory(0,count),token);}
+        return buffer.ToArray();
+    }
+    private async Task<LyricsResult?> ResolveOnlineAsync(string id,LyricTrack track,Uri endpoint,string request,string cache,bool hasCached,CancellationToken cancellation,Func<LyricsResult,Task>? onUpdate,Func<Task<WordTimingPlayback?>>? playback)
+    {
+        DeviceIdentity? identity=null;string revision="";string delivered="";int failures=0;
         var elapsed=System.Diagnostics.Stopwatch.StartNew();
         for(int attempt=0;attempt<400&&elapsed.Elapsed<TimeSpan.FromMinutes(10);attempt++)
         {
             var started=System.Diagnostics.Stopwatch.StartNew();
-            string path="v1/resolve"+(revision.Length==16?"?after="+revision+"&wait=12":"");
+            string path="v1/resolve"+(revision.Length==16?"?after="+revision+"&wait="+LongPollSeconds:"");
             var position=playback==null?null:await playback();
-            using var message=DeviceAuthorization.SignedRequest(identity,endpoint,path,position==null?request:RequestJson(id,track,position));
-            using var response=await http.SendAsync(message,HttpCompletionOption.ResponseHeadersRead,cancellation);
-            if(!response.IsSuccessStatusCode)return null;
-            if(response.Content.Headers.ContentLength>2_000_000)return null;
-            using var stream=await response.Content.ReadAsStreamAsync(cancellation);
-            using var buffer=new MemoryStream();byte[] part=new byte[8192];int count;
-            while((count=await stream.ReadAsync(part,cancellation))>0){if(buffer.Length+count>2_000_000)return null;await buffer.WriteAsync(part.AsMemory(0,count),cancellation);}
-            using var document=JsonDocument.Parse(buffer.ToArray());
+            byte[]? reply;
+            try
+            {
+                identity??=await DeviceAuthorization.RegisterAsync(http,endpoint,store.Root,cancellation);if(identity==null)return null;
+                using var message=DeviceAuthorization.SignedRequest(identity,endpoint,path,position==null?request:RequestJson(id,track,position));
+                reply=await ReadReplyAsync(message,cancellation);failures=0;
+            }
+            catch(Exception error)when(!cancellation.IsCancellationRequested&&(error is HttpRequestException or OperationCanceledException))
+            {
+                if(hasCached&&onUpdate==null&&delivered.Length==0)throw;
+                failures=Math.Min(5,failures+1);
+                await PauseAsync(TimeSpan.FromMilliseconds(Math.Min(20_000,3000*(1<<Math.Min(3,failures-1)))),cancellation);
+                continue;
+            }
+            if(reply==null)return null;
+            using var document=JsonDocument.Parse(reply);
             var root=document.RootElement;string? status=root.GetProperty("status").GetString();
             string nextRevision=root.TryGetProperty("revision",out var version)?version.GetString()??"":"";
             if(nextRevision.Length==16&&nextRevision.All(x=>x is >= '0' and <= '9' or >= 'a' and <= 'f'))revision=nextRevision;
@@ -73,7 +97,7 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store)
             // Long polling returns as soon as the server publishes a fragment.
             // Limit immediate retries as well, staying below the device request quota.
             var remaining=TimeSpan.FromMilliseconds(1500)-started.Elapsed;
-            if(remaining>TimeSpan.Zero)await Task.Delay(remaining,cancellation);
+            if(remaining>TimeSpan.Zero)await PauseAsync(remaining,cancellation);
         }
         return null;
     }

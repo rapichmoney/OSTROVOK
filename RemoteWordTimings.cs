@@ -67,6 +67,7 @@ public partial class MainWindow
                 {
                     if(closing||cancellation.IsCancellationRequested||RemoteTimingKey!=key||localLyrics)return;
                     remoteTimingResult=partial;
+                    UpdateWordTimingIndicator();
                     StageRemoteWordTimings(key,partial);
                 });
             },async ()=>await Dispatcher.InvokeAsync(()=>closing||RemoteTimingKey!=key?null:new WordTimingPlayback(media.Position,media.Playing))),cancellation);
