@@ -1,0 +1,210 @@
+{
+  "modelLoadSeconds": 9.796999999998661,
+  "quantizeSeconds": 7.625,
+  "results": [
+    {
+      "mode": "float32",
+      "contextSeconds": 12.06199999999808,
+      "contextAudioSeconds": 8.259999999999991,
+      "contextRows": [
+        {
+          "sourceWords": 4,
+          "modelWords": 3,
+          "words": [
+            {
+              "seconds": 78.752,
+              "endSeconds": 79.414,
+              "start": 0,
+              "length": 11
+            },
+            {
+              "seconds": 79.754,
+              "endSeconds": 80.416,
+              "start": 17,
+              "length": 11
+            },
+            {
+              "seconds": 80.596,
+              "endSeconds": 80.757,
+              "start": 29,
+              "length": 3
+            }
+          ]
+        },
+        {
+          "sourceWords": 4,
+          "modelWords": 3,
+          "words": [
+            {
+              "seconds": 80.837,
+              "endSeconds": 81.539,
+              "start": 0,
+              "length": 12
+            },
+            {
+              "seconds": 81.559,
+              "endSeconds": 81.839,
+              "start": 13,
+              "length": 5
+            },
+            {
+              "seconds": 81.92,
+              "endSeconds": 82.862,
+              "start": 21,
+              "length": 5
+            }
+          ]
+        },
+        {
+          "sourceWords": 4,
+          "modelWords": 4,
+          "words": [
+            {
+              "seconds": 83.062,
+              "endSeconds": 83.724,
+              "start": 0,
+              "length": 11
+            },
+            {
+              "seconds": 83.864,
+              "endSeconds": 84.145,
+              "start": 12,
+              "length": 4
+            },
+            {
+              "seconds": 84.145,
+              "endSeconds": 84.907,
+              "start": 17,
+              "length": 11
+            },
+            {
+              "seconds": 84.947,
+              "endSeconds": 85.248,
+              "start": 29,
+              "length": 3
+            }
+          ]
+        }
+      ],
+      "holdout": {
+        "words": 49,
+        "matched": 49,
+        "maeMs": 105.22448979591847,
+        "medianMs": 52.00000000000004,
+        "p90Ms": 165.9999999999995,
+        "within100ms": 0.8163265306122449,
+        "within300ms": 0.8979591836734694,
+        "biasMs": 75.59183673469396,
+        "early100ms": 0.02040816326530612,
+        "late100ms": 0.16326530612244897
+      },
+      "holdoutSeconds": 48.06300000000192,
+      "holdoutWordStats": {
+        "modelWords": 47,
+        "estimatedWords": 2,
+        "unmeasuredWords": 2,
+        "missingWords": 0
+      }
+    },
+    {
+      "mode": "dynamic-int8",
+      "contextSeconds": 4.578000000001339,
+      "contextAudioSeconds": 8.259999999999991,
+      "contextRows": [
+        {
+          "sourceWords": 4,
+          "modelWords": 3,
+          "words": [
+            {
+              "seconds": 78.692,
+              "endSeconds": 79.414,
+              "start": 0,
+              "length": 11
+            },
+            {
+              "seconds": 79.754,
+              "endSeconds": 80.416,
+              "start": 17,
+              "length": 11
+            },
+            {
+              "seconds": 80.596,
+              "endSeconds": 80.777,
+              "start": 29,
+              "length": 3
+            }
+          ]
+        },
+        {
+          "sourceWords": 4,
+          "modelWords": 3,
+          "words": [
+            {
+              "seconds": 80.837,
+              "endSeconds": 81.539,
+              "start": 0,
+              "length": 12
+            },
+            {
+              "seconds": 81.539,
+              "endSeconds": 81.819,
+              "start": 13,
+              "length": 5
+            },
+            {
+              "seconds": 82.802,
+              "endSeconds": 83.123,
+              "start": 21,
+              "length": 5
+            }
+          ]
+        },
+        {
+          "sourceWords": 4,
+          "modelWords": 3,
+          "words": [
+            {
+              "seconds": 83.143,
+              "endSeconds": 83.624,
+              "start": 0,
+              "length": 11
+            },
+            {
+              "seconds": 84.145,
+              "endSeconds": 84.907,
+              "start": 17,
+              "length": 11
+            },
+            {
+              "seconds": 84.947,
+              "endSeconds": 85.248,
+              "start": 29,
+              "length": 3
+            }
+          ]
+        }
+      ],
+      "holdout": {
+        "words": 49,
+        "matched": 49,
+        "maeMs": 106.81632653061233,
+        "medianMs": 54.00000000000027,
+        "p90Ms": 165.9999999999995,
+        "within100ms": 0.8163265306122449,
+        "within300ms": 0.8979591836734694,
+        "biasMs": 72.7346938775511,
+        "early100ms": 0.02040816326530612,
+        "late100ms": 0.16326530612244897
+      },
+      "holdoutSeconds": 30.812999999998283,
+      "holdoutWordStats": {
+        "modelWords": 47,
+        "estimatedWords": 2,
+        "unmeasuredWords": 2,
+        "missingWords": 0
+      }
+    }
+  ],
+  "quantizedLinearModules": 146,
+  "scope": "Existing official TorchAudio aligner and production model; 49-word held-out singing corpus and a real failed phrase. No production cache or model files changed; audio not saved."
+}
