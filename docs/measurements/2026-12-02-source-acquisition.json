@@ -1,0 +1,102 @@
+{
+    "track":  {
+                  "artist":  "10AGE",
+                  "duration":  203.7,
+                  "id":  "85025192",
+                  "provider":  "yandex",
+                  "title":  "Пушка"
+              },
+    "runs":  [
+                 {
+                     "mode":  "cold-diagnostic-process",
+                     "seconds":  16.922,
+                     "httpSeconds":  3.533,
+                     "requests":  [
+                                      {
+                                          "phase":  "account",
+                                          "seconds":  0.828
+                                      },
+                                      {
+                                          "phase":  "metadata",
+                                          "seconds":  0.094
+                                      },
+                                      {
+                                          "phase":  "lyrics",
+                                          "seconds":  0.079
+                                      },
+                                      {
+                                          "phase":  "lyrics",
+                                          "seconds":  0.828
+                                      },
+                                      {
+                                          "phase":  "lyrics",
+                                          "seconds":  0.078
+                                      },
+                                      {
+                                          "phase":  "lyrics",
+                                          "seconds":  0.063
+                                      },
+                                      {
+                                          "phase":  "audio",
+                                          "seconds":  0.11
+                                      },
+                                      {
+                                          "phase":  "audio",
+                                          "seconds":  0.078
+                                      },
+                                      {
+                                          "phase":  "audio",
+                                          "seconds":  1.375
+                                      }
+                                  ],
+                     "audioSHA256":  "f03da864906d2ea447992cabc6d9c6638c9fe9acc7c21ff0d55c3e896871d9f9",
+                     "audioSeconds":  203.755125,
+                     "language":  "ru",
+                     "sourceHasLrc":  false
+                 },
+                 {
+                     "mode":  "reused-session-and-imports",
+                     "seconds":  1.844,
+                     "httpSeconds":  0.798,
+                     "requests":  [
+                                      {
+                                          "phase":  "metadata",
+                                          "seconds":  0.094
+                                      },
+                                      {
+                                          "phase":  "lyrics",
+                                          "seconds":  0.078
+                                      },
+                                      {
+                                          "phase":  "lyrics",
+                                          "seconds":  0.063
+                                      },
+                                      {
+                                          "phase":  "lyrics",
+                                          "seconds":  0.125
+                                      },
+                                      {
+                                          "phase":  "lyrics",
+                                          "seconds":  0.063
+                                      },
+                                      {
+                                          "phase":  "audio",
+                                          "seconds":  0.094
+                                      },
+                                      {
+                                          "phase":  "audio",
+                                          "seconds":  0.062
+                                      },
+                                      {
+                                          "phase":  "audio",
+                                          "seconds":  0.219
+                                      }
+                                  ],
+                     "audioSHA256":  "f03da864906d2ea447992cabc6d9c6638c9fe9acc7c21ff0d55c3e896871d9f9",
+                     "audioSeconds":  203.755125,
+                     "language":  "ru",
+                     "sourceHasLrc":  false
+                 }
+             ],
+    "scope":  "Same track fetched twice, source path only; no model, timing or audio saved. Cold diagnostic import cost does not represent a warmed service."
+}

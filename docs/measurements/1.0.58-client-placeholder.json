@@ -1,0 +1,13 @@
+{
+  "version": "1.0.58",
+  "commit": "d4b0d18912e79ff1f06880b535224179c157e95a",
+  "track": {"provider": "yandex", "id": "85025192", "title": "Пушка", "artist": "10AGE"},
+  "before": {"visibleLyricRows": 1, "onlyRowWasPunctuationPlaceholder": true, "serverCacheRows": 89, "serverCacheWasReceived": true},
+  "after": {"visibleLyricRows": 89, "recoveredRowPresent": true, "allCachedRowsAndWordsMatchServer": true, "firstObservationSecondsAfterPlay": 0.244, "activeRowsBeforeVocal": 0, "activeRowsAtPosition9_100": 1},
+  "cacheWasAlreadyReady": true,
+  "publicArchiveChecksumVerified": true,
+  "installedPayloadMatchesPublicArchive": true,
+  "clientChecks": 365,
+  "serverChecks": 160,
+  "scope": "Actual installed app, UI Automation and local cache comparison. Prepared cache; not a new inference latency benchmark, word-onset accuracy score, or frame-rate measurement."
+}
