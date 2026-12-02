@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 from alignment import MODEL_REVISION, canonical
 from provider import TrackProcessor, SourceUnavailable
 from word_policy import WORD_POLICY
+from plain_recovery import PLAIN_RECOVERY_POLICY
 from device_auth import DeviceRegistry, AccessDenied
 import base64
 import heapq
@@ -32,6 +33,13 @@ class ComputationQueue(queue.Queue):
         self.order+=1
         heapq.heappush(self.queue,(int(item[2]),self.order,item))
     def _get(self):return heapq.heappop(self.queue)[2]
+    def _has_admissible(self, allow_refresh):
+        return bool(self.queue and (allow_refresh or not self.queue[0][2][2]))
+
+    def get_admissible(self,allow_refresh=True):
+        with self.not_empty:
+            if not self._has_admissible(allow_refresh):raise queue.Empty
+            item=self._get();self.not_full.notify();return item
 
 ROOT = Path(os.environ.get("OSTROVOK_TIMING_ROOT", str(Path(__file__).resolve().parent)))
 DATA = ROOT / "data"
@@ -54,7 +62,8 @@ def refinement_enabled():
 
 
 def needs_upgrade(result):
-    return result.get('wordPolicy')!=WORD_POLICY or (refinement_enabled() and result.get('language')=='ru' and (result.get('qualityPolicy')!=QUALITY_POLICY or result.get('qualityComplete') is not True))
+    return result.get('wordPolicy')!=WORD_POLICY or (refinement_enabled() and result.get('language')=='ru' and (result.get('qualityPolicy')!=QUALITY_POLICY or result.get('qualityComplete') is not True
+            or result.get('growingGrid') is True and (result.get('plainRecovery') or {}).get('policy')!=PLAIN_RECOVERY_POLICY))
 
 
 def validate_track(payload):
@@ -149,7 +158,7 @@ def wait_for_result(key, after, seconds):
 
 def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs:None, managed=False,continuation=None,elapsed=0.,first_partial=None):
     """A cache upgrade leaves the last ready recording readable until success."""
-    deferred=False
+    deferred=False;reuse_kind=None
     try:
         if not managed:STATE["running"]=True
         STATE["error"]=None
@@ -166,22 +175,28 @@ def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs
             if last_published is not None and now-last_published < 1.5:
                 return
             if first_partial is None:
-                first_partial = round(elapsed+now-before, 3)
+                first_partial = partial.get('firstPartialSeconds') if reuse_kind else round(elapsed+now-before, 3)
             last_published = now
             save_result(key, "ready" if refresh else "running", {**partial, "model": MODEL_REVISION, "track": track, "firstPartialSeconds": first_partial})
             checkpoint(delivered=True)
         if continuation is not None:
             if not isinstance(continuation,RefinementContinuation):continuation=processor.restore_refinement(track,continuation)
+            reuse_kind='repair' if continuation.cache_repair else None
             result=continuation.advance(checkpoint,processor.playback)
-        else:result = processor.resolve(track, publish)
+        else:
+            cached=snapshot(key) if refresh else None
+            resolve_cached=getattr(processor,'resolve_cached',None)
+            result=resolve_cached(track,cached['result'],publish) if resolve_cached is not None and cached and cached['result'] else processor.resolve(track,publish)
+            reuse_kind='repair' if isinstance(result,RefinementContinuation) and result.cache_repair else result.pop('_cacheReuseKind',None) if isinstance(result,dict) else None
         duration=elapsed+time.monotonic()-before
-        if continuation is None:
+        if continuation is None and not reuse_kind:
             baseline=result.result if isinstance(result,RefinementContinuation) else result
             baseline['firstPassSeconds']=round(duration,3)
         if isinstance(result,RefinementContinuation):
             publish(result.snapshot());deferred=True
             return result,duration,first_partial
-        result.update(model=MODEL_REVISION, track=track, computeSeconds=round(duration, 3))
+        result.update(model=MODEL_REVISION,track=track)
+        result['cacheRepairSeconds' if reuse_kind=='repair' else 'cacheCheckSeconds' if reuse_kind else 'computeSeconds']=round(duration,3)
         if first_partial is not None:
             result["firstPartialSeconds"] = first_partial
         STATE["modelReady"] = processor.aligner is not None or processor.phonetic_model is not None
@@ -213,6 +228,7 @@ def worker(stop_event=None):
         kernel = ctypes.windll.kernel32
         kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x4000)
     resources={}
+    initial_refreshes=0
     gate=CooperativeGate()
     capacity=threading.BoundedSemaphore(4)
     backlog=RefinementBacklog(DATA/'refinement')
@@ -239,11 +255,12 @@ def worker(stop_event=None):
         STATE["error"]="warmup-"+type(error).__name__
     STATE["phase"]="idle"
     def run(key,track,refresh,entry=None):
+        nonlocal initial_refreshes
         try:
             priority=(1 if key in live_playback_keys() else 2) if entry else 2 if refresh else 0
             with gate.acquire(priority) as permit:
                 task=TrackProcessor(ROOT,progress,retry_allowed=lambda:JOBS.empty() and not gate.has_fresh_waiter(),
-                    resources=resources,checkpoint=permit.checkpoint,refinement_enabled=refinement_enabled(),background=permit.background,playback=lambda:playback_position(key),incremental_refinement=True,defer_refinement=True)
+                    resources=resources,checkpoint=permit.checkpoint,refinement_enabled=refinement_enabled(),background=permit.background,playback=lambda:playback_position(key),incremental_refinement=True,defer_refinement=True,source_call=permit.source_call)
                 if entry:progress('refine')
                 outcome=process_job(task,key,track,refresh,checkpoint=permit.checkpoint,managed=True,
                     continuation=entry['work'] if entry else None,elapsed=entry['elapsed'] if entry else 0.,first_partial=entry['firstPartial'] if entry else None)
@@ -262,6 +279,7 @@ def worker(stop_event=None):
             if current and current['result']:save_result(key,'ready',{**current['result'],'qualityComplete':False,'refinementError':STATE['error']})
         finally:
             with ENQUEUE:
+                if refresh and entry is None:initial_refreshes-=1
                 STATE["activeJobs"]-=1
                 STATE['pendingRefinements']=len(backlog)
                 STATE['refinementResidentBytes']=backlog.resident_bytes()
@@ -272,11 +290,12 @@ def worker(stop_event=None):
                 if not STATE['running']:STATE['phase']='idle'
             if entry is None:JOBS.task_done()
             capacity.release()
+            with JOBS.not_empty:JOBS.not_empty.notify_all()
     with ThreadPoolExecutor(max_workers=4,thread_name_prefix="timing-request") as pool:
         while stop_event is None or not stop_event.is_set():
             if not capacity.acquire(timeout=.25):continue
             entry=None
-            try:key,track,refresh=JOBS.get_nowait()
+            try:key,track,refresh=JOBS.get_admissible(allow_refresh=initial_refreshes==0)
             except queue.Empty:
                 refiner=resources.get('refiner')
                 if refiner is not None and refiner.loading:
@@ -284,7 +303,7 @@ def worker(stop_event=None):
                     # continuations intact while fresh first passes are admitted.
                     capacity.release()
                     with JOBS.not_empty:
-                        if not JOBS._qsize():JOBS.not_empty.wait(.1)
+                        if not JOBS._has_admissible(initial_refreshes == 0):JOBS.not_empty.wait(.1)
                     continue
                 live=live_playback_keys()
                 entry=backlog.take(lambda key:key in live)
@@ -292,9 +311,14 @@ def worker(stop_event=None):
                 else:
                     capacity.release()
                     with JOBS.not_empty:
-                        if not JOBS._qsize() and not len(backlog):JOBS.not_empty.wait(.1)
+                        # A queued cache check may be inadmissible while another
+                        # source request is in flight. Wait for its completion
+                        # or a fresh track instead of spinning on a nonempty heap.
+                        if not len(backlog) and not JOBS._has_admissible(initial_refreshes == 0):
+                            JOBS.not_empty.wait(.1)
                     continue
             with ENQUEUE:
+                if refresh and entry is None:initial_refreshes+=1
                 STATE["activeJobs"]+=1
                 STATE['pendingRefinements']=len(backlog)
                 STATE["running"]=True

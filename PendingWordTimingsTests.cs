@@ -37,5 +37,12 @@ internal static class PendingWordTimingsTests
         var repaired=oldGrid with{Lines=[new(0,"один",Words:[new(0,0,4,.5)]),new(2,"два три",Words:[new(2,0,3,2.5)]),new(5,"четыре",Words:[new(5,0,6,6)])]};
         check("a repaired cache can add missing words without discarding previous text",stage.Stage("track-a",oldGrid,repaired,1)&&stage.Take("track-a",oldGrid,1.99)==null&&stage.Take("track-a",oldGrid,2)?.Lines.Length==3,"");
         check("cache repair rejects changed or reordered lyric words",!stage.Stage("track-a",oldGrid,repaired with{Lines=[new(0,"два один четыре",Words:[new(0,0,3,1)])]},1),"");
+        var contextOld=new LyricsResult("старый кэш",[new(0,"Intro"),new(1.1,"Первый текст",Words:[new(1.2,0,6,1.4)]),new(4,"Дальше песня",Words:[new(4.1,0,6,4.5)]),new(6,"Outro")],ServerGrowingGrid:true);
+        var contextNew=contextOld with{Lines=[contextOld.Lines[0],new(1.05,"Первый текст",Words:[new(1.05,0,6,1.4)]),new(2.1,"Потом ещё",Words:[new(2.1,0,5,2.6)]),new(4.1,"Дальше песня",Words:[new(4.1,0,6,4.5)]),contextOld.Lines[3]]};
+        bool staged=stage.Stage("context",contextOld,contextOld,1.5);
+        staged&=stage.Stage("context",contextOld,contextNew,1.6);
+        var duringWord=stage.Take("context",contextOld,2.099);
+        var contextReady=stage.Take("context",contextOld,2.1);
+        check("a three-row acoustic repair replaces an older scheduled boundary without changing the current word",staged&&duringWord==null&&contextReady?.Lines.Length==5&&ReferenceEquals(contextReady.Lines[0],contextOld.Lines[0])&&ReferenceEquals(contextReady.Lines[^1],contextOld.Lines[^1]),"");
     }
 }

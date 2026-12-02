@@ -51,6 +51,34 @@ class CooperativeWorker(unittest.TestCase):
             with gate.acquire():raise ValueError('fixture')
         with gate.acquire() as ticket:ticket.checkpoint()
 
+    def test_slow_cache_http_does_not_hold_the_acoustic_permit(self):
+        gate=CooperativeGate();entered=threading.Event();release=threading.Event();fresh=threading.Event();events=[]
+        def network():
+            entered.set()
+            if not release.wait(3):raise TimeoutError('fixture HTTP')
+            return 'metadata'
+        def cache():
+            with gate.acquire(2) as ticket:
+                self.assertEqual(ticket.source_call(network),'metadata');events.append('cache-inference')
+        def song():
+            with gate.acquire():events.append('first-rows');fresh.set()
+        with ThreadPoolExecutor(2) as pool:
+            a=pool.submit(cache)
+            try:
+                self.assertTrue(entered.wait(3));b=pool.submit(song)
+                self.assertTrue(fresh.wait(1));self.assertFalse(a.done());b.result(1)
+            finally:release.set()
+            a.result(3)
+        self.assertEqual(events,['first-rows','cache-inference'])
+
+    def test_source_exception_reacquires_before_unwinding_and_leaves_gate_usable(self):
+        gate=CooperativeGate()
+        with self.assertRaisesRegex(OSError,'HTTP fixture'):
+            with gate.acquire(2) as ticket:
+                ticket.source_call(lambda:(_ for _ in ()).throw(OSError('HTTP fixture')))
+        with gate.acquire():self.assertIsNotNone(gate.active)
+        self.assertIsNone(gate.active);self.assertEqual(gate.waiting,[])
+
     def test_processors_share_models_but_keep_song_rejections_separate(self):
         from provider import TrackProcessor
         weights=object();phonetic=object();source=object()

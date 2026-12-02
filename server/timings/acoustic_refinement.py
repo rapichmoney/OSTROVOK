@@ -138,23 +138,69 @@ class RefinementSession:
 
 class RefinementContinuation:
     """One acoustic row per dispatch; the executor is released between rows."""
-    def __init__(self,session,result,async_model=False):self.session=session;self.result=result;self.async_model=async_model
+    def __init__(self,session,result,async_model=False,plain_gaps=None,plain_checked=False,cache_repair=False):
+        self.session=session;self.result=result;self.async_model=async_model
+        self.cache_repair=cache_repair
+        self.plain_gaps=list(plain_gaps or []);self.plain_checked=plain_checked or bool(self.plain_gaps)
+        self.plain_repaired=0;self.plain_failed=0
 
-    def snapshot(self):return self.session.overlay(self.result)
+    def plain_status(self,result):
+        if not self.plain_checked:return result
+        from plain_recovery import PLAIN_RECOVERY_POLICY
+        return {**result,'plainRecovery':{'policy':PLAIN_RECOVERY_POLICY,'pending':len(self.plain_gaps),
+                                         'repaired':self.plain_repaired,'failed':self.plain_failed},
+                **({'refinement':self.result.get('refinement',result.get('refinement')),
+                    'cacheRepair':{'contexts':self.plain_repaired,'failed':self.plain_failed,'pending':len(self.plain_gaps)}} if self.cache_repair else {}),
+                **({'qualityComplete':False} if self.plain_gaps else {})}
+
+    def snapshot(self):return self.plain_status(self.session.overlay(self.result))
+
+    def repair_plain(self):
+        from plain_recovery import recovery_context,materialize_recovery
+        gap=self.plain_gaps.pop(0)
+        current=self.session.overlay(self.result)['lines']
+        duration=len(self.session.samples)/16000
+        context=recovery_context(current,gap,duration)
+        if context is None:self.plain_failed+=1;return
+        self.session.checkpoint();began=time.monotonic()
+        try:
+            a,b=context['left'],context['right']
+            anchors=self.session.refiner.line(self.session.samples[int(a*16000):int(b*16000)],context['line'],a)
+            updated=materialize_recovery(current,gap,anchors,duration)
+        except (ValueError,RuntimeError):updated=None
+        self.session.last_cost=time.monotonic()-began
+        self.session.refiner.observe_seconds(context['right']-context['left'],self.session.last_cost)
+        if updated is None:self.plain_failed+=1;return
+        old_accepted=list(self.session.accepted.values())
+        self.result={**self.result,'lines':updated}
+        self.session.accepted={}
+        for index,row in enumerate(updated):
+            if context['before']<=index<context['before']+len(context['texts']) or any(row==old for old in old_accepted):
+                key=self.session.key(self.session.context(updated,index))
+                self.session.accepted[key]=row;self.session.attempted.add(key)
+        self.session.started=True;self.plain_repaired+=1
 
     def advance(self,checkpoint=lambda:None,playback=lambda:0.):
         self.session.checkpoint=checkpoint;self.session.playback=playback
         try:
-            if self.async_model and self.session.choose(self.result,False) is not None and not self.session.refiner.ready_async():return self
-            if self.session.step(self.result) and self.session.choose(self.result,False) is not None:return self
+            if self.session.disabled:return {**self.snapshot(),'qualityComplete':False,'refinementError':self.session.error}
+            normal=self.session.choose(self.result,False) is not None
+            if self.async_model and (normal or self.plain_gaps) and not self.session.refiner.ready_async():return self
+            # The first short acoustic row is still delivered before an optional
+            # longer recovery context. Each dispatch performs at most one call.
+            if self.plain_gaps and (self.session.attempted or not normal):self.repair_plain()
+            else:self.session.step(self.result)
+            if self.plain_gaps or self.session.choose(self.result,False) is not None:return self
             if self.session.disabled:return {**self.snapshot(),'qualityComplete':False,'refinementError':self.session.error}
             self.session.started=True
-            return self.session.overlay(self.result,complete=True)
+            return self.plain_status(self.session.overlay(self.result,complete=True))
         except (ValueError,RuntimeError,OSError) as error:
             return {**self.snapshot(),'qualityComplete':False,'refinementError':type(error).__name__}
 
     def export(self):
-        return {'result':self.result,'asyncModel':self.async_model,'accepted':list(self.session.accepted.values()),'attempted':[list(key) for key in self.session.attempted],
+        return {'result':self.result,'asyncModel':self.async_model,'cacheRepair':self.cache_repair,'plainGaps':self.plain_gaps,'plainChecked':self.plain_checked,
+            'plainRepaired':self.plain_repaired,'plainFailed':self.plain_failed,
+            'accepted':list(self.session.accepted.values()),'attempted':[list(key) for key in self.session.attempted],
             'failures':self.session.failures,'started':self.session.started,'disabled':self.session.disabled,'error':self.session.error}
 
     @classmethod
@@ -163,4 +209,6 @@ class RefinementContinuation:
         session.accepted={session.key(row):row for row in state['accepted']}
         session.attempted={tuple(key) for key in state['attempted']}
         session.failures=state['failures'];session.started=state['started'];session.disabled=state['disabled'];session.error=state['error']
-        return cls(session,state['result'],async_model=state.get('asyncModel',False))
+        result=cls(session,state['result'],async_model=state.get('asyncModel',False),plain_gaps=state.get('plainGaps'),plain_checked=state.get('plainChecked',False),cache_repair=state.get('cacheRepair',False))
+        result.plain_repaired=state.get('plainRepaired',0);result.plain_failed=state.get('plainFailed',0)
+        return result

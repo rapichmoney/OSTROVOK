@@ -88,6 +88,12 @@ class YandexSource:
         self.client=None
         self.client_token=None
 
+    def isolated(self):return YandexSource(self.root,self.progress)
+
+    def close(self):
+        if self.client is not None:self.client.request.close()
+        self.client=None;self.client_token=None
+
     def authorized_client(self):
         if not self.authorized:raise SourceUnavailable("yandex-login-required")
         from yandex_transport import make_client
@@ -108,10 +114,12 @@ class YandexSource:
         return self.fetch_checkpointed(requested,lambda:None)
 
     def fetch_checkpointed(self, requested, checkpoint):
+        track,lines,plain,language=self.fetch_text_checkpointed(requested,checkpoint)
+        return self.fetch_audio_checkpointed(track,checkpoint),lines,plain,language
+
+    def fetch_text_checkpointed(self, requested, checkpoint):
         if not self.authorized:
             raise SourceUnavailable("yandex-login-required")
-        import av
-        import numpy as np
         from yandex_music.exceptions import NotFoundError
         self.progress("account")
         client = self.authorized_client()
@@ -148,6 +156,12 @@ class YandexSource:
         text = " ".join(line["text"] for line in lines) if lines else plain
         if not has_lyric_words(text):raise SourceUnavailable('lyrics-unavailable')
         language = lyric_language(text)
+        return track,lines,plain,language
+
+    def fetch_audio_checkpointed(self, track, checkpoint):
+        import av
+        import numpy as np
+        duration=track.duration_ms/1000
         self.progress("audio")
         infos = track.get_download_info(timeout=15)
         checkpoint()
@@ -175,11 +189,11 @@ class YandexSource:
         if abs(len(samples)/16000 - duration) > 1.0:
             raise SourceUnavailable("incomplete-recording")
         checkpoint()
-        return samples, lines, plain, language
+        return samples
 
 
 class TrackProcessor:
-    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.,incremental_refinement=False,reuse_refined_rows=True,defer_refinement=False,early_refinement_limit=1):
+    def __init__(self, root, progress=lambda phase: None, retry_allowed=lambda:True, resources=None, checkpoint=lambda:None,refinement_enabled=False,background=lambda:None,playback=lambda:0.,incremental_refinement=False,reuse_refined_rows=True,defer_refinement=False,early_refinement_limit=1,source_call=lambda operation:operation()):
         self.root = Path(root)
         self.progress=progress
         self.retry_allowed=retry_allowed
@@ -191,6 +205,7 @@ class TrackProcessor:
         self.reuse_refined_rows=reuse_refined_rows
         self.defer_refinement=defer_refinement
         self.early_refinement_limit=early_refinement_limit
+        self.source_call=source_call
         self.resources=resources if resources is not None else {}
         if "source" not in self.resources:self.resources["source"]=YandexSource(root,progress)
         self.source = self.resources["source"]
@@ -209,6 +224,41 @@ class TrackProcessor:
         self.source.authorized_client()
         lyric_language("Мы остаёмся здесь и продолжаем наш разговор")
         self.ensure_aligner()
+
+    def resolve_cached(self,track,cached,publish=lambda result:None):
+        from acoustic_refinement import QUALITY_POLICY,AcousticRefiner,RefinementSession,RefinementContinuation
+        from plain_recovery import PLAIN_RECOVERY_POLICY,gaps_from_cached_text
+        text_fetch=getattr(self.source,'fetch_text_checkpointed',None)
+        audio_fetch=getattr(self.source,'fetch_audio_checkpointed',None)
+        eligible=(self.refinement_enabled and self.defer_refinement and cached.get('growingGrid') is True
+                  and cached.get('language')=='ru' and cached.get('qualityComplete') is True
+                  and cached.get('qualityPolicy')==QUALITY_POLICY and cached.get('wordPolicy')==WORD_POLICY)
+        if not eligible or text_fetch is None or audio_fetch is None:return self.resolve(track,publish)
+        factory=getattr(self.source,'isolated',None)
+        source=factory() if factory else self.source
+        def acquire():
+            recording,lines,plain,language=source.fetch_text_checkpointed(track,lambda:None)
+            gaps=gaps_from_cached_text(plain,cached['lines']) if not lines and language=='ru' else None
+            samples=source.fetch_audio_checkpointed(recording,lambda:None) if gaps!=[] else None
+            return lines,plain,language,gaps,samples
+        try:lines,plain,language,gaps,samples=self.source_call(acquire)
+        finally:
+            if factory:source.close()
+        source_text=' '.join(row['text'] for row in lines) if lines else plain
+        source_hash=hashlib.sha256(source_text.encode('utf-8')).hexdigest()
+        source_words=sum(bool(normalized(word)) for word in source_text.split())
+        if gaps==[]:
+            return {**cached,'sourceTextSHA256':source_hash,'sourceWordCount':source_words,
+                    'plainRecovery':{'policy':PLAIN_RECOVERY_POLICY,'pending':0,'repaired':0,'failed':0},'_cacheReuseKind':'check'}
+        if gaps is None:return self.resolve(track,publish,inputs=(samples,lines,plain,language))
+        if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
+        result={**cached,'sourceTextSHA256':source_hash,'sourceWordCount':source_words}
+        session=RefinementSession(self.resources['refiner'],samples,self.playback,self.checkpoint)
+        # A ready cache already completed its per-row pass. Only the missing
+        # contexts need new inference; retained rows must not be recalculated.
+        session.attempted={session.key(session.context(result['lines'],i)) for i in range(len(result['lines']))}
+        session.started=True
+        return RefinementContinuation(session,result,async_model=True,plain_gaps=gaps,plain_checked=True,cache_repair=True)
 
     def align_german_line(self, samples, line, offset):
         import torch
@@ -243,10 +293,11 @@ class TrackProcessor:
         if len(validated) != len(words):self.phonetic_rejections.append({"start":line["start"],"reason":"partial-word-contract","accepted":len(validated),"total":len(words)})
         return [{**line, "words": validated}] if validated else []
 
-    def resolve(self, track, publish=lambda result: None):
+    def resolve(self, track, publish=lambda result: None,inputs=None):
+        plain_gaps=[]
         self.phonetic_rejections = []
         fetcher=getattr(self.source,"fetch_checkpointed",None)
-        samples,lines,plain,language=fetcher(track,self.checkpoint) if fetcher else self.source.fetch(track)
+        samples,lines,plain,language=inputs if inputs is not None else fetcher(track,self.checkpoint) if fetcher else self.source.fetch(track)
         source_text=' '.join(line['text'] for line in lines) if lines else plain
         source_hash=hashlib.sha256(source_text.encode('utf-8')).hexdigest()
         self.progress("model")
@@ -346,7 +397,10 @@ class TrackProcessor:
                 deliver({"lines":prefix,"growingGrid":True,"coverage":None,"language":language,"alignment":"stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(prefix)})
             result, prefixes = align_plain(self.aligner.model,samples,plain,language,prefix_ready,self.checkpoint)
             output = []
-            for segment in result.to_dict()["segments"]:
+            segments=result.to_dict()["segments"]
+            from plain_recovery import gaps_from_segments
+            plain_gaps=gaps_from_segments(segments)
+            for segment in segments:
                 line = {"start": segment["start"], "end": segment["end"], "text": segment["text"].strip()}
                 words = interpolate(line, accepted_words(line, segment, 0))
                 if words:
@@ -360,7 +414,7 @@ class TrackProcessor:
         if not output:
             raise SourceUnavailable("alignment-not-accepted")
         final={"lines": output, "coverage": len(accepted)/len(lines) if lines else None, "language": language, "alignment": "torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts", "rejected": self.phonetic_rejections,
-                "wordPolicy":WORD_POLICY, "sourceTextSHA256":source_hash,"growingGrid":not bool(lines), "wordStats":statistics(output),
+                "wordPolicy":WORD_POLICY, "sourceTextSHA256":source_hash,"sourceWordCount":sum(bool(normalized(word)) for word in source_text.split()),"growingGrid":not bool(lines), "wordStats":statistics(output),
                 "retryStats":{"attempts":retries if lines else 0,"audioSeconds":round(retry_seconds,3) if lines else 0,"recoveredWords":recovered if lines else 0,"failures":retry_failures if lines else 0}}
         if self.refinement_enabled and language=='ru':
             publish(session.overlay(final) if session else final)
@@ -368,7 +422,7 @@ class TrackProcessor:
                 from acoustic_refinement import AcousticRefiner,RefinementSession,RefinementContinuation
                 if session and session.disabled:return {**session.overlay(final),'qualityComplete':False,'refinementError':session.error}
                 if 'refiner' not in self.resources:self.resources['refiner']=AcousticRefiner(self.root)
-                return RefinementContinuation(session or RefinementSession(self.resources['refiner'],samples),final,async_model=True)
+                return RefinementContinuation(session or RefinementSession(self.resources['refiner'],samples),final,async_model=True,plain_gaps=plain_gaps,plain_checked=not bool(lines))
             self.background()
             self.progress('refine')
             from acoustic_refinement import AcousticRefiner

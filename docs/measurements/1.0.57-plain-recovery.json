@@ -1,0 +1,45 @@
+﻿{
+    "track":  {
+                  "artist":  "10AGE",
+                  "duration":  203.7,
+                  "id":  "85025192",
+                  "provider":  "yandex",
+                  "title":  "Пушка"
+              },
+    "acquisitionSeconds":  10.98399999999674,
+    "modelLoadSeconds":  8.0779999999977,
+    "repairSeconds":  7.360000000000582,
+    "totalColdSeconds":  26.4529999999977,
+    "inferenceCalls":  [
+                           {
+                               "audioSeconds":  8.26,
+                               "seconds":  7.313000000001921
+                           }
+                       ],
+    "oldRows":  88,
+    "newRows":  89,
+    "oldLexicalWords":  459,
+    "newLexicalWords":  463,
+    "newWordStats":  {
+                         "modelWords":  365,
+                         "estimatedWords":  93,
+                         "unmeasuredWords":  98,
+                         "missingWords":  5
+                     },
+    "recovery":  {
+                     "policy":  "ctc-plain-context-v1",
+                     "pending":  0,
+                     "repaired":  1,
+                     "failed":  0
+                 },
+    "outsideRowsUnchanged":  true,
+    "resumedCheckpoint":  true,
+    "priorComputeSecondsUnchanged":  true,
+    "candidateLinesSHA256":  "7ff9242bab79b53caa91416fc49faff628f84efe8fb1fc0a73c3bc47335d83e3",
+    "scope":  "One new float32 official-aligner context inference, production cache untouched; no audio saved. Not a word-onset accuracy evaluation.",
+    "strictBoundaryToleranceSeconds":  0.02,
+    "contractBoundaryToleranceSeconds":  0.15,
+    "oldContractViolations":  0,
+    "newContractViolations":  0,
+    "boundaryAuditNote":  "A strict 20 ms audit found retained pre-existing offsets. Both old and new results pass the actual 150 ms app/server contract. New context passes the stricter audit."
+}

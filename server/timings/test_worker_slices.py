@@ -8,6 +8,54 @@ from refinement_backlog import RefinementBacklog
 
 
 class WorkerSlices(unittest.TestCase):
+    def test_only_one_cache_acquisition_runs_while_fresh_tracks_keep_a_free_slot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            previous=os.environ.get('OSTROVOK_TIMING_ROOT');os.environ['OSTROVOK_TIMING_ROOT']=temporary
+            try:
+                spec=importlib.util.spec_from_file_location('source_wait_fixture',Path(__file__).with_name('metadata_server.py'))
+                api=importlib.util.module_from_spec(spec);spec.loader.exec_module(api)
+            finally:
+                if previous is None:os.environ.pop('OSTROVOK_TIMING_ROOT',None)
+                else:os.environ['OSTROVOK_TIMING_ROOT']=previous
+            entered=threading.Event();release=threading.Event();fresh=threading.Event();checks=[];admissions=[]
+            original=api.JOBS.get_admissible
+            def admissible(*args,**kwargs):admissions.append(time.monotonic());return original(*args,**kwargs)
+            api.JOBS.get_admissible=admissible
+            class Processor:
+                def __init__(self,*args,**kwargs):
+                    self.aligner=object();self.phonetic_model=None;self.playback=lambda:0.
+                    self.source_call=kwargs.get('source_call',lambda operation:operation())
+                def warmup(self):pass
+                def resolve(self,track,publish):fresh.set();return {'lines':[],'qualityComplete':True}
+                def resolve_cached(self,track,cached,publish):
+                    def acquire():
+                        checks.append(track['id']);entered.set()
+                        if not release.wait(5):raise TimeoutError('cache source fixture')
+                    self.source_call(acquire)
+                    return {**cached,'_cacheReuseKind':'check'}
+            api.TrackProcessor=Processor
+            def enqueue(index,refresh):
+                track={'provider':'yandex','id':str(index),'title':'Fixture','artist':'Fixture','duration':10.}
+                key=api.key_for(track)
+                with api.database() as db:db.execute('INSERT INTO tracks VALUES (?,?,?,0)',(key,'ready' if refresh else 'queued',json.dumps({'lines':[],'qualityComplete':True})))
+                api.JOBS.put((key,track,refresh));return key
+            stop=threading.Event();worker=threading.Thread(target=api.worker,args=(stop,),daemon=True)
+            enqueue(0,True);worker.start()
+            try:
+                self.assertTrue(entered.wait(3))
+                for index in (1,2,3):enqueue(index,True)
+                key=enqueue(4,False)
+                self.assertTrue(fresh.wait(2));self.assertEqual(checks,['0'])
+                time.sleep(.2)
+                self.assertLess(len(admissions),30,'blocked refresh queue must sleep instead of spinning')
+                self.assertEqual(api.JOBS.qsize(),3)
+                release.set();deadline=time.monotonic()+4
+                while (len(checks)!=4 or api.STATE['activeJobs']) and time.monotonic()<deadline:time.sleep(.005)
+                self.assertEqual(checks,['0','1','2','3']);self.assertEqual(api.snapshot(key)['status'],'ready')
+            finally:
+                release.set();stop.set();worker.join(5)
+                self.assertFalse(worker.is_alive())
+
     def test_fifth_track_starts_before_four_background_tracks_finish_and_single_inference_is_preserved(self):
         report=run()
         self.assertEqual(report['oldTracksCompleteAtFifth'],0)

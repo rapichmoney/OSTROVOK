@@ -50,6 +50,18 @@ class CooperativeGate:
             self.active=None
             self.changed.notify_all()
 
+    def _source_call(self,ticket,operation):
+        # A cache check uses its own HTTP client. Network I/O need not retain
+        # the acoustic permit while a new recording is ready for inference.
+        with self.changed:
+            if self.active is not ticket:raise RuntimeError('source call without acoustic permit')
+            self.active=None;self.changed.notify_all()
+        try:return operation()
+        finally:
+            with self.changed:
+                heapq.heappush(self.waiting,(ticket.priority,next(self.order),ticket))
+                self._wait(ticket)
+
 
 class Ticket:
     def __init__(self,gate,priority):self.gate=gate;self.priority=priority
@@ -57,6 +69,7 @@ class Ticket:
     def background(self):
         self.priority=2
         self.checkpoint()
+    def source_call(self,operation):return self.gate._source_call(self,operation)
     def close(self):self.gate._release(self)
     def __enter__(self):return self
     def __exit__(self,*error):self.close()

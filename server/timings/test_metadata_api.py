@@ -147,6 +147,33 @@ class MetadataApi(unittest.TestCase):
             self.assertTrue(self.api.needs_upgrade({**result,'qualityPolicy':self.api.QUALITY_POLICY}))
             self.assertFalse(self.api.needs_upgrade({**result,'qualityPolicy':self.api.QUALITY_POLICY,'qualityComplete':True}))
 
+    def test_plain_ready_cache_is_readable_while_one_missing_row_check_is_pending(self):
+        from plain_recovery import PLAIN_RECOVERY_POLICY
+        track={**self.track,'id':'1019'};key=self.api.key_for(track)
+        old={'track':track,'lines':[],'wordPolicy':self.api.WORD_POLICY,'qualityPolicy':self.api.QUALITY_POLICY,
+             'language':'ru','qualityComplete':True,'growingGrid':True}
+        with self.api.database() as db:db.execute("INSERT INTO tracks VALUES (?,'ready',?,0)",(key,json.dumps(old)))
+        jobs=self.api.ComputationQueue(4)
+        with patch.object(self.api,'JOBS',jobs),patch.object(self.api,'REFRESHING',set()),patch.object(self.api,'refinement_enabled',return_value=True):
+            first=self.post({'track':track})[1];second=self.post({'track':track})[1]
+            self.assertEqual(first['result'],old);self.assertEqual(second['status'],'ready')
+            self.assertTrue(first['refreshing']);self.assertEqual(jobs.qsize(),1)
+            checked={**old,'plainRecovery':{'policy':PLAIN_RECOVERY_POLICY,'pending':0,'repaired':0,'failed':0}}
+            self.assertFalse(self.api.needs_upgrade(checked))
+            self.assertFalse(self.api.needs_upgrade({**old,'growingGrid':False}))
+            self.assertFalse(self.api.needs_upgrade({**old,'language':'de'}))
+
+    def test_cache_check_preserves_original_compute_history_and_removes_internal_marker(self):
+        from types import SimpleNamespace
+        track={**self.track,'id':'1020'};key=self.api.key_for(track)
+        old={'lines':[],'firstPartialSeconds':2.,'firstPassSeconds':30.,'computeSeconds':100.}
+        with self.api.database() as db:db.execute("INSERT INTO tracks VALUES (?,'ready',?,0)",(key,json.dumps(old)))
+        processor=SimpleNamespace(resolve_cached=lambda track,cached,publish:{**cached,'_cacheReuseKind':'check'},aligner=True,phonetic_model=None)
+        self.api.process_job(processor,key,track,True)
+        result=self.api.snapshot(key)['result']
+        for field in old:self.assertEqual(result[field],old[field])
+        self.assertIn('cacheCheckSeconds',result);self.assertNotIn('_cacheReuseKind',result)
+
     def test_quality_cache_refresh_publishes_rows_without_becoming_unavailable(self):
         from types import SimpleNamespace
         track={**self.track,'id':'1012'};key=self.api.key_for(track)
