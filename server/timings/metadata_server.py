@@ -23,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from cooperative_worker import CooperativeGate
 from acoustic_refinement import QUALITY_POLICY,REFINEMENT_SCHEDULER,RefinementContinuation
 from refinement_backlog import RefinementBacklog
+from idle_library import IdleLibrary
 
 SCHEDULER_REVISION="cooperative-slices-v2"
 
@@ -50,6 +51,8 @@ ENQUEUE = threading.Lock()
 REFRESHING = set()
 PLAYBACK={}
 STATE = {"running": False, "modelReady": False, "error": None, "activeJobs":0}
+LAST_CLIENT_REQUEST=time.monotonic()
+IDLE_LIBRARY=IdleLibrary(DATA)
 CHANGED = threading.Condition()
 WAITERS = threading.BoundedSemaphore(32)
 
@@ -254,15 +257,31 @@ def worker(stop_event=None):
     except Exception as error:
         STATE["error"]="warmup-"+type(error).__name__
     STATE["phase"]="idle"
-    def run(key,track,refresh,entry=None):
+    def quiet():
+        enabled,seconds=IDLE_LIBRARY.config()
+        return enabled and time.monotonic()-LAST_CLIENT_REQUEST>=seconds and JOBS.empty() and not live_playback_keys()
+    def run(key,track,refresh,entry=None,idle=False):
         nonlocal initial_refreshes
         try:
-            priority=(1 if key in live_playback_keys() else 2) if entry else 2 if refresh else 0
+            priority=3 if IDLE_LIBRARY.is_background(key) else (1 if key in live_playback_keys() else 2) if entry else 2 if refresh else 0
             with gate.acquire(priority) as permit:
+                def checkpoint(**kwargs):
+                    # Release the acoustic permit while the library is parked.
+                    # Client requests can promote this same recording in place.
+                    if IDLE_LIBRARY.is_background(key):permit.priority=3
+                    if IDLE_LIBRARY.is_background(key) and not quiet():
+                        def park():
+                            while IDLE_LIBRARY.is_background(key) and not quiet():
+                                if stop_event is not None and stop_event.wait(.2):raise RuntimeError('service-stopping')
+                                if stop_event is None:time.sleep(.2)
+                        permit.source_call(park)
+                    if not IDLE_LIBRARY.is_background(key) and permit.priority==3:permit.priority=0
+                    permit.checkpoint(**kwargs)
+                checkpoint()
                 task=TrackProcessor(ROOT,progress,retry_allowed=lambda:JOBS.empty() and not gate.has_fresh_waiter(),
-                    resources=resources,checkpoint=permit.checkpoint,refinement_enabled=refinement_enabled(),background=permit.background,playback=lambda:playback_position(key),incremental_refinement=True,defer_refinement=True,source_call=permit.source_call)
+                    resources=resources,checkpoint=checkpoint,refinement_enabled=refinement_enabled(),background=permit.background,playback=lambda:playback_position(key),incremental_refinement=True,defer_refinement=True,source_call=permit.source_call)
                 if entry:progress('refine')
-                outcome=process_job(task,key,track,refresh,checkpoint=permit.checkpoint,managed=True,
+                outcome=process_job(task,key,track,refresh,checkpoint=checkpoint,managed=True,
                     continuation=entry['work'] if entry else None,elapsed=entry['elapsed'] if entry else 0.,first_partial=entry['firstPartial'] if entry else None)
                 if outcome is not None:
                     work,elapsed,first_partial=outcome
@@ -288,7 +307,7 @@ def worker(stop_event=None):
                 STATE['acousticModelReady']=bool(refiner and refiner.loaded is not None)
                 STATE["running"]=STATE["activeJobs"]>0 or bool(len(backlog)) or not JOBS.empty()
                 if not STATE['running']:STATE['phase']='idle'
-            if entry is None:JOBS.task_done()
+            if entry is None and not idle:JOBS.task_done()
             capacity.release()
             with JOBS.not_empty:JOBS.not_empty.notify_all()
     with ThreadPoolExecutor(max_workers=4,thread_name_prefix="timing-request") as pool:
@@ -309,6 +328,24 @@ def worker(stop_event=None):
                 entry=backlog.take(lambda key:key in live)
                 if entry is not None:key,track,refresh=entry['key'],entry['track'],entry['refresh']
                 else:
+                    # Only one speculative recording, never ahead of real work.
+                    if STATE['activeJobs']==0 and quiet():
+                        def eligible(track):
+                            with database() as db:row=db.execute('SELECT status,updated FROM tracks WHERE key=?',(key_for(track),)).fetchone()
+                            return row is None or row[0] not in ('ready','queued','running') and time.time()-row[1]>=86400
+                        track=IDLE_LIBRARY.next_track(eligible)
+                        STATE['idleLibrary']=IDLE_LIBRARY.status()
+                        if track is not None:
+                            key=key_for(track)
+                            with ENQUEUE,database() as db:
+                                # Recheck after asynchronous metadata retrieval.
+                                if time.monotonic()-LAST_CLIENT_REQUEST>=IDLE_LIBRARY.config()[1] and JOBS.empty() and db.execute('SELECT 1 FROM tracks WHERE key=? AND status IN (\'ready\',\'queued\',\'running\')',(key,)).fetchone() is None:
+                                    IDLE_LIBRARY.claim(key)
+                                    db.execute("INSERT OR REPLACE INTO tracks VALUES (?,'queued',NULL,?)",(key,time.time()))
+                                    IDLE_LIBRARY.consumed(track)
+                                    STATE['activeJobs']+=1;STATE['running']=True
+                                    pool.submit(run,key,track,False,None,True)
+                                    continue
                     capacity.release()
                     with JOBS.not_empty:
                         # A queued cache check may be inadmissible while another
@@ -346,8 +383,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/health":
             return self.reply(404, {"error": "not-found"})
-        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "wordPolicy":WORD_POLICY,"scheduler":SCHEDULER_REVISION,"refinementScheduler":REFINEMENT_SCHEDULER,"qualityPolicy":QUALITY_POLICY,"refinementEnabled":refinement_enabled(), "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE})
+        return self.reply(200, {"ok": True, "protocol": "metadata-only-v1", "wordPolicy":WORD_POLICY,"scheduler":SCHEDULER_REVISION,"refinementScheduler":REFINEMENT_SCHEDULER,"qualityPolicy":QUALITY_POLICY,"refinementEnabled":refinement_enabled(), "sourceReady": (DATA/"yandex-auth.json").is_file(), "queued": JOBS.qsize(), **STATE,"idleLibrary":IDLE_LIBRARY.status()})
     def do_POST(self):
+        global LAST_CLIENT_REQUEST
         self.connection.settimeout(10)
         path = urlsplit(self.path)
         if path.path not in ("/v1/resolve","/v1/devices/register"):
@@ -377,6 +415,8 @@ class Handler(BaseHTTPRequestHandler):
             track = validate_track(payload)
             key = key_for(track)
             with ENQUEUE, database() as db:
+                LAST_CLIENT_REQUEST=time.monotonic()
+                IDLE_LIBRARY.promote(key)
                 if 'playback' in payload:
                     if len(PLAYBACK)>=1024 and key not in PLAYBACK:PLAYBACK.pop(next(iter(PLAYBACK)))
                     PLAYBACK[key]=(payload['playback']['position'],payload['playback']['playing'],time.monotonic(),track['duration'])
