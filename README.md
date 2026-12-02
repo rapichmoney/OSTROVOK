@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/readme/hero.png" width="100%" alt="OSTROVOK — Музыка, тексты песен и уведомления на Windows">
   <p><a href="https://github.com/rapichmoney/OSTROVOK/releases/latest"><img src="docs/readme/download.png" width="156" alt="Скачать последний релиз"></a> &nbsp; <a href="https://github.com/rapichmoney/OSTROVOK#star-button"><img src="docs/readme/star.png" width="156" alt="Поставить звезду репозиторию на GitHub"></a></p>
-  <img src="docs/readme/ostrovok-live.gif" width="820" alt="Раскрытие настоящего окна OSTROVOK">
+  <img src="https://raw.githubusercontent.com/rapichmoney/OSTROVOK/7b304e74d4ab40abf4a3cd1c88d7237d6711aefa/docs/readme/ostrovok-live.gif" width="820" alt="Раскрытие настоящего окна OSTROVOK">
   <p>Текст песни, управление музыкой и уведомления в компактном острове.</p>
   <p><a href="docs/SHOWCASE.md">Скриншоты и возможности</a> · <a href="https://github.com/rapichmoney/OSTROVOK/issues">Сообщить об ошибке</a> · <a href="https://t.me/rapichlinkmoney">Telegram</a></p>
 </div>
