@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="docs/readme/hero-native.png" width="100%" alt="OSTROVOK — Музыка, тексты песен и уведомления на Windows">
-  <p><a href="https://github.com/rapichmoney/OSTROVOK/releases/latest"><img src="docs/readme/download-native.png" width="156" alt="Скачать последний релиз"></a> &nbsp; <a href="https://github.com/rapichmoney/OSTROVOK#star-button"><img src="docs/readme/star-native.png" width="156" alt="Поставить звезду репозиторию на GitHub"></a></p>
-  <img src="https://raw.githubusercontent.com/rapichmoney/OSTROVOK/7b304e74d4ab40abf4a3cd1c88d7237d6711aefa/docs/readme/ostrovok-live.gif" width="820" alt="Раскрытие настоящего окна OSTROVOK">
-  <p>Текст песни, управление музыкой и уведомления в компактном острове.</p>
+  <h1>OSTROVOK</h1>
+  <p>Музыка и тексты песен на Windows</p>
+  <img src="https://raw.githubusercontent.com/rapichmoney/OSTROVOK/7ad4e54/docs/media/expansion-save-me.gif" width="820" alt="Плеер OSTROVOK с треком Save Me и обложкой альбома">
+  <p><a href="https://github.com/rapichmoney/OSTROVOK/releases/latest"><img src="docs/readme/download-graphite.png" width="156" alt="Скачать последний релиз"></a> &nbsp; <a href="https://github.com/rapichmoney/OSTROVOK#star-button"><img src="docs/readme/star-graphite.png" width="156" alt="Поставить звезду репозиторию на GitHub"></a></p>
   <p><a href="docs/SHOWCASE.md">Скриншоты и возможности</a> · <a href="https://github.com/rapichmoney/OSTROVOK/issues">Сообщить об ошибке</a> · <a href="https://t.me/rapichlinkmoney">Telegram</a></p>
 </div>
 
