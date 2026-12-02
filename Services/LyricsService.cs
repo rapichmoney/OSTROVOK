@@ -21,6 +21,7 @@ public sealed record LyricsResult(string Status, LyricLine[] Lines, string Plain
 
 public sealed class LyricsService
 {
+    internal static bool HasWords(string text)=>text.Any(char.IsLetterOrDigit);
     private static readonly HttpClient sharedHttp = CreateClient();
     private readonly HttpClient http;
     public LyricsService(HttpClient? client = null) => http = client ?? sharedHttp;
@@ -109,6 +110,8 @@ public sealed class LyricsService
         long? id = record.TryGetProperty("id", out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long number) ? number : null;
         if (record.TryGetProperty("instrumental", out var instrumental) && instrumental.ValueKind == JsonValueKind.True) return new("Инструментальный трек — текста нет", [], RecordId: id, Instrumental: true);
         var lines = ParseLrc(GetString(record, "syncedLyrics")); var plain = GetString(record, "plainLyrics");
+        if(!lines.Any(line=>HasWords(line.Text)))lines=[];
+        if(!HasWords(plain))plain="";
         return new(lines.Length > 0 ? "Текст с таймкодами · " + source : plain.Length > 0 ? "Текст без таймкодов · " + source : "Текст не найден", lines, plain, id);
     }
     public static LyricLine[] ParseLrc(string lrc)

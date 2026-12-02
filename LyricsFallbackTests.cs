@@ -34,6 +34,11 @@ internal static class LyricsFallbackTests
             var result = await new LyricsService(client).FindAsync(track);
             check("backup outage preserves available plain lyrics", !result.Synced && result.PlainText == "Тестовый текст", "");
         }
+        using (var client = new HttpClient(new Handler(request => Json(request.RequestUri!.Host == "lrclib.net" ? Synced.Replace("Тестовая строка","...") : Synced))))
+        {
+            var result=await new LyricsService(client).FindAsync(track);
+            check("punctuation-only primary timestamps do not block real backup lyrics",result.Synced&&result.Status.Contains("lrcmux")&&result.Lines[0].Text=="Тестовая строка","");
+        }
         using (var client = new HttpClient(new Handler(request => request.RequestUri!.Host == "lrclib.net" ? request.RequestUri.AbsolutePath.EndsWith("/search") ? Json("[]") : Missing() : Json(Synced.Replace("\"Artist\"", "\"Other\"")))))
         {
             var result = await new LyricsService(client).FindAsync(track);

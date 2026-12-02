@@ -120,6 +120,9 @@ public sealed class YandexLyricsBridge
         if (result.ValueKind != JsonValueKind.Object || result.GetProperty("state").GetString() != "ready") return null;
         var lines = result.GetProperty("lines").EnumerateArray().Select(ReadLine).Where(x => double.IsFinite(x.Seconds) && x.Seconds >= 0).OrderBy(x => x.Seconds).ToArray();
         var plain = result.GetProperty("plain").GetString() ?? "";
+        if(!lines.Any(line=>LyricsService.HasWords(line.Text)))lines=[];
+        if(!LyricsService.HasWords(plain))plain="";
+        if(lines.Length==0&&plain.Length==0)return null;
         return new LyricsResult(lines.Length > 0 ? "Яндекс Музыка · текст с таймкодами" : "Яндекс Музыка · текст без таймкодов", lines, plain);
     }
     private async Task<CdpConnection?> ConnectAsync(CancellationToken cancellation)

@@ -398,6 +398,12 @@ internal static class SelfTests
             Check("native Yandex timing data parsed", YandexLyricsBridge.ParseResult(nativeFixture.RootElement)?.Lines.Single().Seconds == 1.2);
             using var nativePlain = JsonDocument.Parse("""{"state":"ready","id":"test","lines":[],"plain":"Текст без таймкодов"}""");
             Check("native plain text does not become timed lyrics", YandexLyricsBridge.ParseResult(nativePlain.RootElement) is { Synced: false, PlainText: "Текст без таймкодов" });
+            using var nativePlaceholder=JsonDocument.Parse("""{"state":"ready","lines":[{"seconds":0,"text":"..."}],"plain":"♪ — ..."}""");
+            Check("native punctuation placeholders cannot become timed lyrics or a warm cache",YandexLyricsBridge.ParseResult(nativePlaceholder.RootElement)==null);
+            using var nativePlaceholderPlain=JsonDocument.Parse("""{"state":"ready","lines":[{"seconds":0,"text":"..."}],"plain":"Настоящий текст"}""");
+            Check("native timed placeholder preserves real plain lyrics for remote upgrade",YandexLyricsBridge.ParseResult(nativePlaceholderPlain.RootElement) is {Synced:false,PlainText:"Настоящий текст"});
+            using var nativeGap=JsonDocument.Parse("""{"state":"ready","lines":[{"seconds":0,"text":"♪"},{"seconds":2,"text":"Настоящая строка"}],"plain":""}""");
+            Check("real timed lyrics retain musical intro rows",YandexLyricsBridge.ParseResult(nativeGap.RootElement)?.Lines.Length==2);
             LyricLine[] nativeGaps = [new(1, "Тест", 2), new(4, "Следующая строка", 5)];
             Check("native end timestamps clear highlight during silence", LyricsService.LineAt(nativeGaps, 1.5) == 0 && LyricsService.LineAt(nativeGaps, 2) == -1 && LyricsService.LineAt(nativeGaps, 3) == -1 && LyricsService.LineAt(nativeGaps, 4.5) == 1 && LyricsService.LineAt(nativeGaps, 5) == -1);
             await LyricsFallbackTests.RunAsync(Check);

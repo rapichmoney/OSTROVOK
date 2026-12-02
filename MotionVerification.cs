@@ -165,6 +165,15 @@ public partial class MainWindow
             Check("plain lyrics remain visible while measured word timings wait for the next line",liveStage.Stage("live-conversion",plain,timed,2.5)&&liveStage.Take("live-conversion",plain,2.9)==null&&lyricsResult?.Synced==false);
             CommitRemoteWordTimings(liveStage.Take("live-conversion",plain,3)!);settings.ReadAlong=true;UpdateLyricPosition(3.05);UpdateLayout();
             Check("plain lyrics become timed controls live without restarting playback",Math.Abs(media.Position-playbackBefore)<.05&&lyricsResult?.Synced==true&&currentLyricIndex==1&&lyricViews.Count==fixture.Lines.Length&&lyricFills[1].TimingFrame?.FromSource==true);
+            var placeholder=new LyricsResult("Яндекс Музыка",[new(0,"...")]);
+            ShowLyrics(placeholder,placeholder.Status);var placeholderBaseline=lyricsResult;
+            var placeholderStage=new PendingWordTimings();
+            bool stagedPlaceholder=placeholderStage.Stage("placeholder",placeholderBaseline,timed with{ServerGrowingGrid=true},2.5);
+            Check("a cached punctuation placeholder cannot own the visible timed grid",placeholderBaseline?.Synced==false&&lyricViews.Count==0&&stagedPlaceholder);
+            var placeholderReady=placeholderStage.Take("placeholder",placeholderBaseline,3);
+            if(placeholderReady!=null)CommitRemoteWordTimings(placeholderReady);
+            UpdateLyricPosition(3.05);UpdateLayout();
+            Check("server words replace a native placeholder with actual timed controls",placeholderReady!=null&&lyricViews.Count==timed.Lines.Length&&lyricViews.Select(view=>view.Text).SequenceEqual(timed.Lines.Select(line=>line.Text))&&lyricFills[1].TimingFrame?.FromSource==true);
             var prefix=timed with{ServerWordsComplete=false,ServerGrowingGrid=true,Lines=timed.Lines.Take(2).ToArray()};
             ShowLyrics(prefix,prefix.Status);UpdateLyricPosition(.9);UpdateLayout();
             var prefixViews=lyricViews.ToArray();var prefixFills=lyricFills.ToArray();int activePrefix=currentLyricIndex;
