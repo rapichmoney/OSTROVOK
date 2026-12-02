@@ -1,0 +1,115 @@
+{
+  "audioSHA256": "f03da864906d2ea447992cabc6d9c6638c9fe9acc7c21ff0d55c3e896871d9f9",
+  "firstPrefix": {
+    "seconds": 2.2809999999954016,
+    "rows": 8,
+    "encoderCalls": 1
+  },
+  "seconds": 21.875,
+  "encoderCalls": [
+    {
+      "seconds": 1.7039999999979045,
+      "duplicate": false,
+      "shape": [
+        80,
+        3000
+      ],
+      "inputSHA256": "94682fbe0c1a3aaf8df297bbe876e7683e541791be38e1c7250a74052f522e0f"
+    },
+    {
+      "seconds": 1.875,
+      "duplicate": false,
+      "shape": [
+        80,
+        3000
+      ],
+      "inputSHA256": "27291cac8d2c787004c3353a2b0d6c9550c8e8b1dc374add5f1b342af076fbdf"
+    },
+    {
+      "seconds": 1.7339999999967404,
+      "duplicate": false,
+      "shape": [
+        80,
+        3000
+      ],
+      "inputSHA256": "2ab1caf7462e2ef2d169f3e7631ff883666c1277a1cddf544acbd5722c1ef34a"
+    },
+    {
+      "seconds": 1.7969999999986612,
+      "duplicate": false,
+      "shape": [
+        80,
+        3000
+      ],
+      "inputSHA256": "b08d2bae3d7d05c45b0602e4fd611a845ba33540788d998521349c1d225a96eb"
+    },
+    {
+      "seconds": 1.4210000000020955,
+      "duplicate": false,
+      "shape": [
+        80,
+        3000
+      ],
+      "inputSHA256": "4d98b2fc6a7903390af96f1fbec9a99b72b87c1203feb887eb850354787c30ba"
+    },
+    {
+      "seconds": 1.3440000000045984,
+      "duplicate": false,
+      "shape": [
+        80,
+        3000
+      ],
+      "inputSHA256": "abfe428f93b51db858286595e1c08fdcf742de145bdd7603df8fbd917d068f01"
+    },
+    {
+      "seconds": 1.562000000005355,
+      "duplicate": false,
+      "shape": [
+        80,
+        3000
+      ],
+      "inputSHA256": "2aedf6e957f081143c51548a34482a50a8e589b24f4ea00615668f752e9fc916"
+    },
+    {
+      "seconds": 1.4680000000007567,
+      "duplicate": false,
+      "shape": [
+        80,
+        3000
+      ],
+      "inputSHA256": "53e78b84bb2309ed4facaa1328f2b3b1019ae29decb048a393dacfc145c66dbd"
+    },
+    {
+      "seconds": 1.4219999999986612,
+      "duplicate": false,
+      "shape": [
+        80,
+        3000
+      ],
+      "inputSHA256": "e1c7e9556f3de7304a4b42778f484319be29092f32f9f26f261cf5cb34ac6d1f"
+    },
+    {
+      "seconds": 1.5,
+      "duplicate": false,
+      "shape": [
+        80,
+        2962
+      ],
+      "inputSHA256": "25db61d3c819c05a1207205b52a49feaa68addd888cb5d9843bcc1d516962d56"
+    },
+    {
+      "seconds": 0.4850000000005821,
+      "duplicate": false,
+      "shape": [
+        80,
+        1388
+      ],
+      "inputSHA256": "3646acd1a2bb7b3f896dce947df6c15653c86339226e6b37ceca73406effc50e"
+    }
+  ],
+  "duplicateCalls": 0,
+  "duplicateEncoderSeconds": 0,
+  "rows": 88,
+  "wordDataSHA256": "7ca20850e34130c6ab726ea1480ab0dc5ce5cbf877bcbb500a24a69269a194fb",
+  "scope": "Instrumentation of official encode calls on fixed PCM; no caching and no inference replacement. Health checks and hashing add observation overhead; not an uninstrumented latency benchmark."
+}

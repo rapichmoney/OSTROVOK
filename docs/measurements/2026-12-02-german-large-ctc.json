@@ -1,0 +1,3980 @@
+{
+  "dataset": "https://huggingface.co/datasets/jamendolyrics/jamendolyrics",
+  "datasetRevision": "de188c963fd4539bc769b3feb83582e5a9595e36",
+  "model": "jonatasgrosman/wav2vec2-large-xlsr-53-german",
+  "modelRevision": "4b8a02957378d0f2da2ef74091156b032c485a89",
+  "acquisitionSeconds": 48.84399999999732,
+  "loadSeconds": 0.5630000000019209,
+  "audio": "original mixture",
+  "linesPerTrack": 6,
+  "scope": "Manual word onsets are scoring targets only. Model input uses supplied text and reference line starts; each end is the next line start. Two inference threads, Idle priority. Private diagnostic, production unchanged.",
+  "results": [
+    {
+      "name": "Bitte_beweg_dich_nicht_-_Bukto",
+      "audioSHA256": "555c5d8707daf3816f06d09c674fde0d9a43f26183bec066b0eb3f16202d92b6",
+      "baseline": {
+        "seconds": 47.12399999999616,
+        "mixed": {
+          "words": 61,
+          "matched": 61,
+          "maeMs": 118.44522644918004,
+          "medianMs": 98.96919250000025,
+          "p90Ms": 214.44496150000347,
+          "within100ms": 0.5081967213114754,
+          "within300ms": 0.9672131147540983,
+          "biasMs": 83.60090612131135,
+          "early100ms": 0.06557377049180328,
+          "late100ms": 0.4262295081967213
+        },
+        "details": [
+          {
+            "line": 20.2488880157,
+            "character": 0,
+            "reference": 20.2488880157,
+            "predicted": 20.249,
+            "estimated": true
+          },
+          {
+            "line": 20.2488880157,
+            "character": 3,
+            "reference": 20.5866661072,
+            "predicted": 20.74,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 8,
+            "reference": 20.9574604034,
+            "predicted": 21.081,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 11,
+            "reference": 21.2723808289,
+            "predicted": 21.421,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 17,
+            "reference": 21.9682540894,
+            "predicted": 22.022,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 21,
+            "reference": 22.236371994,
+            "predicted": 22.262,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 24,
+            "reference": 22.4025402069,
+            "predicted": 22.543,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 29,
+            "reference": 23.7460308075,
+            "predicted": 23.845,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 33,
+            "reference": 24.0,
+            "predicted": 24.105,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 38,
+            "reference": 24.4774608612,
+            "predicted": 24.606,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 44,
+            "reference": 25.0895233154,
+            "predicted": 25.127,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 0,
+            "reference": 25.6380958557,
+            "predicted": 25.789,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 5,
+            "reference": 25.9073009491,
+            "predicted": 26.05,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 9,
+            "reference": 26.2222213745,
+            "predicted": 26.391,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 13,
+            "reference": 26.6514282227,
+            "predicted": 26.472,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 23,
+            "reference": 27.4967803955,
+            "predicted": 27.595,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 27,
+            "reference": 27.71301651,
+            "predicted": 27.936,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 34,
+            "reference": 28.4571437836,
+            "predicted": 28.558,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 38,
+            "reference": 28.9625396729,
+            "predicted": 29.04,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 44,
+            "reference": 29.26222229,
+            "predicted": 29.381,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 0,
+            "reference": 31.7790470123,
+            "predicted": 31.97,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 3,
+            "reference": 31.8755550385,
+            "predicted": 32.09,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 10,
+            "reference": 32.3276176453,
+            "predicted": 32.431,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 16,
+            "reference": 32.6577758789,
+            "predicted": 32.732,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 22,
+            "reference": 33.0057144165,
+            "predicted": 33.113,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 28,
+            "reference": 34.4308395386,
+            "predicted": 34.516,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 38,
+            "reference": 34.988117218,
+            "predicted": 35.118,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 44,
+            "reference": 35.2888870239,
+            "predicted": 35.338,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 0,
+            "reference": 36.2311096191,
+            "predicted": 36.503,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 5,
+            "reference": 36.4821777344,
+            "predicted": 36.684,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 9,
+            "reference": 36.9306106567,
+            "predicted": 36.844,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 13,
+            "reference": 37.2027206421,
+            "predicted": 37.346,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 21,
+            "reference": 37.9602737427,
+            "predicted": 38.009,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 27,
+            "reference": 38.4783668518,
+            "predicted": 38.43,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 35,
+            "reference": 39.2642173767,
+            "predicted": 39.053,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 39,
+            "reference": 39.6560554504,
+            "predicted": 39.374,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 45,
+            "reference": 39.8998641968,
+            "predicted": 39.916,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 50,
+            "reference": 40.3196372986,
+            "predicted": 40.337,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 54,
+            "reference": 40.5507469177,
+            "predicted": 40.659,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 59,
+            "reference": 40.9839439392,
+            "predicted": 41.04,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 0,
+            "reference": 41.6130599976,
+            "predicted": 41.613,
+            "estimated": true
+          },
+          {
+            "line": 41.6130599976,
+            "character": 3,
+            "reference": 41.9874839783,
+            "predicted": 42.045,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 8,
+            "reference": 42.3140144348,
+            "predicted": 42.406,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 11,
+            "reference": 42.6536064148,
+            "predicted": 42.726,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 17,
+            "reference": 43.3088417053,
+            "predicted": 43.368,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 21,
+            "reference": 43.602722168,
+            "predicted": 43.689,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 26,
+            "reference": 43.8182296753,
+            "predicted": 43.909,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 32,
+            "reference": 45.1091156006,
+            "predicted": 45.192,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 36,
+            "reference": 45.2985038757,
+            "predicted": 45.373,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 41,
+            "reference": 45.631565094,
+            "predicted": 45.694,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 49,
+            "reference": 46.4195899963,
+            "predicted": 46.576,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 0,
+            "reference": 46.9072113037,
+            "predicted": 46.998,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 5,
+            "reference": 47.5940132141,
+            "predicted": 47.339,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 9,
+            "reference": 47.8214950562,
+            "predicted": 47.962,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 15,
+            "reference": 48.2655792236,
+            "predicted": 48.363,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 21,
+            "reference": 48.9404067993,
+            "predicted": 49.005,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 25,
+            "reference": 49.1297950745,
+            "predicted": 49.166,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 31,
+            "reference": 49.4519729614,
+            "predicted": 49.527,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 38,
+            "reference": 50.2465324402,
+            "predicted": 50.691,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 42,
+            "reference": 50.5600013733,
+            "predicted": 50.871,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 51,
+            "reference": 51.5200004578,
+            "predicted": 51.674,
+            "estimated": false
+          }
+        ]
+      },
+      "candidate": {
+        "seconds": 52.70300000000134,
+        "mixed": {
+          "words": 61,
+          "matched": 61,
+          "maeMs": 63.616262468852476,
+          "medianMs": 42.467559800002164,
+          "p90Ms": 144.94393920000448,
+          "within100ms": 0.7540983606557377,
+          "within300ms": 1.0,
+          "biasMs": 28.53533235081929,
+          "early100ms": 0.08196721311475409,
+          "late100ms": 0.16393442622950818
+        },
+        "details": [
+          {
+            "line": 20.2488880157,
+            "character": 0,
+            "reference": 20.2488880157,
+            "predicted": 20.259,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 3,
+            "reference": 20.5866661072,
+            "predicted": 20.58,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 8,
+            "reference": 20.9574604034,
+            "predicted": 20.94,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 11,
+            "reference": 21.2723808289,
+            "predicted": 21.261,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 17,
+            "reference": 21.9682540894,
+            "predicted": 21.962,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 21,
+            "reference": 22.236371994,
+            "predicted": 22.262,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 24,
+            "reference": 22.4025402069,
+            "predicted": 22.443,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 29,
+            "reference": 23.7460308075,
+            "predicted": 23.785,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 33,
+            "reference": 24.0,
+            "predicted": 24.045,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 38,
+            "reference": 24.4774608612,
+            "predicted": 24.586,
+            "estimated": false
+          },
+          {
+            "line": 20.2488880157,
+            "character": 44,
+            "reference": 25.0895233154,
+            "predicted": 25.107,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 0,
+            "reference": 25.6380958557,
+            "predicted": 25.589,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 5,
+            "reference": 25.9073009491,
+            "predicted": 25.95,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 9,
+            "reference": 26.2222213745,
+            "predicted": 26.271,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 13,
+            "reference": 26.6514282227,
+            "predicted": 26.632,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 23,
+            "reference": 27.4967803955,
+            "predicted": 27.495,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 27,
+            "reference": 27.71301651,
+            "predicted": 27.756,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 34,
+            "reference": 28.4571437836,
+            "predicted": 28.337,
+            "estimated": true
+          },
+          {
+            "line": 25.6380958557,
+            "character": 38,
+            "reference": 28.9625396729,
+            "predicted": 28.979,
+            "estimated": false
+          },
+          {
+            "line": 25.6380958557,
+            "character": 44,
+            "reference": 29.26222229,
+            "predicted": 29.341,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 0,
+            "reference": 31.7790470123,
+            "predicted": 31.77,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 3,
+            "reference": 31.8755550385,
+            "predicted": 31.89,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 10,
+            "reference": 32.3276176453,
+            "predicted": 32.351,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 16,
+            "reference": 32.6577758789,
+            "predicted": 32.792,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 22,
+            "reference": 33.0057144165,
+            "predicted": 33.053,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 28,
+            "reference": 34.4308395386,
+            "predicted": 34.476,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 38,
+            "reference": 34.988117218,
+            "predicted": 35.038,
+            "estimated": false
+          },
+          {
+            "line": 31.7790470123,
+            "character": 44,
+            "reference": 35.2888870239,
+            "predicted": 35.298,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 0,
+            "reference": 36.2311096191,
+            "predicted": 36.342,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 5,
+            "reference": 36.4821777344,
+            "predicted": 36.603,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 9,
+            "reference": 36.9306106567,
+            "predicted": 36.945,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 13,
+            "reference": 37.2027206421,
+            "predicted": 37.306,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 21,
+            "reference": 37.9602737427,
+            "predicted": 38.169,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 27,
+            "reference": 38.4783668518,
+            "predicted": 38.37,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 35,
+            "reference": 39.2642173767,
+            "predicted": 38.992,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 39,
+            "reference": 39.6560554504,
+            "predicted": 39.434,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 45,
+            "reference": 39.8998641968,
+            "predicted": 39.876,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 50,
+            "reference": 40.3196372986,
+            "predicted": 40.357,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 54,
+            "reference": 40.5507469177,
+            "predicted": 40.578,
+            "estimated": false
+          },
+          {
+            "line": 36.2311096191,
+            "character": 59,
+            "reference": 40.9839439392,
+            "predicted": 40.839,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 0,
+            "reference": 41.6130599976,
+            "predicted": 41.613,
+            "estimated": true
+          },
+          {
+            "line": 41.6130599976,
+            "character": 3,
+            "reference": 41.9874839783,
+            "predicted": 41.944,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 8,
+            "reference": 42.3140144348,
+            "predicted": 42.366,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 11,
+            "reference": 42.6536064148,
+            "predicted": 42.666,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 17,
+            "reference": 43.3088417053,
+            "predicted": 43.308,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 21,
+            "reference": 43.602722168,
+            "predicted": 43.629,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 26,
+            "reference": 43.8182296753,
+            "predicted": 43.889,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 32,
+            "reference": 45.1091156006,
+            "predicted": 45.172,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 36,
+            "reference": 45.2985038757,
+            "predicted": 45.293,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 41,
+            "reference": 45.631565094,
+            "predicted": 45.634,
+            "estimated": false
+          },
+          {
+            "line": 41.6130599976,
+            "character": 49,
+            "reference": 46.4195899963,
+            "predicted": 46.496,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 0,
+            "reference": 46.9072113037,
+            "predicted": 47.159,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 5,
+            "reference": 47.5940132141,
+            "predicted": 47.641,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 9,
+            "reference": 47.8214950562,
+            "predicted": 47.861,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 15,
+            "reference": 48.2655792236,
+            "predicted": 48.263,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 21,
+            "reference": 48.9404067993,
+            "predicted": 48.945,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 25,
+            "reference": 49.1297950745,
+            "predicted": 49.125,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 31,
+            "reference": 49.4519729614,
+            "predicted": 49.687,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 38,
+            "reference": 50.2465324402,
+            "predicted": 50.289,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 42,
+            "reference": 50.5600013733,
+            "predicted": 50.851,
+            "estimated": false
+          },
+          {
+            "line": 46.9072113037,
+            "character": 51,
+            "reference": 51.5200004578,
+            "predicted": 51.654,
+            "estimated": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "Burn_Out_Man_-_Abendblau",
+      "audioSHA256": "13cc00ff910c701d49bff733d0849b22df78d76d9ffbf5a51c8dce9310152b5b",
+      "baseline": {
+        "seconds": 15.939000000013039,
+        "mixed": {
+          "words": 39,
+          "matched": 39,
+          "maeMs": 166.9826815153846,
+          "medianMs": 122.3262558000009,
+          "p90Ms": 252.2857933,
+          "within100ms": 0.3333333333333333,
+          "within300ms": 0.9230769230769231,
+          "biasMs": 166.14310381794851,
+          "early100ms": 0.0,
+          "late100ms": 0.6666666666666666
+        },
+        "details": [
+          {
+            "line": 3.546122551,
+            "character": 0,
+            "reference": 3.546122551,
+            "predicted": 3.778,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 4,
+            "reference": 3.7257142067,
+            "predicted": 3.978,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 6,
+            "reference": 3.8008162975,
+            "predicted": 4.018,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 10,
+            "reference": 4.597550869,
+            "predicted": 4.701,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 13,
+            "reference": 4.7640814781,
+            "predicted": 4.861,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 18,
+            "reference": 5.0009975433,
+            "predicted": 5.122,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 22,
+            "reference": 5.2016324997,
+            "predicted": 5.323,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 28,
+            "reference": 5.5974602699,
+            "predicted": 5.684,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 32,
+            "reference": 5.9301586151,
+            "predicted": 6.005,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 37,
+            "reference": 6.0901589394,
+            "predicted": 6.466,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 44,
+            "reference": 6.5549206734,
+            "predicted": 7.791,
+            "estimated": false
+          },
+          {
+            "line": 9.4868030548,
+            "character": 0,
+            "reference": 9.4868030548,
+            "predicted": 9.487,
+            "estimated": true
+          },
+          {
+            "line": 9.4868030548,
+            "character": 5,
+            "reference": 9.6711111069,
+            "predicted": 10.039,
+            "estimated": false
+          },
+          {
+            "line": 9.4868030548,
+            "character": 12,
+            "reference": 10.6347389221,
+            "predicted": 10.721,
+            "estimated": false
+          },
+          {
+            "line": 9.4868030548,
+            "character": 17,
+            "reference": 11.3429479599,
+            "predicted": 11.443,
+            "estimated": false
+          },
+          {
+            "line": 9.4868030548,
+            "character": 24,
+            "reference": 12.3036737442,
+            "predicted": 12.426,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 0,
+            "reference": 13.9609975815,
+            "predicted": 14.133,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 7,
+            "reference": 14.5066671371,
+            "predicted": 14.655,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 10,
+            "reference": 14.9710655212,
+            "predicted": 15.016,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 15,
+            "reference": 15.7663488388,
+            "predicted": 16.02,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 19,
+            "reference": 16.132062912,
+            "predicted": 16.321,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 0,
+            "reference": 17.7371425629,
+            "predicted": 17.888,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 4,
+            "reference": 17.8996829987,
+            "predicted": 18.069,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 10,
+            "reference": 18.1859416962,
+            "predicted": 18.31,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 15,
+            "reference": 18.4018135071,
+            "predicted": 18.51,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 20,
+            "reference": 18.8879814148,
+            "predicted": 18.992,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 24,
+            "reference": 19.2562351227,
+            "predicted": 19.494,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 30,
+            "reference": 20.1287975311,
+            "predicted": 20.256,
+            "estimated": false
+          },
+          {
+            "line": 21.7919273376,
+            "character": 0,
+            "reference": 21.7919273376,
+            "predicted": 21.963,
+            "estimated": false
+          },
+          {
+            "line": 21.7919273376,
+            "character": 4,
+            "reference": 22.2273006439,
+            "predicted": 22.425,
+            "estimated": false
+          },
+          {
+            "line": 21.7919273376,
+            "character": 10,
+            "reference": 22.807800293,
+            "predicted": 22.907,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 0,
+            "reference": 26.0694789886,
+            "predicted": 26.06,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 5,
+            "reference": 26.4068927765,
+            "predicted": 26.4,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 13,
+            "reference": 26.822675705,
+            "predicted": 26.961,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 19,
+            "reference": 27.0875282288,
+            "predicted": 27.141,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 24,
+            "reference": 27.2108840942,
+            "predicted": 27.262,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 29,
+            "reference": 27.3124713898,
+            "predicted": 27.362,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 32,
+            "reference": 27.4213142395,
+            "predicted": 27.482,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 37,
+            "reference": 27.7315196991,
+            "predicted": 27.983,
+            "estimated": true
+          }
+        ]
+      },
+      "candidate": {
+        "seconds": 33.07800000000134,
+        "mixed": {
+          "words": 39,
+          "matched": 39,
+          "maeMs": 51.452739182051296,
+          "medianMs": 26.528228800000164,
+          "p90Ms": 126.26107789999885,
+          "within100ms": 0.8461538461538461,
+          "within300ms": 0.9743589743589743,
+          "biasMs": 40.86105253589732,
+          "early100ms": 0.0,
+          "late100ms": 0.15384615384615385
+        },
+        "details": [
+          {
+            "line": 3.546122551,
+            "character": 0,
+            "reference": 3.546122551,
+            "predicted": 3.537,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 4,
+            "reference": 3.7257142067,
+            "predicted": 3.677,
+            "estimated": true
+          },
+          {
+            "line": 3.546122551,
+            "character": 6,
+            "reference": 3.8008162975,
+            "predicted": 3.778,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 10,
+            "reference": 4.597550869,
+            "predicted": 4.64,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 13,
+            "reference": 4.7640814781,
+            "predicted": 4.801,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 18,
+            "reference": 5.0009975433,
+            "predicted": 5.022,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 22,
+            "reference": 5.2016324997,
+            "predicted": 5.222,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 28,
+            "reference": 5.5974602699,
+            "predicted": 5.664,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 32,
+            "reference": 5.9301586151,
+            "predicted": 5.945,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 37,
+            "reference": 6.0901589394,
+            "predicted": 6.145,
+            "estimated": false
+          },
+          {
+            "line": 3.546122551,
+            "character": 44,
+            "reference": 6.5549206734,
+            "predicted": 6.627,
+            "estimated": false
+          },
+          {
+            "line": 9.4868030548,
+            "character": 0,
+            "reference": 9.4868030548,
+            "predicted": 9.487,
+            "estimated": true
+          },
+          {
+            "line": 9.4868030548,
+            "character": 5,
+            "reference": 9.6711111069,
+            "predicted": 9.899,
+            "estimated": false
+          },
+          {
+            "line": 9.4868030548,
+            "character": 12,
+            "reference": 10.6347389221,
+            "predicted": 10.761,
+            "estimated": false
+          },
+          {
+            "line": 9.4868030548,
+            "character": 17,
+            "reference": 11.3429479599,
+            "predicted": 11.363,
+            "estimated": false
+          },
+          {
+            "line": 9.4868030548,
+            "character": 24,
+            "reference": 12.3036737442,
+            "predicted": 12.346,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 0,
+            "reference": 13.9609975815,
+            "predicted": 13.952,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 7,
+            "reference": 14.5066671371,
+            "predicted": 14.815,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 10,
+            "reference": 14.9710655212,
+            "predicted": 14.976,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 15,
+            "reference": 15.7663488388,
+            "predicted": 15.899,
+            "estimated": false
+          },
+          {
+            "line": 13.9609975815,
+            "character": 19,
+            "reference": 16.132062912,
+            "predicted": 16.241,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 0,
+            "reference": 17.7371425629,
+            "predicted": 17.728,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 4,
+            "reference": 17.8996829987,
+            "predicted": 17.929,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 10,
+            "reference": 18.1859416962,
+            "predicted": 18.209,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 15,
+            "reference": 18.4018135071,
+            "predicted": 18.39,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 20,
+            "reference": 18.8879814148,
+            "predicted": 18.912,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 24,
+            "reference": 19.2562351227,
+            "predicted": 19.413,
+            "estimated": false
+          },
+          {
+            "line": 17.7371425629,
+            "character": 30,
+            "reference": 20.1287975311,
+            "predicted": 20.196,
+            "estimated": false
+          },
+          {
+            "line": 21.7919273376,
+            "character": 0,
+            "reference": 21.7919273376,
+            "predicted": 21.843,
+            "estimated": false
+          },
+          {
+            "line": 21.7919273376,
+            "character": 4,
+            "reference": 22.2273006439,
+            "predicted": 22.305,
+            "estimated": false
+          },
+          {
+            "line": 21.7919273376,
+            "character": 10,
+            "reference": 22.807800293,
+            "predicted": 22.867,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 0,
+            "reference": 26.0694789886,
+            "predicted": 26.069,
+            "estimated": true
+          },
+          {
+            "line": 26.0694789886,
+            "character": 5,
+            "reference": 26.4068927765,
+            "predicted": 26.36,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 13,
+            "reference": 26.822675705,
+            "predicted": 26.821,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 19,
+            "reference": 27.0875282288,
+            "predicted": 27.061,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 24,
+            "reference": 27.2108840942,
+            "predicted": 27.201,
+            "estimated": true
+          },
+          {
+            "line": 26.0694789886,
+            "character": 29,
+            "reference": 27.3124713898,
+            "predicted": 27.302,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 32,
+            "reference": 27.4213142395,
+            "predicted": 27.422,
+            "estimated": false
+          },
+          {
+            "line": 26.0694789886,
+            "character": 37,
+            "reference": 27.7315196991,
+            "predicted": 27.742,
+            "estimated": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "Da_wurdest_du_geboren_-_Alice_Tlustos_",
+      "audioSHA256": "edb3e072616e2569b6692dc6d667ff2c18111748e62fd6bc87b037f011976a33",
+      "baseline": {
+        "seconds": 19.82900000000518,
+        "mixed": {
+          "words": 43,
+          "matched": 43,
+          "maeMs": 144.81058706279083,
+          "medianMs": 129.79998780000557,
+          "p90Ms": 223.7558899000014,
+          "within100ms": 0.2558139534883721,
+          "within300ms": 0.9302325581395349,
+          "biasMs": 136.55998646744203,
+          "early100ms": 0.023255813953488372,
+          "late100ms": 0.7209302325581395
+        },
+        "details": [
+          {
+            "line": 7.719183445,
+            "character": 0,
+            "reference": 7.719183445,
+            "predicted": 7.719,
+            "estimated": true
+          },
+          {
+            "line": 7.719183445,
+            "character": 13,
+            "reference": 9.4334697723,
+            "predicted": 9.511,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 16,
+            "reference": 9.6261224747,
+            "predicted": 9.712,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 23,
+            "reference": 10.4261226654,
+            "predicted": 10.452,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 30,
+            "reference": 11.3502044678,
+            "predicted": 11.173,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 36,
+            "reference": 13.4922447205,
+            "predicted": 13.636,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 42,
+            "reference": 14.4457139969,
+            "predicted": 14.497,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 46,
+            "reference": 14.7461223602,
+            "predicted": 14.857,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 0,
+            "reference": 17.2897968292,
+            "predicted": 17.641,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 7,
+            "reference": 17.9428577423,
+            "predicted": 18.282,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 12,
+            "reference": 18.5959186554,
+            "predicted": 18.722,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 16,
+            "reference": 19.3364181519,
+            "predicted": 19.443,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 21,
+            "reference": 20.316734314,
+            "predicted": 20.505,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 28,
+            "reference": 21.1722450256,
+            "predicted": 21.246,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 0,
+            "reference": 25.5825843811,
+            "predicted": 25.794,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 7,
+            "reference": 26.1322441101,
+            "predicted": 26.356,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 13,
+            "reference": 26.667755127,
+            "predicted": 26.757,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 17,
+            "reference": 27.1118373871,
+            "predicted": 27.338,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 21,
+            "reference": 27.5657138824,
+            "predicted": 27.739,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 30,
+            "reference": 29.4497966766,
+            "predicted": 29.625,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 37,
+            "reference": 30.2759189606,
+            "predicted": 30.527,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 42,
+            "reference": 30.7624492645,
+            "predicted": 30.868,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 46,
+            "reference": 31.4089794159,
+            "predicted": 31.57,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 0,
+            "reference": 33.3061218262,
+            "predicted": 33.497,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 7,
+            "reference": 34.3477554321,
+            "predicted": 34.479,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 14,
+            "reference": 34.8125152588,
+            "predicted": 34.84,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 20,
+            "reference": 35.8574142456,
+            "predicted": 36.003,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 27,
+            "reference": 36.5583686829,
+            "predicted": 36.684,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 0,
+            "reference": 41.0840797424,
+            "predicted": 41.295,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 9,
+            "reference": 41.9069404602,
+            "predicted": 41.995,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 13,
+            "reference": 42.305305481,
+            "predicted": 42.416,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 17,
+            "reference": 42.520816803,
+            "predicted": 42.656,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 23,
+            "reference": 43.0367355347,
+            "predicted": 43.156,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 26,
+            "reference": 43.2359199524,
+            "predicted": 43.357,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 33,
+            "reference": 44.5126533508,
+            "predicted": 44.638,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 45,
+            "reference": 46.4359169006,
+            "predicted": 46.52,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 0,
+            "reference": 48.8722000122,
+            "predicted": 49.002,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 5,
+            "reference": 49.0808181763,
+            "predicted": 49.243,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 10,
+            "reference": 49.2901573181,
+            "predicted": 49.463,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 15,
+            "reference": 49.8514289856,
+            "predicted": 49.903,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 19,
+            "reference": 50.0375518799,
+            "predicted": 50.163,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 24,
+            "reference": 51.2587738037,
+            "predicted": 51.564,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 29,
+            "reference": 51.9140129089,
+            "predicted": 52.104,
+            "estimated": false
+          }
+        ]
+      },
+      "candidate": {
+        "seconds": 61.54699999999866,
+        "mixed": {
+          "words": 43,
+          "matched": 43,
+          "maeMs": 61.87712850930255,
+          "medianMs": 49.12236020000016,
+          "p90Ms": 105.22619629999497,
+          "within100ms": 0.8604651162790697,
+          "within300ms": 0.9767441860465116,
+          "biasMs": 22.11812600232587,
+          "early100ms": 0.046511627906976744,
+          "late100ms": 0.09302325581395349
+        },
+        "details": [
+          {
+            "line": 7.719183445,
+            "character": 0,
+            "reference": 7.719183445,
+            "predicted": 7.709,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 13,
+            "reference": 9.4334697723,
+            "predicted": 8.951,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 16,
+            "reference": 9.6261224747,
+            "predicted": 9.631,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 23,
+            "reference": 10.4261226654,
+            "predicted": 10.432,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 30,
+            "reference": 11.3502044678,
+            "predicted": 11.433,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 36,
+            "reference": 13.4922447205,
+            "predicted": 13.496,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 42,
+            "reference": 14.4457139969,
+            "predicted": 14.396,
+            "estimated": false
+          },
+          {
+            "line": 7.719183445,
+            "character": 46,
+            "reference": 14.7461223602,
+            "predicted": 14.697,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 0,
+            "reference": 17.2897968292,
+            "predicted": 17.36,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 7,
+            "reference": 17.9428577423,
+            "predicted": 18.101,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 12,
+            "reference": 18.5959186554,
+            "predicted": 18.602,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 16,
+            "reference": 19.3364181519,
+            "predicted": 19.383,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 21,
+            "reference": 20.316734314,
+            "predicted": 20.385,
+            "estimated": false
+          },
+          {
+            "line": 17.2897968292,
+            "character": 28,
+            "reference": 21.1722450256,
+            "predicted": 21.026,
+            "estimated": true
+          },
+          {
+            "line": 25.5825843811,
+            "character": 0,
+            "reference": 25.5825843811,
+            "predicted": 25.633,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 7,
+            "reference": 26.1322441101,
+            "predicted": 26.255,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 13,
+            "reference": 26.667755127,
+            "predicted": 26.676,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 17,
+            "reference": 27.1118373871,
+            "predicted": 27.218,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 21,
+            "reference": 27.5657138824,
+            "predicted": 27.619,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 30,
+            "reference": 29.4497966766,
+            "predicted": 29.525,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 37,
+            "reference": 30.2759189606,
+            "predicted": 30.367,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 42,
+            "reference": 30.7624492645,
+            "predicted": 30.788,
+            "estimated": false
+          },
+          {
+            "line": 25.5825843811,
+            "character": 46,
+            "reference": 31.4089794159,
+            "predicted": 31.49,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 0,
+            "reference": 33.3061218262,
+            "predicted": 33.337,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 7,
+            "reference": 34.3477554321,
+            "predicted": 34.359,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 14,
+            "reference": 34.8125152588,
+            "predicted": 34.8,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 20,
+            "reference": 35.8574142456,
+            "predicted": 35.902,
+            "estimated": false
+          },
+          {
+            "line": 33.3061218262,
+            "character": 27,
+            "reference": 36.5583686829,
+            "predicted": 36.464,
+            "estimated": true
+          },
+          {
+            "line": 41.0840797424,
+            "character": 0,
+            "reference": 41.0840797424,
+            "predicted": 41.094,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 9,
+            "reference": 41.9069404602,
+            "predicted": 41.915,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 13,
+            "reference": 42.305305481,
+            "predicted": 42.356,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 17,
+            "reference": 42.520816803,
+            "predicted": 42.556,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 23,
+            "reference": 43.0367355347,
+            "predicted": 43.076,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 26,
+            "reference": 43.2359199524,
+            "predicted": 43.276,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 33,
+            "reference": 44.5126533508,
+            "predicted": 44.598,
+            "estimated": false
+          },
+          {
+            "line": 41.0840797424,
+            "character": 45,
+            "reference": 46.4359169006,
+            "predicted": 46.5,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 0,
+            "reference": 48.8722000122,
+            "predicted": 48.862,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 5,
+            "reference": 49.0808181763,
+            "predicted": 49.122,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 10,
+            "reference": 49.2901573181,
+            "predicted": 49.363,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 15,
+            "reference": 49.8514289856,
+            "predicted": 49.863,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 19,
+            "reference": 50.0375518799,
+            "predicted": 50.063,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 24,
+            "reference": 51.2587738037,
+            "predicted": 51.364,
+            "estimated": false
+          },
+          {
+            "line": 48.8722000122,
+            "character": 29,
+            "reference": 51.9140129089,
+            "predicted": 51.984,
+            "estimated": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "Drei_N\u00fcsse_-_patrouille",
+      "audioSHA256": "4fa225cad8a4a35078c4532751453160890346804ca125bc4b2efd0206627c09",
+      "baseline": {
+        "seconds": 11.68699999999808,
+        "mixed": {
+          "words": 58,
+          "matched": 58,
+          "maeMs": 83.40262393448289,
+          "medianMs": 65.59839630000042,
+          "p90Ms": 199.03126530000037,
+          "within100ms": 0.7586206896551724,
+          "within300ms": 1.0,
+          "biasMs": 72.44183744482743,
+          "early100ms": 0.017241379310344827,
+          "late100ms": 0.22413793103448276
+        },
+        "details": [
+          {
+            "line": 16.4799995422,
+            "character": 0,
+            "reference": 16.4799995422,
+            "predicted": 16.752,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 5,
+            "reference": 16.7339687347,
+            "predicted": 16.933,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 9,
+            "reference": 17.1740589142,
+            "predicted": 17.214,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 14,
+            "reference": 17.4374599457,
+            "predicted": 17.495,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 18,
+            "reference": 17.879365921,
+            "predicted": 17.615,
+            "estimated": true
+          },
+          {
+            "line": 16.4799995422,
+            "character": 23,
+            "reference": 18.1376876831,
+            "predicted": 18.177,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 27,
+            "reference": 18.5422229767,
+            "predicted": 18.579,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 30,
+            "reference": 18.9968261719,
+            "predicted": 19.04,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 0,
+            "reference": 19.9949207306,
+            "predicted": 19.995,
+            "estimated": true
+          },
+          {
+            "line": 19.9949207306,
+            "character": 3,
+            "reference": 20.1955547333,
+            "predicted": 20.286,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 8,
+            "reference": 20.439365387,
+            "predicted": 20.446,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 13,
+            "reference": 20.6730155945,
+            "predicted": 20.687,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 21,
+            "reference": 21.0514278412,
+            "predicted": 21.147,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 26,
+            "reference": 21.5390472412,
+            "predicted": 21.568,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 31,
+            "reference": 21.7752380371,
+            "predicted": 21.849,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 35,
+            "reference": 22.0012702942,
+            "predicted": 22.069,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 39,
+            "reference": 22.2247619629,
+            "predicted": 22.329,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 43,
+            "reference": 22.4482536316,
+            "predicted": 22.51,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 52,
+            "reference": 22.7250785828,
+            "predicted": 22.75,
+            "estimated": true
+          },
+          {
+            "line": 19.9949207306,
+            "character": 55,
+            "reference": 22.9471206665,
+            "predicted": 23.011,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 0,
+            "reference": 23.8425388336,
+            "predicted": 24.055,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 5,
+            "reference": 24.1269836426,
+            "predicted": 24.276,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 9,
+            "reference": 24.5688896179,
+            "predicted": 24.557,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 14,
+            "reference": 24.8431739807,
+            "predicted": 24.879,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 18,
+            "reference": 25.2429924011,
+            "predicted": 25.261,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 23,
+            "reference": 25.5071201324,
+            "predicted": 25.562,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 27,
+            "reference": 25.9512023926,
+            "predicted": 26.005,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 32,
+            "reference": 26.3796825409,
+            "predicted": 26.447,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 0,
+            "reference": 27.3625392914,
+            "predicted": 27.635,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 4,
+            "reference": 27.5733337402,
+            "predicted": 27.736,
+            "estimated": true
+          },
+          {
+            "line": 27.3625392914,
+            "character": 9,
+            "reference": 27.7892055511,
+            "predicted": 27.997,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 13,
+            "reference": 28.0177783966,
+            "predicted": 28.078,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 18,
+            "reference": 28.2590484619,
+            "predicted": 28.279,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 23,
+            "reference": 28.4774608612,
+            "predicted": 28.5,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 29,
+            "reference": 28.9407711029,
+            "predicted": 28.902,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 33,
+            "reference": 29.1526527405,
+            "predicted": 29.244,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 37,
+            "reference": 29.3968257904,
+            "predicted": 29.465,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 43,
+            "reference": 29.8463497162,
+            "predicted": 30.008,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 51,
+            "reference": 30.3314285278,
+            "predicted": 30.41,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 0,
+            "reference": 31.0653972626,
+            "predicted": 31.065,
+            "estimated": true
+          },
+          {
+            "line": 31.0653972626,
+            "character": 5,
+            "reference": 31.2888889313,
+            "predicted": 31.337,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 11,
+            "reference": 31.5250797272,
+            "predicted": 31.658,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 15,
+            "reference": 31.7485713959,
+            "predicted": 31.819,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 19,
+            "reference": 31.9720630646,
+            "predicted": 31.979,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 24,
+            "reference": 32.2082557678,
+            "predicted": 32.26,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 29,
+            "reference": 32.432472229,
+            "predicted": 32.521,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 33,
+            "reference": 32.5659866333,
+            "predicted": 32.722,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 36,
+            "reference": 32.7459411621,
+            "predicted": 32.842,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 41,
+            "reference": 33.0013618469,
+            "predicted": 33.083,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 45,
+            "reference": 33.3264389038,
+            "predicted": 33.324,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 0,
+            "reference": 34.4584121704,
+            "predicted": 34.69,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 8,
+            "reference": 34.8825378418,
+            "predicted": 34.951,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 16,
+            "reference": 35.157913208,
+            "predicted": 35.251,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 20,
+            "reference": 35.4412689209,
+            "predicted": 35.472,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 24,
+            "reference": 35.5961914062,
+            "predicted": 35.753,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 28,
+            "reference": 35.847618103,
+            "predicted": 35.873,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 35,
+            "reference": 36.3047637939,
+            "predicted": 36.375,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 39,
+            "reference": 36.5815887451,
+            "predicted": 36.636,
+            "estimated": false
+          }
+        ]
+      },
+      "candidate": {
+        "seconds": 21.12600000000384,
+        "mixed": {
+          "words": 58,
+          "matched": 58,
+          "maeMs": 43.35746212758605,
+          "medianMs": 27.558258050000006,
+          "p90Ms": 91.88893130000153,
+          "within100ms": 0.9137931034482759,
+          "within300ms": 0.9827586206896551,
+          "biasMs": 0.9935615827585628,
+          "early100ms": 0.017241379310344827,
+          "late100ms": 0.06896551724137931
+        },
+        "details": [
+          {
+            "line": 16.4799995422,
+            "character": 0,
+            "reference": 16.4799995422,
+            "predicted": 16.471,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 5,
+            "reference": 16.7339687347,
+            "predicted": 16.712,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 9,
+            "reference": 17.1740589142,
+            "predicted": 17.133,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 14,
+            "reference": 17.4374599457,
+            "predicted": 17.414,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 18,
+            "reference": 17.879365921,
+            "predicted": 17.856,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 23,
+            "reference": 18.1376876831,
+            "predicted": 18.157,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 27,
+            "reference": 18.5422229767,
+            "predicted": 18.539,
+            "estimated": false
+          },
+          {
+            "line": 16.4799995422,
+            "character": 30,
+            "reference": 18.9968261719,
+            "predicted": 19.0,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 0,
+            "reference": 19.9949207306,
+            "predicted": 20.126,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 3,
+            "reference": 20.1955547333,
+            "predicted": 20.246,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 8,
+            "reference": 20.439365387,
+            "predicted": 20.346,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 13,
+            "reference": 20.6730155945,
+            "predicted": 20.606,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 21,
+            "reference": 21.0514278412,
+            "predicted": 21.047,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 26,
+            "reference": 21.5390472412,
+            "predicted": 21.528,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 31,
+            "reference": 21.7752380371,
+            "predicted": 21.849,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 35,
+            "reference": 22.0012702942,
+            "predicted": 22.009,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 39,
+            "reference": 22.2247619629,
+            "predicted": 22.269,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 43,
+            "reference": 22.4482536316,
+            "predicted": 22.47,
+            "estimated": false
+          },
+          {
+            "line": 19.9949207306,
+            "character": 52,
+            "reference": 22.7250785828,
+            "predicted": 22.77,
+            "estimated": true
+          },
+          {
+            "line": 19.9949207306,
+            "character": 55,
+            "reference": 22.9471206665,
+            "predicted": 23.282,
+            "estimated": true
+          },
+          {
+            "line": 23.8425388336,
+            "character": 0,
+            "reference": 23.8425388336,
+            "predicted": 23.834,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 5,
+            "reference": 24.1269836426,
+            "predicted": 24.075,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 9,
+            "reference": 24.5688896179,
+            "predicted": 24.497,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 14,
+            "reference": 24.8431739807,
+            "predicted": 24.799,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 18,
+            "reference": 25.2429924011,
+            "predicted": 25.241,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 23,
+            "reference": 25.5071201324,
+            "predicted": 25.502,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 27,
+            "reference": 25.9512023926,
+            "predicted": 25.944,
+            "estimated": false
+          },
+          {
+            "line": 23.8425388336,
+            "character": 32,
+            "reference": 26.3796825409,
+            "predicted": 26.386,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 0,
+            "reference": 27.3625392914,
+            "predicted": 27.495,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 4,
+            "reference": 27.5733337402,
+            "predicted": 27.575,
+            "estimated": true
+          },
+          {
+            "line": 27.3625392914,
+            "character": 9,
+            "reference": 27.7892055511,
+            "predicted": 27.796,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 13,
+            "reference": 28.0177783966,
+            "predicted": 27.977,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 18,
+            "reference": 28.2590484619,
+            "predicted": 28.198,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 23,
+            "reference": 28.4774608612,
+            "predicted": 28.44,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 29,
+            "reference": 28.9407711029,
+            "predicted": 28.963,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 33,
+            "reference": 29.1526527405,
+            "predicted": 29.164,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 37,
+            "reference": 29.3968257904,
+            "predicted": 29.405,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 43,
+            "reference": 29.8463497162,
+            "predicted": 29.868,
+            "estimated": false
+          },
+          {
+            "line": 27.3625392914,
+            "character": 51,
+            "reference": 30.3314285278,
+            "predicted": 30.189,
+            "estimated": true
+          },
+          {
+            "line": 31.0653972626,
+            "character": 0,
+            "reference": 31.0653972626,
+            "predicted": 30.976,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 5,
+            "reference": 31.2888889313,
+            "predicted": 31.197,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 11,
+            "reference": 31.5250797272,
+            "predicted": 31.518,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 15,
+            "reference": 31.7485713959,
+            "predicted": 31.718,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 19,
+            "reference": 31.9720630646,
+            "predicted": 31.899,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 24,
+            "reference": 32.2082557678,
+            "predicted": 32.2,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 29,
+            "reference": 32.432472229,
+            "predicted": 32.461,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 33,
+            "reference": 32.5659866333,
+            "predicted": 32.601,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 36,
+            "reference": 32.7459411621,
+            "predicted": 32.802,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 41,
+            "reference": 33.0013618469,
+            "predicted": 33.043,
+            "estimated": false
+          },
+          {
+            "line": 31.0653972626,
+            "character": 45,
+            "reference": 33.3264389038,
+            "predicted": 33.304,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 0,
+            "reference": 34.4584121704,
+            "predicted": 34.489,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 8,
+            "reference": 34.8825378418,
+            "predicted": 34.87,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 16,
+            "reference": 35.157913208,
+            "predicted": 35.071,
+            "estimated": true
+          },
+          {
+            "line": 34.4584121704,
+            "character": 20,
+            "reference": 35.4412689209,
+            "predicted": 35.432,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 24,
+            "reference": 35.5961914062,
+            "predicted": 35.713,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 28,
+            "reference": 35.847618103,
+            "predicted": 35.853,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 35,
+            "reference": 36.3047637939,
+            "predicted": 36.335,
+            "estimated": false
+          },
+          {
+            "line": 34.4584121704,
+            "character": 39,
+            "reference": 36.5815887451,
+            "predicted": 36.555,
+            "estimated": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "Keine_Lust_-_Jonny_M",
+      "audioSHA256": "a85956eab43ce002b2fc228471a6147eb400201c329eea076ef6df411582a92d",
+      "baseline": {
+        "seconds": 4.609000000004016,
+        "mixed": {
+          "words": 32,
+          "matched": 32,
+          "maeMs": 104.20206021875,
+          "medianMs": 84.14536285000018,
+          "p90Ms": 173.09762569999876,
+          "within100ms": 0.59375,
+          "within300ms": 1.0,
+          "biasMs": 95.11616181875027,
+          "early100ms": 0.0,
+          "late100ms": 0.40625
+        },
+        "details": [
+          {
+            "line": 16.6429023743,
+            "character": 0,
+            "reference": 16.6429023743,
+            "predicted": 16.816,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 4,
+            "reference": 16.7949199677,
+            "predicted": 16.916,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 9,
+            "reference": 17.0031738281,
+            "predicted": 17.097,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 15,
+            "reference": 17.3518371582,
+            "predicted": 17.52,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 20,
+            "reference": 17.7142848969,
+            "predicted": 17.782,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 24,
+            "reference": 17.8971424103,
+            "predicted": 17.963,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 28,
+            "reference": 18.0850791931,
+            "predicted": 18.164,
+            "estimated": false
+          },
+          {
+            "line": 18.6187763214,
+            "character": 0,
+            "reference": 18.6187763214,
+            "predicted": 18.872,
+            "estimated": false
+          },
+          {
+            "line": 18.6187763214,
+            "character": 4,
+            "reference": 18.7918357849,
+            "predicted": 18.932,
+            "estimated": false
+          },
+          {
+            "line": 18.6187763214,
+            "character": 11,
+            "reference": 19.1461219788,
+            "predicted": 19.234,
+            "estimated": false
+          },
+          {
+            "line": 18.6187763214,
+            "character": 22,
+            "reference": 19.71301651,
+            "predicted": 19.737,
+            "estimated": true
+          },
+          {
+            "line": 18.6187763214,
+            "character": 25,
+            "reference": 19.8984127045,
+            "predicted": 19.818,
+            "estimated": false
+          },
+          {
+            "line": 20.413061142,
+            "character": 0,
+            "reference": 20.413061142,
+            "predicted": 20.413,
+            "estimated": true
+          },
+          {
+            "line": 20.413061142,
+            "character": 4,
+            "reference": 20.6138782501,
+            "predicted": 20.767,
+            "estimated": false
+          },
+          {
+            "line": 20.413061142,
+            "character": 8,
+            "reference": 20.7885723114,
+            "predicted": 20.867,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 0,
+            "reference": 21.1608161926,
+            "predicted": 21.213,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 4,
+            "reference": 21.3434925079,
+            "predicted": 21.293,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 11,
+            "reference": 21.5187301636,
+            "predicted": 21.656,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 15,
+            "reference": 21.7117462158,
+            "predicted": 21.817,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 22,
+            "reference": 22.0520629883,
+            "predicted": 22.119,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 0,
+            "reference": 22.413061142,
+            "predicted": 22.664,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 4,
+            "reference": 22.6024494171,
+            "predicted": 22.785,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 9,
+            "reference": 22.786939621,
+            "predicted": 22.905,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 15,
+            "reference": 23.1363258362,
+            "predicted": 23.186,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 20,
+            "reference": 23.5123806,
+            "predicted": 23.527,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 24,
+            "reference": 23.6850795746,
+            "predicted": 23.747,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 28,
+            "reference": 23.8579597473,
+            "predicted": 23.928,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 0,
+            "reference": 24.3999996185,
+            "predicted": 24.655,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 4,
+            "reference": 24.5746936798,
+            "predicted": 24.736,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 11,
+            "reference": 24.9257144928,
+            "predicted": 25.019,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 22,
+            "reference": 25.5004081726,
+            "predicted": 25.565,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 25,
+            "reference": 25.66040802,
+            "predicted": 25.646,
+            "estimated": false
+          }
+        ]
+      },
+      "candidate": {
+        "seconds": 15.54599999999482,
+        "mixed": {
+          "words": 32,
+          "matched": 32,
+          "maeMs": 23.474911212500118,
+          "medianMs": 14.775215149997578,
+          "p90Ms": 40.41270449999956,
+          "within100ms": 0.96875,
+          "within300ms": 1.0,
+          "biasMs": -12.633838181250079,
+          "early100ms": 0.03125,
+          "late100ms": 0.0
+        },
+        "details": [
+          {
+            "line": 16.6429023743,
+            "character": 0,
+            "reference": 16.6429023743,
+            "predicted": 16.655,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 4,
+            "reference": 16.7949199677,
+            "predicted": 16.795,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 9,
+            "reference": 17.0031738281,
+            "predicted": 17.077,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 15,
+            "reference": 17.3518371582,
+            "predicted": 17.339,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 20,
+            "reference": 17.7142848969,
+            "predicted": 17.721,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 24,
+            "reference": 17.8971424103,
+            "predicted": 17.882,
+            "estimated": false
+          },
+          {
+            "line": 16.6429023743,
+            "character": 28,
+            "reference": 18.0850791931,
+            "predicted": 18.084,
+            "estimated": false
+          },
+          {
+            "line": 18.6187763214,
+            "character": 0,
+            "reference": 18.6187763214,
+            "predicted": 18.59,
+            "estimated": false
+          },
+          {
+            "line": 18.6187763214,
+            "character": 4,
+            "reference": 18.7918357849,
+            "predicted": 18.771,
+            "estimated": false
+          },
+          {
+            "line": 18.6187763214,
+            "character": 11,
+            "reference": 19.1461219788,
+            "predicted": 19.134,
+            "estimated": false
+          },
+          {
+            "line": 18.6187763214,
+            "character": 22,
+            "reference": 19.71301651,
+            "predicted": 19.737,
+            "estimated": false
+          },
+          {
+            "line": 18.6187763214,
+            "character": 25,
+            "reference": 19.8984127045,
+            "predicted": 19.858,
+            "estimated": false
+          },
+          {
+            "line": 20.413061142,
+            "character": 0,
+            "reference": 20.413061142,
+            "predicted": 20.405,
+            "estimated": false
+          },
+          {
+            "line": 20.413061142,
+            "character": 4,
+            "reference": 20.6138782501,
+            "predicted": 20.606,
+            "estimated": false
+          },
+          {
+            "line": 20.413061142,
+            "character": 8,
+            "reference": 20.7885723114,
+            "predicted": 20.787,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 0,
+            "reference": 21.1608161926,
+            "predicted": 21.173,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 4,
+            "reference": 21.3434925079,
+            "predicted": 21.293,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 11,
+            "reference": 21.5187301636,
+            "predicted": 21.495,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 15,
+            "reference": 21.7117462158,
+            "predicted": 21.676,
+            "estimated": false
+          },
+          {
+            "line": 21.1608161926,
+            "character": 22,
+            "reference": 22.0520629883,
+            "predicted": 22.039,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 0,
+            "reference": 22.413061142,
+            "predicted": 22.444,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 4,
+            "reference": 22.6024494171,
+            "predicted": 22.584,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 9,
+            "reference": 22.786939621,
+            "predicted": 22.785,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 15,
+            "reference": 23.1363258362,
+            "predicted": 23.005,
+            "estimated": true
+          },
+          {
+            "line": 22.413061142,
+            "character": 20,
+            "reference": 23.5123806,
+            "predicted": 23.467,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 24,
+            "reference": 23.6850795746,
+            "predicted": 23.647,
+            "estimated": false
+          },
+          {
+            "line": 22.413061142,
+            "character": 28,
+            "reference": 23.8579597473,
+            "predicted": 23.868,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 0,
+            "reference": 24.3999996185,
+            "predicted": 24.372,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 4,
+            "reference": 24.5746936798,
+            "predicted": 24.554,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 11,
+            "reference": 24.9257144928,
+            "predicted": 24.918,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 22,
+            "reference": 25.5004081726,
+            "predicted": 25.504,
+            "estimated": false
+          },
+          {
+            "line": 24.3999996185,
+            "character": 25,
+            "reference": 25.66040802,
+            "predicted": 25.646,
+            "estimated": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "SHANEY_23_feat._G1NA_G._x_In_den_Strassen_-_Shaney_23",
+      "audioSHA256": "11490d4859d8c424150f72a2ede788ddb274a149be601316c6caf1c4829c0b69",
+      "baseline": {
+        "seconds": 8.062999999994645,
+        "mixed": {
+          "words": 32,
+          "matched": 32,
+          "maeMs": 118.2466363875001,
+          "medianMs": 111.04554749999895,
+          "p90Ms": 170.49166869999866,
+          "within100ms": 0.375,
+          "within300ms": 1.0,
+          "biasMs": 112.66528892500017,
+          "early100ms": 0.0,
+          "late100ms": 0.625
+        },
+        "details": [
+          {
+            "line": 10.298412323,
+            "character": 0,
+            "reference": 10.298412323,
+            "predicted": 10.409,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 8,
+            "reference": 10.7453966141,
+            "predicted": 10.851,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 12,
+            "reference": 11.0679368973,
+            "predicted": 11.091,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 16,
+            "reference": 11.261677742,
+            "predicted": 11.412,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 20,
+            "reference": 11.4764623642,
+            "predicted": 11.613,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 24,
+            "reference": 11.6876192093,
+            "predicted": 11.833,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 0,
+            "reference": 12.9473018646,
+            "predicted": 13.199,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 3,
+            "reference": 13.2876186371,
+            "predicted": 13.44,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 9,
+            "reference": 13.6304759979,
+            "predicted": 13.741,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 15,
+            "reference": 14.0977773666,
+            "predicted": 14.162,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 21,
+            "reference": 14.3847618103,
+            "predicted": 14.463,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 24,
+            "reference": 14.5396823883,
+            "predicted": 14.624,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 0,
+            "reference": 15.5174598694,
+            "predicted": 15.609,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 4,
+            "reference": 15.6139678955,
+            "predicted": 15.811,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 8,
+            "reference": 15.9263496399,
+            "predicted": 15.971,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 13,
+            "reference": 16.1901130676,
+            "predicted": 16.313,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 18,
+            "reference": 16.5442180634,
+            "predicted": 16.615,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 27,
+            "reference": 17.2673015594,
+            "predicted": 17.178,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 0,
+            "reference": 18.7385025024,
+            "predicted": 18.971,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 4,
+            "reference": 19.0171432495,
+            "predicted": 19.172,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 9,
+            "reference": 19.2457141876,
+            "predicted": 19.353,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 14,
+            "reference": 19.5936508179,
+            "predicted": 19.654,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 22,
+            "reference": 20.1817684174,
+            "predicted": 20.217,
+            "estimated": false
+          },
+          {
+            "line": 21.394285202,
+            "character": 0,
+            "reference": 21.394285202,
+            "predicted": 21.588,
+            "estimated": false
+          },
+          {
+            "line": 21.394285202,
+            "character": 3,
+            "reference": 21.5644435883,
+            "predicted": 21.709,
+            "estimated": false
+          },
+          {
+            "line": 21.394285202,
+            "character": 11,
+            "reference": 22.221496582,
+            "predicted": 22.333,
+            "estimated": false
+          },
+          {
+            "line": 21.394285202,
+            "character": 17,
+            "reference": 22.616235733,
+            "predicted": 22.737,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 0,
+            "reference": 23.7765083313,
+            "predicted": 23.947,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 9,
+            "reference": 24.2474384308,
+            "predicted": 24.388,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 13,
+            "reference": 24.4273929596,
+            "predicted": 24.549,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 17,
+            "reference": 24.6015415192,
+            "predicted": 24.669,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 21,
+            "reference": 24.7350559235,
+            "predicted": 24.829,
+            "estimated": false
+          }
+        ]
+      },
+      "candidate": {
+        "seconds": 18.561000000001513,
+        "mixed": {
+          "words": 32,
+          "matched": 32,
+          "maeMs": 36.21233797500001,
+          "medianMs": 33.53221894999958,
+          "p90Ms": 53.944076500002325,
+          "within100ms": 0.96875,
+          "within300ms": 1.0,
+          "biasMs": 10.352788925000468,
+          "early100ms": 0.03125,
+          "late100ms": 0.0
+        },
+        "details": [
+          {
+            "line": 10.298412323,
+            "character": 0,
+            "reference": 10.298412323,
+            "predicted": 10.289,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 8,
+            "reference": 10.7453966141,
+            "predicted": 10.73,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 12,
+            "reference": 11.0679368973,
+            "predicted": 11.031,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 16,
+            "reference": 11.261677742,
+            "predicted": 11.352,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 20,
+            "reference": 11.4764623642,
+            "predicted": 11.533,
+            "estimated": false
+          },
+          {
+            "line": 10.298412323,
+            "character": 24,
+            "reference": 11.6876192093,
+            "predicted": 11.673,
+            "estimated": true
+          },
+          {
+            "line": 12.9473018646,
+            "character": 0,
+            "reference": 12.9473018646,
+            "predicted": 12.998,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 3,
+            "reference": 13.2876186371,
+            "predicted": 13.299,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 9,
+            "reference": 13.6304759979,
+            "predicted": 13.66,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 15,
+            "reference": 14.0977773666,
+            "predicted": 14.102,
+            "estimated": false
+          },
+          {
+            "line": 12.9473018646,
+            "character": 21,
+            "reference": 14.3847618103,
+            "predicted": 14.403,
+            "estimated": true
+          },
+          {
+            "line": 12.9473018646,
+            "character": 24,
+            "reference": 14.5396823883,
+            "predicted": 14.563,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 0,
+            "reference": 15.5174598694,
+            "predicted": 15.489,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 4,
+            "reference": 15.6139678955,
+            "predicted": 15.65,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 8,
+            "reference": 15.9263496399,
+            "predicted": 15.891,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 13,
+            "reference": 16.1901130676,
+            "predicted": 16.233,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 18,
+            "reference": 16.5442180634,
+            "predicted": 16.575,
+            "estimated": false
+          },
+          {
+            "line": 15.5174598694,
+            "character": 27,
+            "reference": 17.2673015594,
+            "predicted": 17.158,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 0,
+            "reference": 18.7385025024,
+            "predicted": 18.77,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 4,
+            "reference": 19.0171432495,
+            "predicted": 18.971,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 9,
+            "reference": 19.2457141876,
+            "predicted": 19.152,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 14,
+            "reference": 19.5936508179,
+            "predicted": 19.574,
+            "estimated": false
+          },
+          {
+            "line": 18.7385025024,
+            "character": 22,
+            "reference": 20.1817684174,
+            "predicted": 20.177,
+            "estimated": false
+          },
+          {
+            "line": 21.394285202,
+            "character": 0,
+            "reference": 21.394285202,
+            "predicted": 21.426,
+            "estimated": false
+          },
+          {
+            "line": 21.394285202,
+            "character": 3,
+            "reference": 21.5644435883,
+            "predicted": 21.568,
+            "estimated": false
+          },
+          {
+            "line": 21.394285202,
+            "character": 11,
+            "reference": 22.221496582,
+            "predicted": 22.273,
+            "estimated": false
+          },
+          {
+            "line": 21.394285202,
+            "character": 17,
+            "reference": 22.616235733,
+            "predicted": 22.656,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 0,
+            "reference": 23.7765083313,
+            "predicted": 23.827,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 9,
+            "reference": 24.2474384308,
+            "predicted": 24.288,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 13,
+            "reference": 24.4273929596,
+            "predicted": 24.468,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 17,
+            "reference": 24.6015415192,
+            "predicted": 24.609,
+            "estimated": false
+          },
+          {
+            "line": 23.7765083313,
+            "character": 21,
+            "reference": 24.7350559235,
+            "predicted": 24.789,
+            "estimated": false
+          }
+        ]
+      }
+    }
+  ],
+  "aggregate": {
+    "baseline": {
+      "words": 265,
+      "matched": 265,
+      "maeMs": 120.45301553132074,
+      "medianMs": 103.38235469999546,
+      "p90Ms": 223.7558899000014,
+      "within100ms": 0.49056603773584906,
+      "within300ms": 0.969811320754717,
+      "biasMs": 106.79980655094339,
+      "early100ms": 0.022641509433962263,
+      "late100ms": 0.4867924528301887
+    },
+    "candidate": {
+      "words": 265,
+      "matched": 265,
+      "maeMs": 48.9535477056604,
+      "medianMs": 30.878173800005015,
+      "p90Ms": 109.30155939999864,
+      "within100ms": 0.8716981132075472,
+      "within300ms": 0.9886792452830189,
+      "biasMs": 16.113014098113183,
+      "early100ms": 0.03773584905660377,
+      "late100ms": 0.09056603773584905
+    }
+  },
+  "complete": true,
+  "sourceScriptSHA256": "1134171fd919220b16699d3354021d25d6cff70908692d9c7fb1c5272a794432",
+  "timingCaveat": "Sequential baseline then candidate on each recording, no ABBA repeat. First baseline includes its cold loader; inference latency is descriptive only. Model weights acquired separately. Not deployed."
+}
