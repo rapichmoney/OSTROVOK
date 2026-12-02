@@ -1,0 +1,43 @@
+{
+    "runs":  [
+                 {
+                     "mode":  "baseline",
+                     "count":  100,
+                     "milliseconds":  1023.7648,
+                     "millisecondsPerCall":  10.237648,
+                     "cpuMilliseconds":  1109.375,
+                     "allocatedBytesPerCall":  63291.76,
+                     "sameResult":  true
+                 },
+                 {
+                     "mode":  "candidate",
+                     "count":  100,
+                     "milliseconds":  4.2481,
+                     "millisecondsPerCall":  0.042481,
+                     "cpuMilliseconds":  0,
+                     "allocatedBytesPerCall":  2803.12,
+                     "sameResult":  true
+                 },
+                 {
+                     "mode":  "candidate",
+                     "count":  100,
+                     "milliseconds":  3.5153,
+                     "millisecondsPerCall":  0.035153,
+                     "cpuMilliseconds":  0,
+                     "allocatedBytesPerCall":  2787.92,
+                     "sameResult":  true
+                 },
+                 {
+                     "mode":  "baseline",
+                     "count":  100,
+                     "milliseconds":  866.031,
+                     "millisecondsPerCall":  8.660309999999999,
+                     "cpuMilliseconds":  875,
+                     "allocatedBytesPerCall":  63267.92,
+                     "sameResult":  true
+                 }
+             ],
+    "expectedVisiblePlayingVideo":  false,
+    "runtime":  ".NET 9.0.4",
+    "scope":  "Same desktop, same process and runtime. A/B/B/A native window probe only, 100 calls per run. No whole-app CPU or frame-rate claim; no browser titles recorded."
+}

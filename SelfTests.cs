@@ -22,6 +22,7 @@ internal static class SelfTests
             NotificationTests.Run(Check);
             DeviceIdentityTests.Run(root,Check,args);
             PendingWordTimingsTests.Run(Check);
+            await YouTubeWindowProbeTests.RunAsync(Check);
             KaraokeDrawingTests.Run(Check);
             await WordTimingClientTests.RunAsync(root,Check);
             await ArtworkTests.RunAsync(Check);
