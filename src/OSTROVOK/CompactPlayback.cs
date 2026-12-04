@@ -19,6 +19,7 @@ public partial class MainWindow
     private readonly RectangleGeometry compactLyricClip = new();
     private bool compactPlaybackPlaying, equalizerAnimating;
     private Color? equalizerTint;
+    private readonly SolidColorBrush playbackAccent = new(Color.FromRgb(224,228,233));
     private bool equalizerMeasured;
     private string CompactTrackCaption => string.IsNullOrWhiteSpace(media.Artist) ? media.Title : media.Title + " · " + media.Artist;
     private bool HasTimedCompactLyrics => !IsTrackIntroduction && settings.LyricsOnCompact && !settings.MiniMode && lyricsResult?.Synced == true && currentLyricIndex >= 0 && currentLyricIndex < lyricsResult.Lines.Length && !string.IsNullOrWhiteSpace(lyricsResult.Lines[currentLyricIndex].Text);
@@ -77,12 +78,11 @@ public partial class MainWindow
     private void UpdateEqualizerTint()
     {
         var target=artworkColor is Color color?Services.ControlContrast.AccentFor(color):Color.FromRgb(224,228,233);
+        TrackArtist.Foreground=playbackAccent;
         if(equalizerTint==target)return;equalizerTint=target;
         foreach(var bar in CompactPlaybackBars.Children.OfType<System.Windows.Shapes.Rectangle>())
-        {
-            if(bar.Fill is not SolidColorBrush brush||brush.IsFrozen){brush=new SolidColorBrush((bar.Fill as SolidColorBrush)?.Color??target);bar.Fill=brush;}
-            PolishedMotion.Color(brush,target,650);
-        }
+            bar.Fill=playbackAccent;
+        PolishedMotion.Color(playbackAccent,target,650);
     }
 
     private void UpdateMeasuredEqualizer(Services.LoopbackAudio source,double dt)
