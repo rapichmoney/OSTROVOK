@@ -42,6 +42,7 @@ public sealed partial class MediaService : IDisposable
         type == Windows.Media.MediaPlaybackType.Video || artist.Contains("YouTube", StringComparison.OrdinalIgnoreCase) || source.Contains("youtube", StringComparison.OrdinalIgnoreCase) ||
         (type != Windows.Media.MediaPlaybackType.Music && new[] { "chrome", "msedge", "firefox", "browser" }.Any(x => source.Contains(x, StringComparison.OrdinalIgnoreCase)));
     public static int SessionPriority(bool playing, bool video) => playing ? video ? 2 : 3 : 0;
+    internal static string CanonicalSource(string source) => source.Equals("Яндекс Музыка.exe", StringComparison.OrdinalIgnoreCase) || source.Equals("YandexMusic.exe", StringComparison.OrdinalIgnoreCase) ? "ru.yandex.desktop.music" : source;
     public static bool ExcludedMediaSource(string source) => source.Contains("telegram", StringComparison.OrdinalIgnoreCase) || source.Contains("tdesktop", StringComparison.OrdinalIgnoreCase);
     private string youtubeId = "";
     public string ArtworkUrl => Source == "youtube.bridge" ? "https://i.ytimg.com/vi/" + youtubeId + "/hqdefault.jpg" : Source == "ru.yandex.desktop.music" && lastNativeState is { } native && native.TrackId == nativeTrackId && native.Title == Title ? native.ArtworkUrl : "";
@@ -125,7 +126,7 @@ public sealed partial class MediaService : IDisposable
                 {
                     var metadata = await candidate.TryGetMediaPropertiesAsync();
                     bool video = VideoSource(candidate.SourceAppUserModelId, metadata.Artist, metadata.PlaybackType);
-                    bool candidatePlaying = candidate.SourceAppUserModelId == "ru.yandex.desktop.music" && lastNativeState != null && Environment.TickCount64 - nativeMetadataAt < 8000
+                    bool candidatePlaying = CanonicalSource(candidate.SourceAppUserModelId) == "ru.yandex.desktop.music" && lastNativeState != null && Environment.TickCount64 - nativeMetadataAt < 8000
                         ? lastNativeState.Playing
                         : candidate.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
                     candidates.Add((candidate, SessionPriority(candidatePlaying, video)));
@@ -133,14 +134,14 @@ public sealed partial class MediaService : IDisposable
                 catch (Exception) { /* One closing browser tab must not hide the other players. */ }
             }
             var next = candidates.OrderByDescending(x => x.Priority)
-                .ThenByDescending(x => x.Session.SourceAppUserModelId == SelectedSource)
-                .ThenByDescending(x => x.Session.SourceAppUserModelId == Source)
+                .ThenByDescending(x => CanonicalSource(x.Session.SourceAppUserModelId) == CanonicalSource(SelectedSource ?? ""))
+                .ThenByDescending(x => CanonicalSource(x.Session.SourceAppUserModelId) == Source)
                 .ThenByDescending(x => ReferenceEquals(x.Session, manager.GetCurrentSession()))
                 .Select(x => x.Session).FirstOrDefault();
             var browserVideo = nativeOnly || App.SelfTestMode || App.VerificationMode ? null : await YouTubeBrowserBridge.Shared.ReadAsync();
             if (revision != nativeRevision) { refreshPending = true; return; }
             bool nativeMusicPlaying = lastNativeState is { Playing: true } && Environment.TickCount64 - nativeMetadataAt < 8000;
-            if (nativeMusicPlaying && Source != "ru.yandex.desktop.music" && !candidates.Any(x => x.Priority == 3 && x.Session.SourceAppUserModelId != "ru.yandex.desktop.music"))
+            if (nativeMusicPlaying && Source != "ru.yandex.desktop.music" && !candidates.Any(x => x.Priority == 3 && CanonicalSource(x.Session.SourceAppUserModelId) != "ru.yandex.desktop.music"))
             { UpdateNativePlayback(lastNativeState!); Updated?.Invoke(); return; }
             if (!nativeMusicPlaying && !candidates.Any(x => x.Priority == 3) && browserVideo != null && (browserVideo.Playing || Source == "youtube.bridge" || next == null && lastNativeState == null))
             {
@@ -194,7 +195,7 @@ public sealed partial class MediaService : IDisposable
             if (revision != nativeRevision) { refreshPending = true; return; }
             bool nextPlayingMusic = !VideoSource(next.SourceAppUserModelId, properties.Artist, properties.PlaybackType) &&
                 next.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-            if (!sourceStability.Accept(Source, next.SourceAppUserModelId, nextPlayingMusic, Environment.TickCount64)) return;
+            if (!sourceStability.Accept(Source, CanonicalSource(next.SourceAppUserModelId), nextPlayingMusic, Environment.TickCount64)) return;
             if (!ReferenceEquals(session, next))
             {
                 DisconnectSession(); session = next;
@@ -204,11 +205,11 @@ public sealed partial class MediaService : IDisposable
             nativeAvailable = false;
             var playback = next.GetPlaybackInfo();
             var timeline = next.GetTimelineProperties();
-            var native = next.SourceAppUserModelId == "ru.yandex.desktop.music" && Environment.TickCount64 - nativeMetadataAt < 8000 ? lastNativeState : null;
+            var native = CanonicalSource(next.SourceAppUserModelId) == "ru.yandex.desktop.music" && Environment.TickCount64 - nativeMetadataAt < 8000 ? lastNativeState : null;
             Title = native?.Title ?? (string.IsNullOrWhiteSpace(properties.Title) ? "Без названия" : properties.Title);
             Artist = native?.Artist ?? (string.IsNullOrWhiteSpace(properties.Artist) ? properties.AlbumArtist : properties.Artist);
             Album = properties.AlbumTitle;
-            Source = next.SourceAppUserModelId;
+            Source = CanonicalSource(next.SourceAppUserModelId);
             IsVideo = VideoSource(Source, Artist, properties.PlaybackType);
             Playing = native?.Playing ?? playback.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             CanPlay = playback.Controls.IsPlayPauseToggleEnabled;
