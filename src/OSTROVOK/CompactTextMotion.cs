@@ -28,8 +28,7 @@ public partial class MainWindow
         {
             CompactTrack.Inlines.Clear();
             CompactTrack.Inlines.Add(new System.Windows.Documents.Run(media.Title));
-            var artistBrush=((Brush)FindResource("Ink")).CloneCurrentValue();artistBrush.Opacity=.42;
-            CompactTrack.Inlines.Add(new System.Windows.Documents.Run(" · "+media.Artist){Foreground=artistBrush});
+            CompactTrack.Inlines.Add(new System.Windows.Documents.Run(" · "+media.Artist){Foreground=playbackAccent});
         }
         CompactLyricFill.Visibility = Visibility.Collapsed;
         if (compactReadAlong != null) compactReadAlong.Visibility = Visibility.Collapsed; CompactTrack.Opacity = 1;

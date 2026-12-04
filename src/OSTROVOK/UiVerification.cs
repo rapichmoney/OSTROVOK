@@ -448,7 +448,7 @@ public partial class MainWindow
             Check("ready lyrics finish loading without hiding island", !trackVisualPending && TrackVisualSnapshot.Source == null && Shell.Opacity == 1);
             ShowLyrics(new Services.LyricsResult("Интро", [new Services.LyricLine(10, "Первая строка")]), "Интро"); UpdateLyricPosition(0); RefreshIdleContent();
             Check("intro shows track title and artist before first timed line", CompactTrack.Text == CompactTrackCaption && CompactTrack.Text.Contains(media.Artist) && !HasTimedCompactLyrics);
-            Check("compact caption keeps the artist in a separate muted text run",compactCaptionStyled&&CompactTrack.Inlines.LastInline is System.Windows.Documents.Run artistRun&&artistRun.Text==" · "+media.Artist&&Math.Abs(artistRun.Foreground.Opacity-.42)<.001);
+            Check("compact artist shares the expanded artist and visualizer color transition",compactCaptionStyled&&CompactTrack.Inlines.LastInline is System.Windows.Documents.Run artistRun&&artistRun.Text==" · "+media.Artist&&ReferenceEquals(artistRun.Foreground,playbackAccent));
             ShowLyrics(new Services.LyricsResult("Пустое интро", [new Services.LyricLine(0, ""), new Services.LyricLine(10, "Первая строка")]), "Пустое интро"); UpdateLyricPosition(1); RefreshIdleContent();
             Check("empty timed line keeps track caption visible", CompactTrack.Text == CompactTrackCaption && !HasTimedCompactLyrics);
             await Task.Delay(1050); UpdateTrackIntroduction();
