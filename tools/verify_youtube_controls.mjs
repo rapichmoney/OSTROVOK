@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-const script = fs.readFileSync(new URL('../Services/YouTubeControls.js', import.meta.url), 'utf8');
+const script = fs.readFileSync(new URL('../src/OSTROVOK/Services/YouTubeControls.js', import.meta.url), 'utf8');
 const id = 'abcdefghijk';
 function fixture({paused = false, url = `https://www.youtube.com/watch?v=${id}`, missing = false, reject = false} = {}) {
   const video = {paused, ended: false, currentTime: 12, duration: 100, plays: 0, pauses: 0,

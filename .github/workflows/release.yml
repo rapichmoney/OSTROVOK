@@ -5,7 +5,7 @@ on:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['DesktopIsland.csproj', '.github/workflows/release.yml']
+    paths: ['src/OSTROVOK/DesktopIsland.csproj', '.github/workflows/release.yml']
 
 concurrency:
   group: public-release
@@ -127,7 +127,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [xml]$project = Get-Content DesktopIsland.csproj
+          [xml]$project = Get-Content src/OSTROVOK/DesktopIsland.csproj
           $version = $project.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           $tag = "v$version"
           $archive = Get-Item "artifacts/OSTROVOK-$version-win-x64.zip"
@@ -135,5 +135,12 @@ jobs:
           [IO.File]::WriteAllText($archive.FullName + '.sha256', $hash + '  ' + $archive.Name + "`n")
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -eq 0) { throw 'This version already has a release. Bump the version before publishing again.' }
-          gh release create $tag $archive.FullName ($archive.FullName + '.sha256') --repo $env:GITHUB_REPOSITORY --title "OSTROVOK $version" --notes-file RELEASE_NOTES.md --target $env:GITHUB_SHA --latest
+          $previous = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName 2>$null
+          if ($LASTEXITCODE -ne 0) { $previous = $null }
+          gh release create $tag $archive.FullName ($archive.FullName + '.sha256') --repo $env:GITHUB_REPOSITORY --title 'OSTROVOK' --notes-file RELEASE_NOTES.md --target $env:GITHUB_SHA --latest
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+          if ($previous -and $previous -ne $tag) {
+            $previousVersion = $previous.Trim() -replace '^v', ''
+            gh release edit $previous.Trim() --repo $env:GITHUB_REPOSITORY --title "OSTROVOK $previousVersion"
+            if ($LASTEXITCODE -ne 0) { throw 'Previous release title was not archived' }
+          }

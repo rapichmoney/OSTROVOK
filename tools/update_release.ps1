@@ -23,7 +23,7 @@ Copy-Item -LiteralPath (Join-Path $projectRoot 'artifacts\portable\DesktopIsland
 Copy-Item -LiteralPath (Join-Path $projectRoot 'README.md') -Destination (Join-Path $projectRoot 'release\README.md') -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD-PARTY-NOTICES.md') -Destination (Join-Path $projectRoot 'release\THIRD-PARTY-NOTICES.md') -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot 'Licenses') -Destination (Join-Path $projectRoot 'release') -Recurse -Force
-Copy-Item -LiteralPath (Join-Path $projectRoot 'Assets\Fonts\OFL-Aminahs.txt') -Destination (Join-Path $projectRoot 'release\OFL-Aminahs.txt') -Force
+Copy-Item -LiteralPath (Join-Path $projectRoot 'src\OSTROVOK\Assets\Fonts\OFL-Aminahs.txt') -Destination (Join-Path $projectRoot 'release\OFL-Aminahs.txt') -Force
 New-Item -ItemType Directory -Path (Join-Path $projectRoot 'release\tools') -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $projectRoot 'tools\repair_yandex_connection.ps1') -Destination (Join-Path $projectRoot 'release\tools\repair_yandex_connection.ps1') -Force
 if ($InterfaceFont -or $DiscordApplicationId) {

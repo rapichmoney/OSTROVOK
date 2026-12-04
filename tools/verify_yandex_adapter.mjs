@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source = fs.readFileSync(new URL('../Services/YandexAdapter.js', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../src/OSTROVOK/Services/YandexAdapter.js', import.meta.url), 'utf8');
 let requests = 0;
 const plain = { toJSON: () => ({}), $treenode: { root: { environment: {} }, type: { create: () => ({
   async getLyrics(id) { this.currentTrackId = id; this.loadingState = 'RESOLVE'; this.lyrics = 'fixture text'; }

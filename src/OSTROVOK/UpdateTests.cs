@@ -13,7 +13,7 @@ internal static class UpdateTests
 {
     internal static async Task RunAsync(string root, Action<string, bool> check)
     {
-        using var json = JsonDocument.Parse("""{"tag_name":"v99.1.2","draft":false,"prerelease":false,"assets":[{"name":"OSTROVOK-99.1.2-win-x64.zip","size":2048,"browser_download_url":"https://github.com/rapichmoney/OSTROVOK/releases/download/v99.1.2/OSTROVOK-99.1.2-win-x64.zip"},{"name":"OSTROVOK-99.1.2-win-x64.zip.sha256","size":96,"browser_download_url":"https://github.com/rapichmoney/OSTROVOK/releases/download/v99.1.2/OSTROVOK-99.1.2-win-x64.zip.sha256"}]}""");
+        using var json = JsonDocument.Parse("""{"name":"OSTROVOK","tag_name":"v99.1.2","draft":false,"prerelease":false,"assets":[{"name":"OSTROVOK-99.1.2-win-x64.zip","size":2048,"browser_download_url":"https://github.com/rapichmoney/OSTROVOK/releases/download/v99.1.2/OSTROVOK-99.1.2-win-x64.zip"},{"name":"OSTROVOK-99.1.2-win-x64.zip.sha256","size":96,"browser_download_url":"https://github.com/rapichmoney/OSTROVOK/releases/download/v99.1.2/OSTROVOK-99.1.2-win-x64.zip.sha256"}]}""");
         check("new stable release is offered", AppUpdateService.ParseRelease(json.RootElement, new Version(1,0,20))?.Version == new Version(99,1,2));
         check("same release is not reinstalled", AppUpdateService.ParseRelease(json.RootElement, new Version(99,1,2)) == null);
         using var foreign = JsonDocument.Parse(json.RootElement.GetRawText().Replace("github.com/rapichmoney/", "github.com/other/"));

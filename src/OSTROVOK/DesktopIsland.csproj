@@ -9,7 +9,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <Version>1.0.60</Version>
+    <Version>1.0.61</Version>
     <Product>OSTROVOK</Product>
     <Title>OSTROVOK</Title>
     <ApplicationIcon>Assets\Brand\ostrovok.ico</ApplicationIcon>
@@ -18,7 +18,7 @@
   </PropertyGroup>
 
   <ItemGroup><EmbeddedResource Include="Services\YandexAdapter.js" /></ItemGroup>
-  <ItemGroup><EmbeddedResource Include="Services\YouTubeControls.js" /><EmbeddedResource Include="tools\apply-update.ps1" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Services\YouTubeControls.js" /><EmbeddedResource Include="..\..\tools\apply-update.ps1" Link="tools\apply-update.ps1" /></ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Notifications\*.png" />
     <Resource Include="Assets\Welcome\*.png" />
