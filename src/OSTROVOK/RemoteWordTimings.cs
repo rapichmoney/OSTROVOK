@@ -31,7 +31,7 @@ public partial class MainWindow
     private bool applyingRemoteTiming;
     private string timingHistoryOwner="";
     private bool timingHistoryKnown,timingHistoryAttempted,timingHistoryPlaybackAttempted;
-    private string RemoteTimingKey=>media.Source+"\n"+media.TrackPageUrl+"\n"+media.Title+"\n"+media.Artist+"\n"+media.Duration.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+    private string RemoteTimingKey=>media.Source+"\n"+media.TrackPageUrl+"\n"+media.Title+"\n"+media.Artist+"\n"+media.Duration.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+(media.AudioSource==null?"":"\n"+media.AudioSource.Fingerprint);
     private LyricsResult? AvailableRemoteWordTimings=>localLyrics?null:remoteTimingRequest==RemoteTimingKey&&remoteTimingResult?.ServerWordsComplete==true?remoteTimingResult:serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true?lyricsResult:null;
     private bool UsesServerWordTimings=>!localLyrics&&(serverWordTimingsVisible||remoteTimingRequest==RemoteTimingKey&&remoteTimingResult!=null);
     private void StageRemoteWordTimings(string key,LyricsResult result)
@@ -41,7 +41,7 @@ public partial class MainWindow
     }
     private void RequestRemoteWordTimings()
     {
-        if(IsolatedMode||closing||applyingRemoteTiming||localLyrics||!settings.LyricsEnabled||media.Source!="ru.yandex.desktop.music"||!media.Available)return;
+        if(IsolatedMode||closing||applyingRemoteTiming||localLyrics||media.AudioPending||!settings.LyricsEnabled||media.Source!="ru.yandex.desktop.music"||!media.Available)return;
         string key=RemoteTimingKey;
         if(remoteTimingRequest==key&&remoteTimingLyricsRevision==lyricsRevision)
         {
@@ -53,7 +53,7 @@ public partial class MainWindow
         string id=media.TrackPageUrl.Split('/').LastOrDefault()??"";
         if(id.Length==0||!id.All(char.IsAsciiDigit))return;
         remoteTimingRequest=key;remoteTimingLyricsRevision=lyricsRevision;remoteTimingResult=pendingRemoteResult=appliedRemoteResult=appliedLogicalResult=null;pendingWordTimings.Clear();UpdateWordTimingIndicator();
-        var track=new LyricTrack(media.Title,media.Artist,media.Album,media.Duration);
+        var track=new LyricTrack(media.Title,media.Artist,media.Album,media.Duration,media.AudioSource);
         _=ReceiveRemoteWordTimingsAsync(key,id,track,connection,lyricCancellation?.Token??CancellationToken.None);
     }
     private async Task ReceiveRemoteWordTimingsAsync(string key,string id,LyricTrack track,WordTimingConnection connection,CancellationToken cancellation)

@@ -56,7 +56,12 @@ public partial class MainWindow
             requestedLyricsKey = ""; ++lyricsRevision; lyricCancellation?.Cancel();
             ShowLyrics(null, settings.LyricsEnabled ? "Текст песни появится при воспроизведении" : "Поиск текста выключен в настройках"); return;
         }
-        var track = new LyricTrack(media.Title, media.Artist, media.Album, media.Duration);
+        if (media.AudioPending)
+        {
+            requestedLyricsKey = ""; ++lyricsRevision; lyricCancellation?.Cancel();
+            ShowLyrics(null, "Подключаем внешнюю запись…", loading: true); return;
+        }
+        var track = new LyricTrack(media.Title, media.Artist, media.Album, media.Duration, media.AudioSource);
         string requestKey = media.Source + "\n" + media.TrackPageUrl + "\n" + track.Key + "\n" + settings.YandexLyricsEnabled;
         if (!force && requestedLyricsKey == requestKey) return;
         App.Diagnostics?.Event(DiagnosticEvent.LyricsRequested, DiagnosticArea.Lyrics);

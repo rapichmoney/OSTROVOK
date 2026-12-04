@@ -10,9 +10,9 @@ namespace DesktopIsland.Services;
 
 public sealed record LyricWord(double Seconds, int Start, int Length, double? EndSeconds = null, bool Estimated = false);
 public sealed record LyricLine(double Seconds, string Text, double? EndSeconds = null, LyricWord[]? Words = null);
-public sealed record LyricTrack(string Title, string Artist, string Album, double Duration)
+public sealed record LyricTrack(string Title, string Artist, string Album, double Duration, ExternalAudioSource? AudioSource = null)
 {
-    public string Key => $"{Title.Trim()}\n{Artist.Trim()}\n{Album.Trim()}\n{Math.Round(Duration)}";
+    public string Key => $"{Title.Trim()}\n{Artist.Trim()}\n{Album.Trim()}\n{Math.Round(Duration)}" + (AudioSource == null ? "" : "\n" + AudioSource.Fingerprint);
 }
 public sealed record LyricsResult(string Status, LyricLine[] Lines, string PlainText = "", long? RecordId = null, bool Instrumental = false, bool ServerWordsComplete = false, bool ServerGrowingGrid = false)
 {
@@ -49,6 +49,7 @@ public sealed class LyricsService
         }
         cancellation.ThrowIfCancellationRequested();
         result ??= new LyricsResult(primaryUnavailable || secondaryUnavailable ? "Один из сервисов недоступен; доступные источники текст не нашли. Повторите позже или откройте LRC." : "В LRCLIB и резервном сервисе текста нет. Можно открыть свой LRC.", []);
+        result = ForRecording(track, result);
         if (!primaryUnavailable && !secondaryUnavailable)
         {
             if (cache.Count >= 128) cache.Remove(cache.OrderBy(x => x.Value.At).First().Key);
@@ -56,6 +57,9 @@ public sealed class LyricsService
         }
         return result;
     }
+    internal static LyricsResult ForRecording(LyricTrack track, LyricsResult result) => track.AudioSource != null && result.Synced
+        ? result with { Status = "UNCENSORED · текст без таймкодов", Lines = [], PlainText = string.IsNullOrWhiteSpace(result.PlainText) ? string.Join("\n", result.Lines.Select(line => line.Text)) : result.PlainText }
+        : result;
     private async Task<LyricsResult?> FindPrimaryAsync(LyricTrack track, CancellationToken cancellation)
     {
         string query = "track_name=" + Uri.EscapeDataString(track.Title) + "&artist_name=" + Uri.EscapeDataString(track.Artist);

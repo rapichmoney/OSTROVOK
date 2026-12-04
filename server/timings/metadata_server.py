@@ -24,6 +24,7 @@ from cooperative_worker import CooperativeGate
 from acoustic_refinement import QUALITY_POLICY,REFINEMENT_SCHEDULER,RefinementContinuation
 from refinement_backlog import RefinementBacklog
 from idle_library import IdleLibrary
+from uncensored_source import validate_source
 
 SCHEDULER_REVISION="cooperative-slices-v2"
 
@@ -73,7 +74,7 @@ def validate_track(payload):
     if not isinstance(payload, dict) or set(payload) not in ({"track"},{"track","playback"}):
         raise ValueError("metadata-only")
     track = payload["track"]
-    if not isinstance(track, dict) or set(track) != {"provider", "id", "title", "artist", "duration"}:
+    if not isinstance(track, dict) or set(track) not in ({"provider", "id", "title", "artist", "duration"}, {"provider", "id", "title", "artist", "duration", "source"}):
         raise ValueError("invalid-track")
     if track["provider"] != "yandex" or not isinstance(track["id"], str) or not re.fullmatch(r"[0-9]{1,20}", track["id"]):
         raise ValueError("unsupported-source")
@@ -81,6 +82,7 @@ def validate_track(payload):
         raise ValueError("invalid-title")
     if not isinstance(track["duration"], (int, float)) or not math.isfinite(track["duration"]) or not 1 < track["duration"] <= 900:
         raise ValueError("invalid-duration")
+    if 'source' in track:validate_source(track['source'])
     if 'playback' in payload:
         playback=payload['playback']
         if not isinstance(playback,dict) or set(playback)!={'position','playing'} or not isinstance(playback['playing'],bool):raise ValueError('invalid-playback')
@@ -102,7 +104,9 @@ def live_playback_keys():
 
 
 def key_for(track):
-    return hashlib.sha256(canonical([MODEL_REVISION, track["provider"], track["id"], round(track["duration"], 2)]).encode()).hexdigest()
+    identity=[MODEL_REVISION, track["provider"], track["id"], round(track["duration"], 2)]
+    if 'source' in track:identity.append(track['source'])
+    return hashlib.sha256(canonical(identity).encode()).hexdigest()
 
 
 @contextmanager

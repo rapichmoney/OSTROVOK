@@ -72,9 +72,11 @@ def run(module_path=None,signed_http=False):
             # Completion includes 150 atomic checkpoint and SQLite writes. Keep
             # the admission deadline above strict; disk completion on a busy
             # deployment host is not a latency assertion for the scheduler.
-            deadline=time.monotonic()+30
+            deadline=time.monotonic()+120
             while any(api.snapshot(key)['status']!='ready' for key in keys):
-                if time.monotonic()>deadline:raise ValueError('fixture work did not finish')
+                if time.monotonic()>deadline:
+                    states=[api.snapshot(key) for key in keys]
+                    raise ValueError('fixture work did not finish: '+json.dumps({'states':[state['status'] for state in states],'active':api.STATE.get('activeJobs'),'queued':api.JOBS.qsize()}))
                 time.sleep(.005)
             results=[api.snapshot(key)['result'] for key in keys]
             return {'signedHttp':signed_http,'firstFifthSeconds':waited,'oldTracksCompleteAtFifth':len(at_fifth),'maximumActiveInference':maximum,

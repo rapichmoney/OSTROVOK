@@ -14,7 +14,8 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
     internal static bool ValidEndpoint(Uri endpoint)=>endpoint.Scheme=="https"||endpoint.Scheme=="http"&&endpoint.IsLoopback;
     internal static string RequestJson(string id,LyricTrack track,WordTimingPlayback? playback=null)
     {
-        var metadata=new{provider="yandex",id,title=track.Title,artist=track.Artist,duration=track.Duration};
+        var metadata=new Dictionary<string,object>{{"provider","yandex"},{"id",id},{"title",track.Title},{"artist",track.Artist},{"duration",track.Duration}};
+        if(track.AudioSource is {} source)metadata["source"]=new{provider=source.Provider,id=source.Id,sha256=source.Sha256};
         return playback!=null&&double.IsFinite(playback.Position)&&playback.Position>=0&&playback.Position<=track.Duration
             ?JsonSerializer.Serialize(new{track=metadata,playback=new{position=playback.Position,playing=playback.Playing}})
             :JsonSerializer.Serialize(new{track=metadata});
@@ -78,14 +79,14 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
                 string content=partial.GetRawText();
                 if(content!=delivered)
                 {
-                    var update=ParseResult(partial,id,track.Duration,complete:false);
+                    var update=ParseResult(partial,id,track.Duration,complete:false,source:track.AudioSource);
                     if(update!=null){await onUpdate(update);delivered=content;}
                 }
             }
             bool refreshing=status=="ready"&&root.TryGetProperty("refreshing",out var upgrade)&&upgrade.ValueKind==JsonValueKind.True;
             if(status=="ready")
             {
-                var result=ParseResult(root.GetProperty("result"),id,track.Duration);
+                var result=ParseResult(root.GetProperty("result"),id,track.Duration,source:track.AudioSource);
                 if(result==null)return null;
                 string content=root.GetProperty("result").GetRawText();
                 if(!refreshing||content!=delivered){Directory.CreateDirectory(Path.Combine(store.Root,"word-timings"));store.Save(cache,result);}
@@ -101,10 +102,13 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
         }
         return null;
     }
-    internal static LyricsResult? ParseResult(JsonElement result,string id,double duration,bool complete=true)
+    internal static LyricsResult? ParseResult(JsonElement result,string id,double duration,bool complete=true,ExternalAudioSource? source=null)
     {
         var owner=result.GetProperty("track");
         if(owner.GetProperty("provider").GetString()!="yandex"||owner.GetProperty("id").GetString()!=id||Math.Abs(owner.GetProperty("duration").GetDouble()-duration)>.05)return null;
+        var actualSource=owner.TryGetProperty("source",out var audioSource)?ExternalAudioSource.Parse(audioSource):null;
+        if(owner.TryGetProperty("source",out _)&&actualSource==null)return null;
+        if(source?.Fingerprint!=actualSource?.Fingerprint)return null;
         var lines=new List<LyricLine>();double previous=-1;
         foreach(var line in result.GetProperty("lines").EnumerateArray())
         {

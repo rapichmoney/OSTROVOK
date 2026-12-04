@@ -14,6 +14,15 @@ internal static class LyricsFallbackTests
     public static async Task RunAsync(Action<string, bool, string> check)
     {
         var track = new LyricTrack("Example", "Artist", "", 200);
+        using (var client = new HttpClient(new Handler(request => Json(Synced))))
+        {
+            var service = new LyricsService(client);
+            var external = track with { AudioSource = new("uncensored", "123", new string('a',64)) };
+            var result = await service.FindAsync(external);
+            check("external recording discards fallback timestamps but retains lyric text", !result.Synced && result.PlainText == "Тестовая строка", "");
+            var cached = await service.FindAsync(external);
+            check("external plain lyrics cache stays separate from ordinary timed lyrics", !cached.Synced && (await service.FindAsync(track)).Synced, "");
+        }
         using (var client = new HttpClient(new Handler(request => request.RequestUri!.Host == "lrclib.net" ? request.RequestUri.AbsolutePath.EndsWith("/search") ? Json("[]") : Missing() : Json(Synced))))
         {
             var result = await new LyricsService(client).FindAsync(track);

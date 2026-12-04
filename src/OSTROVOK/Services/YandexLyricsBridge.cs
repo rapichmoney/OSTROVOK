@@ -9,7 +9,7 @@ namespace DesktopIsland.Services;
 
 public sealed class YandexLyricsBridge
 {
-    public sealed record PlaybackState(double Position, double Volume, string TrackId, bool Liked, bool Disliked, bool CanLike, bool CanDislike, string Title = "", string Artist = "", double Duration = 0, bool Playing = false, string ArtworkUrl = "");
+    public sealed record PlaybackState(double Position, double Volume, string TrackId, bool Liked, bool Disliked, bool CanLike, bool CanDislike, string Title = "", string Artist = "", double Duration = 0, bool Playing = false, string ArtworkUrl = "", ExternalAudioSource? AudioSource = null, bool AudioPending = false);
     private static readonly HttpClient http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(2) };
     public int Port { get; set; } = 9226;
     public string Status { get; private set; } = "Не подключено";
@@ -21,7 +21,7 @@ public sealed class YandexLyricsBridge
     private static string WarmKey(LyricTrack track)
     {
         static string Normalize(string value) => new(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
-        return Normalize(track.Title) + "\n" + Normalize(track.Artist) + "\n" + Math.Round(track.Duration);
+        return Normalize(track.Title) + "\n" + Normalize(track.Artist) + "\n" + Math.Round(track.Duration) + (track.AudioSource == null ? "" : "\n" + track.AudioSource.Fingerprint);
     }
     internal LyricsResult? TryGetCached(LyricTrack track) => warmLyrics.TryGetValue(WarmKey(track), out var entry) && DateTime.UtcNow - entry.At < TimeSpan.FromHours(1) ? entry.Result : null;
     private void CacheLyrics(LyricTrack track, LyricsResult? result)
@@ -60,6 +60,11 @@ public sealed class YandexLyricsBridge
                 if (!MetadataMatches(after, track) || after.GetProperty("id").GetString() != metadata.GetProperty("id").GetString()) return null;
             }
             var parsed = ParseResult(result);
+            if (track.AudioSource != null && parsed != null)
+            {
+                HasSyncedLyricsHint = false;
+                parsed = LyricsService.ForRecording(track, parsed);
+            }
             if (diagnosticTrackId == null) CacheLyrics(track, parsed);
             Status = parsed?.Status ?? "Яндекс Музыка не отдала текст этого трека"; return parsed;
         }
@@ -83,7 +88,7 @@ public sealed class YandexLyricsBridge
                 var next = prefetched.GetProperty("track");
                 CacheLyrics(new LyricTrack(next.GetProperty("title").GetString() ?? "", next.GetProperty("artist").GetString() ?? "", "", next.GetProperty("duration").GetDouble()), ParseResult(prefetched.GetProperty("result")));
             }
-            return new(result.GetProperty("position").GetDouble(), result.GetProperty("volume").GetDouble(), result.GetProperty("trackId").GetString() ?? "", result.GetProperty("liked").GetBoolean(), result.GetProperty("disliked").GetBoolean(), result.GetProperty("canLike").GetBoolean(), result.GetProperty("canDislike").GetBoolean(), result.GetProperty("title").GetString() ?? "", result.GetProperty("artist").GetString() ?? "", result.GetProperty("duration").GetDouble(), result.GetProperty("playing").GetBoolean(), result.GetProperty("artworkUrl").GetString() ?? "");
+            return new(result.GetProperty("position").GetDouble(), result.GetProperty("volume").GetDouble(), result.GetProperty("trackId").GetString() ?? "", result.GetProperty("liked").GetBoolean(), result.GetProperty("disliked").GetBoolean(), result.GetProperty("canLike").GetBoolean(), result.GetProperty("canDislike").GetBoolean(), result.GetProperty("title").GetString() ?? "", result.GetProperty("artist").GetString() ?? "", result.GetProperty("duration").GetDouble(), result.GetProperty("playing").GetBoolean(), result.GetProperty("artworkUrl").GetString() ?? "", result.TryGetProperty("audioSource", out var audioSource) ? ExternalAudioSource.Parse(audioSource) : null, result.TryGetProperty("audioPending", out var audioPending) && audioPending.ValueKind == JsonValueKind.True);
         }
         catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or WebSocketException or JsonException or InvalidOperationException or KeyNotFoundException) { PlaybackError = ex.GetType().Name + ": " + ex.Message; return null; }
     }
@@ -92,7 +97,8 @@ public sealed class YandexLyricsBridge
         if (metadata.ValueKind != JsonValueKind.Object) return false;
         string Normalize(string value) => new(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         return Normalize(metadata.GetProperty("title").GetString() ?? "") == Normalize(track.Title)
-            && Normalize(metadata.GetProperty("artist").GetString() ?? "") == Normalize(track.Artist);
+            && Normalize(metadata.GetProperty("artist").GetString() ?? "") == Normalize(track.Artist)
+            && (metadata.TryGetProperty("audioSource",out var audioSource)?ExternalAudioSource.Parse(audioSource)?.Fingerprint:null)==track.AudioSource?.Fingerprint;
     }
     private static LyricLine ReadLine(JsonElement data)
     {

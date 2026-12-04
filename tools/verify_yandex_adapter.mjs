@@ -123,3 +123,14 @@ const ratingContext = {document:{querySelectorAll:()=>[album,nativeTrack]}};
 vm.runInNewContext('globalThis.pick = '+window.__islandYandex.ratingButton.toString().replace(/^ratingButton/, 'function'),ratingContext);
 assert.equal(ratingContext.pick('like'),nativeTrack);
 console.log('Ratings recovery: transport buttons are selected without relying on hashed CSS names.');
+
+window.__ymspPlaybackSource = () => ({provider:'uncensored',id:'100',sha256:'a'.repeat(64),duration:106.527325});
+const externalMetadata=window.__islandYandex.metadata();
+assert.equal(externalMetadata.duration,106.527325);
+assert.equal(externalMetadata.audioSource.sha256,'a'.repeat(64));
+window.__ymspPlaybackSource=()=>({pending:true});
+assert.equal(window.__islandYandex.metadata().audioPending,true);
+assert.equal(window.__islandYandex.metadata().audioSource,null);
+window.__ymspPlaybackSource=()=>null;
+assert.equal(window.__islandYandex.metadata().audioSource,null);
+console.log('UNCENSORED: exact external duration and fingerprint are separate from official metadata.');

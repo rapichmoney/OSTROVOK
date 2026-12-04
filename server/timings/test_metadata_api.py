@@ -304,5 +304,13 @@ class MetadataApi(unittest.TestCase):
             for _ in acquired:self.api.WAITERS.release()
 
 
+    def test_external_recording_has_its_own_cache_identity(self):
+        source={'provider':'uncensored','id':'123','sha256':'a'*64}
+        external={**self.track,'source':source}
+        self.assertEqual(self.api.validate_track({'track':external}),external)
+        self.assertNotEqual(self.api.key_for(self.track),self.api.key_for(external))
+        self.assertNotEqual(self.api.key_for(external),self.api.key_for({**external,'source':{**source,'sha256':'b'*64}}))
+        with self.assertRaises(ValueError):self.api.validate_track({'track':{**external,'source':{**source,'url':'http://127.0.0.1/private'}}})
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,12 @@ internal static class WordTimingClientTests
     internal static async Task RunAsync(string root,Action<string,bool,string> check)
     {
         var track=new LyricTrack("Песня","Исполнитель","",30);
+        var audioSource=new ExternalAudioSource("uncensored","123",new string('a',64));
+        var externalTrack=track with{AudioSource=audioSource};
+        using var externalRequest=JsonDocument.Parse(WordTimingClient.RequestJson("123",externalTrack));
+        var externalOwner=externalRequest.RootElement.GetProperty("track");
+        check("external timing request contains a fingerprint but no URL or uploaded audio",externalOwner.GetProperty("source").EnumerateObject().Select(x=>x.Name).Order().SequenceEqual(new[]{"id","provider","sha256"})&&externalOwner.GetProperty("source").GetProperty("sha256").GetString()==audioSource.Sha256,"");
+        check("official and external lyric caches use different keys",track.Key!=externalTrack.Key,"");
         using var request=JsonDocument.Parse(WordTimingClient.RequestJson("123",track));
         var keys=request.RootElement.GetProperty("track").EnumerateObject().Select(x=>x.Name).Order().ToArray();
         check("timing service request contains metadata only",keys.SequenceEqual(new[]{"artist","duration","id","provider","title"})&&request.RootElement.EnumerateObject().Count()==1,"");
@@ -17,6 +23,10 @@ internal static class WordTimingClientTests
         check("invalid playback position is excluded from a timing request",WordTimingClient.RequestJson("123",track,new(double.NaN,true))==WordTimingClient.RequestJson("123",track)&&WordTimingClient.RequestJson("123",track,new(31,true))==WordTimingClient.RequestJson("123",track),"");
         check("remote word timings reject unencrypted public endpoints",!WordTimingClient.ValidEndpoint(new Uri("http://example.com"))&&WordTimingClient.ValidEndpoint(new Uri("http://127.0.0.1:8916"))&&WordTimingClient.ValidEndpoint(new Uri("https://example.com")),"");
         var payload=JsonSerializer.Serialize(new{status="ready",result=new{track=new{provider="yandex",id="123",duration=30},lines=new[]{new{start=0,end=5,text="Первая строка",words=new[]{new{seconds=0,endSeconds=1,start=0,length=6},new{seconds=1,endSeconds=2,start=7,length=6}}},new{start=5,end=10,text="Вторая строка",words=new[]{new{seconds=5,endSeconds=6,start=0,length=6},new{seconds=6,endSeconds=7,start=7,length=6}}}}}});
+        using var officialResult=JsonDocument.Parse(payload);
+        check("external playback rejects word timings calculated for the official recording",WordTimingClient.ParseResult(officialResult.RootElement.GetProperty("result"),"123",30,source:audioSource)==null,"");
+        using var externalResult=JsonDocument.Parse(payload.Replace("\"duration\":30","\"duration\":30,\"source\":{\"provider\":\"uncensored\",\"id\":\"123\",\"sha256\":\""+audioSource.Sha256+"\"}"));
+        check("external playback accepts only the matching audio fingerprint",WordTimingClient.ParseResult(externalResult.RootElement.GetProperty("result"),"123",30,source:audioSource)!=null&&WordTimingClient.ParseResult(externalResult.RootElement.GetProperty("result"),"123",30)==null&&WordTimingClient.ParseResult(externalResult.RootElement.GetProperty("result"),"123",30,source:audioSource with{Sha256=new string('b',64)})==null,"");
         var handler=new Handler(payload);using var http=new HttpClient(handler);var local=new LocalStore(Path.Combine(root,"timing"));var service=new WordTimingClient(http,local);
         var connection=new WordTimingConnection("http://127.0.0.1:8916/",true);
         var result=await service.ResolveAsync("123",track,connection,default);

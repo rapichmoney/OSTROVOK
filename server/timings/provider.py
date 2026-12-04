@@ -10,6 +10,7 @@ from urllib.error import URLError
 from pathlib import Path
 from alignment import Aligner, normalized, configure_threads
 from word_policy import WORD_POLICY, accepted_words, missing_words, merge_retry, retry_gap, interpolate, statistics
+from uncensored_source import ExternalRecording, fetch_audio as fetch_uncensored_audio, validate_source
 
 
 class SourceUnavailable(Exception):
@@ -56,7 +57,7 @@ def parse_lrc(content, duration):
     return [line for line in lines if line["end"] > line["start"]]
 
 
-def fallback_lyrics(track, duration, checkpoint=lambda:None):
+def fallback_lyrics(track, duration, checkpoint=lambda:None, duration_tolerance=3):
     query=urlencode({"track_name":track["title"],"artist_name":track["artist"],"duration":round(duration)})
     endpoints=("https://lrclib.net/api/get?","https://lrclib.net/api/search?","https://api.lrcmux.dev/compat/lrclib/api/get?")
     for endpoint in endpoints:
@@ -68,7 +69,7 @@ def fallback_lyrics(track, duration, checkpoint=lambda:None):
             for candidate in (data if isinstance(data,list) else [data])[:100]:
                 if not isinstance(candidate,dict) or candidate.get("instrumental"):continue
                 length=candidate.get("duration")
-                if not isinstance(length,(int,float)) or not math.isfinite(length) or abs(length-duration)>3:continue
+                if not isinstance(length,(int,float)) or not math.isfinite(length) or abs(length-duration)>duration_tolerance:continue
                 if normalized(str(candidate.get("trackName","")))!=normalized(track["title"]) or normalized(str(candidate.get("artistName","")))!=normalized(track["artist"]):continue
                 synced=candidate.get("syncedLyrics") or "";plain=candidate.get("plainLyrics") or ""
                 if not isinstance(synced,str) or not isinstance(plain,str) or len(synced)+len(plain)>200000:continue
@@ -118,6 +119,8 @@ class YandexSource:
         return self.fetch_audio_checkpointed(track,checkpoint),lines,plain,language
 
     def fetch_text_checkpointed(self, requested, checkpoint):
+        if requested.get('source') is not None:
+            return self.fetch_uncensored_text(requested,checkpoint)
         if not self.authorized:
             raise SourceUnavailable("yandex-login-required")
         from yandex_music.exceptions import NotFoundError
@@ -158,17 +161,47 @@ class YandexSource:
         language = lyric_language(text)
         return track,lines,plain,language
 
+    def fetch_uncensored_text(self,requested,checkpoint):
+        validate_source(requested['source'])
+        duration=requested['duration'];plain=''
+        if self.authorized:
+            from yandex_music.exceptions import YandexMusicError
+            try:
+                client=self.authorized_client()
+                candidates=client.tracks(requested['id'],timeout=15);checkpoint()
+                track=candidates[0] if len(candidates)==1 else None
+                if track is not None and str(track.real_id or track.id).split(':')[0]==requested['id']:
+                    for format_ in ('TEXT','LRC'):
+                        try:
+                            lyric=track.get_lyrics(format_=format_,timeout=15);checkpoint()
+                            content=client.request.retrieve(lyric.download_url,timeout=15).decode('utf-8') if lyric else ''
+                            plain=content if format_=='TEXT' else '\n'.join(row['text'] for row in parse_lrc(content,max(duration,track.duration_ms/1000)))
+                            if has_lyric_words(plain):break
+                        except YandexMusicError:continue
+            except (YandexMusicError,OSError,ValueError):pass
+        checkpoint()
+        if not has_lyric_words(plain):
+            lines,plain=fallback_lyrics(requested,duration,checkpoint,duration_tolerance=max(15,duration*.05))
+            if not has_lyric_words(plain):plain='\n'.join(row['text'] for row in lines)
+        if not has_lyric_words(plain):raise SourceUnavailable('lyrics-unavailable')
+        # Source line times describe another edition; align its text to the verified audio instead.
+        return ExternalRecording(requested),[],plain,lyric_language(plain)
+
     def fetch_audio_checkpointed(self, track, checkpoint):
         import av
         import numpy as np
         duration=track.duration_ms/1000
         self.progress("audio")
-        infos = track.get_download_info(timeout=15)
-        checkpoint()
-        options = sorted((item for item in infos if item.codec == "mp3" and not item.preview), key=lambda item: item.bitrate_in_kbps)
-        if not options:
-            raise SourceUnavailable("full-recording-unavailable")
-        audio = track.download_bytes(codec="mp3", bitrate_in_kbps=options[0].bitrate_in_kbps, timeout=30)
+        if isinstance(track,ExternalRecording):
+            try:audio=fetch_uncensored_audio(self.root,track.requested['source'],checkpoint)
+            except (OSError,ValueError,URLError) as error:raise SourceUnavailable(str(error) if isinstance(error,ValueError) else 'uncensored-source-unavailable') from error
+        else:
+            infos = track.get_download_info(timeout=15)
+            checkpoint()
+            options = sorted((item for item in infos if item.codec == "mp3" and not item.preview), key=lambda item: item.bitrate_in_kbps)
+            if not options:
+                raise SourceUnavailable("full-recording-unavailable")
+            audio = track.download_bytes(codec="mp3", bitrate_in_kbps=options[0].bitrate_in_kbps, timeout=30)
         if len(audio) > 40_000_000:
             raise SourceUnavailable("audio-size-limit")
         checkpoint()
@@ -401,7 +434,14 @@ class TrackProcessor:
             from plain_recovery import gaps_from_segments
             plain_gaps=gaps_from_segments(segments)
             for segment in segments:
-                line = {"start": segment["start"], "end": segment["end"], "text": segment["text"].strip()}
+                # Match PlainPrefix: standalone punctuation is retained in text,
+                # but is not a spoken word and cannot define the line bounds.
+                spoken = [word for word in segment.get("words", []) if normalized(word["word"])]
+                if not spoken:continue
+                raw = segment["words"]
+                start = spoken[0]["start"] if not normalized(raw[0]["word"]) else segment["start"]
+                end = spoken[-1]["end"] if not normalized(raw[-1]["word"]) else segment["end"]
+                line = {"start": start, "end": end, "text": segment["text"].strip()}
                 words = interpolate(line, accepted_words(line, segment, 0))
                 if words:
                     output.append({**line, "words": words})

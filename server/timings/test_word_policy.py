@@ -78,6 +78,29 @@ class WordPolicy(unittest.TestCase):
         self.assertEqual(published[-1]['lines'],result['lines'])
         self.assertEqual([row['text'] for row in result['lines']],['Before','After'])
 
+    def test_standalone_punctuation_cannot_move_final_plain_line_bounds(self):
+        from unittest.mock import patch
+        text='( One - two )'
+        raw=[{'word':' (','start':18.82,'end':19.42},
+             {'word':' One','start':19.42,'end':19.62},
+             {'word':' -','start':19.62,'end':19.62},
+             {'word':' two','start':19.62,'end':21.18},
+             {'word':' )','start':21.18,'end':21.4}]
+        segments=[{'start':18.82,'end':21.4,'text':text,'words':raw}]
+        processor=TrackProcessor('.')
+        processor.source=SimpleNamespace(fetch=lambda track:([],[],text,'en'))
+        processor.aligner=SimpleNamespace(model=object())
+        published=[]
+        def align(model,samples,text,language,publish,checkpoint):
+            prefix=PlainPrefix(text,publish);prefix.consume(raw)
+            return SimpleNamespace(to_dict=lambda:{'segments':segments}),prefix.output
+        with patch('streaming_plain.align_plain',side_effect=align):
+            result=processor.resolve({},published.append)
+        self.assertEqual(published[-1]['lines'],result['lines'])
+        self.assertEqual(result['lines'][0]['text'],text)
+        self.assertEqual((result['lines'][0]['start'],result['lines'][0]['end']),(19.42,21.18))
+        self.assertEqual([word['seconds'] for word in result['lines'][0]['words']],[19.42,19.62])
+
     def test_one_zero_or_nonfinite_word_does_not_discard_good_anchors(self):
         for change in ({"end":1.},{"start":math.nan},{"probability":.01},{"word":"wrong"},{"end":None}):
             raw=self.raw();raw["words"][1].update(change)

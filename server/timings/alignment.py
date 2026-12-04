@@ -35,6 +35,7 @@ def edition_key(track, lines):
     if not identity["title"] or not identity["artist"]:
         raise ValueError("track title and artist required")
     identity["duration"] = round(duration, 2)
+    if 'source' in track:identity['source']=track['source']
     for line in lines:
         start, end = float(line["start"]), float(line["end"])
         if not math.isfinite(start + end) or not 0 <= start < end <= duration + .5 or not isinstance(line["text"], str) or not 0 < len(line["text"]) <= 1000:

@@ -47,18 +47,21 @@ public sealed partial class MediaService : IDisposable
     private string youtubeId = "";
     public string ArtworkUrl => Source == "youtube.bridge" ? "https://i.ytimg.com/vi/" + youtubeId + "/hqdefault.jpg" : Source == "ru.yandex.desktop.music" && lastNativeState is { } native && native.TrackId == nativeTrackId && native.Title == Title ? native.ArtworkUrl : "";
     public string TrackPageUrl => Source == "youtube.bridge" ? "https://www.youtube.com/watch?v=" + youtubeId : Source == "ru.yandex.desktop.music" && nativeTrackId.Length > 0 && nativeTrackId.All(char.IsAsciiDigit) ? "https://music.yandex.ru/track/" + nativeTrackId : "";
+    public ExternalAudioSource? AudioSource => Source == "ru.yandex.desktop.music" && lastNativeState is { } native && native.TrackId == nativeTrackId && native.Title == Title ? native.AudioSource : null;
+    public bool AudioPending => Source == "ru.yandex.desktop.music" && lastNativeState?.AudioPending == true;
     public bool Playing { get; private set; }
     public bool Available => session != null || nativeAvailable || windowVideoAvailable;
     public bool UpdateNativePlayback(YandexLyricsBridge.PlaybackState state)
     {
         if (string.IsNullOrWhiteSpace(state.Title) || state.Duration <= 0) return false;
-        if (lastNativeState == null || lastNativeState.Playing != state.Playing || lastNativeState.TrackId != state.TrackId || lastNativeState.Title != state.Title || lastNativeState.Artist != state.Artist) nativeRevision++;
+        bool audioSourceChanged = lastNativeState?.AudioSource?.Fingerprint != state.AudioSource?.Fingerprint || (lastNativeState?.AudioPending ?? false) != state.AudioPending;
+        if (audioSourceChanged || lastNativeState == null || lastNativeState.Playing != state.Playing || lastNativeState.TrackId != state.TrackId || lastNativeState.Title != state.Title || lastNativeState.Artist != state.Artist) nativeRevision++;
         lastNativeState = state; nativeMetadataAt = Environment.TickCount64;
         if (Source != "ru.yandex.desktop.music" && (session != null && !IsVideo || IsVideo && !state.Playing)) return false;
         if (state.Playing) sourceStability.Accept(Source, "ru.yandex.desktop.music", true, Environment.TickCount64);
         bool sourceChanged = Source != "ru.yandex.desktop.music";
-        bool changed = sourceChanged || !Available || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist || Playing != state.Playing;
-        bool trackChanged = sourceChanged || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist;
+        bool changed = sourceChanged || audioSourceChanged || !Available || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist || Playing != state.Playing;
+        bool trackChanged = sourceChanged || audioSourceChanged || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist;
         if (trackChanged) { SelectArtworkOwner("ru.yandex.desktop.music\n" + state.Title + "\n" + state.Artist, true); ArtworkReady = string.IsNullOrEmpty(state.ArtworkUrl); Album = ""; }
         if (IsVideo) DisconnectSession();
         windowVideoAvailable = false;

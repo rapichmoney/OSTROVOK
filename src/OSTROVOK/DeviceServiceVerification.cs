@@ -50,7 +50,7 @@ internal static class DeviceServiceVerification
             var store=new LocalStore();var connection=store.Load("word-timing-server.json",()=>new WordTimingConnection());
             using var trackFile=JsonDocument.Parse(File.ReadAllText(Arg("--track")));var value=trackFile.RootElement;
             string id=value.GetProperty("id").GetString()!;
-            var track=new LyricTrack(value.GetProperty("title").GetString()!,value.GetProperty("artist").GetString()!,"",value.GetProperty("duration").GetDouble());
+            var track=new LyricTrack(value.GetProperty("title").GetString()!,value.GetProperty("artist").GetString()!,"",value.GetProperty("duration").GetDouble(),value.TryGetProperty("source",out var audioSource)?ExternalAudioSource.Parse(audioSource):null);
             using var http=new HttpClient(new SocketsHttpHandler{UseProxy=!new Uri(connection.Endpoint).IsLoopback}){Timeout=TimeSpan.FromSeconds(15)};
             var identity=await DeviceAuthorization.RegisterAsync(http,new Uri(connection.Endpoint),store.Root,default);
             using(var probe=DeviceAuthorization.SignedRequest(identity!,new Uri(connection.Endpoint),"v1/resolve",WordTimingClient.RequestJson(id,track)))
