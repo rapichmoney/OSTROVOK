@@ -1,7 +1,8 @@
 <div align="center">
   <h1>OSTROVOK</h1>
   <p>Музыка и тексты песен на Windows</p>
-  <img src="https://raw.githubusercontent.com/rapichmoney/OSTROVOK/7ad4e54/docs/media/expansion-save-me.gif" width="820" alt="Плеер OSTROVOK с треком Save Me и обложкой альбома">
+  <img src="docs/media/read-along-gta-vi.gif" width="960" alt="Курсор запускает GTA VI с 0:10; OSTROVOK показывает Read Along в мини-острове и раскрытом плеере">
+  <p>GTA VI · Big Baby Tape — запись приложения. <a href="docs/media/read-along-gta-vi.mp4">Смотреть MP4</a></p>
   <p><a href="https://github.com/rapichmoney/OSTROVOK/releases/latest"><img src="docs/readme/download-graphite.png" width="156" alt="Скачать последний релиз"></a> &nbsp; <a href="https://github.com/rapichmoney/OSTROVOK#star-button"><img src="docs/readme/star-graphite.png" width="156" alt="Поставить звезду репозиторию на GitHub"></a></p>
   <p><a href="docs/SHOWCASE.md">Скриншоты и возможности</a> · <a href="https://github.com/rapichmoney/OSTROVOK/issues">Сообщить об ошибке</a> · <a href="https://t.me/rapichlinkmoney">Telegram</a></p>
 </div>
