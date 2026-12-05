@@ -23,6 +23,7 @@ document.addEventListener('keydown',event=>{
 });
 window.clipCommand=(kind,value)=>{
   if(kind==='play')video.play().catch(()=>send('error',{code:'play'}));
+  if(kind==='pause')video.pause();
   if(kind==='toggle'){if(video.paused)video.play().catch(()=>send('error',{code:'play'}));else video.pause();}
   if(kind==='seek'&&Number.isFinite(value))video.currentTime=Math.max(0,Math.min(video.duration||0,value));
   if(kind==='volume')video.volume=Math.max(0,Math.min(1,value));

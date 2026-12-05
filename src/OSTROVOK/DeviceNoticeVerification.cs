@@ -8,7 +8,7 @@ public partial class MainWindow
         Motion.Reduced = false;
         SetExpanded(false); await AwaitShellAsync();
         int tab = Navigation.SelectedIndex, entries = clipboard.Count;
-        ApplyUsbSnapshot(["USB\\VID_05AC&PID_12A8\\test-phone"]); UpdateLayout();
+        ApplyUsbSnapshot(["USB\\VID_05AC&PID_12A8\\test-phone"]); await AwaitShellAsync(); UpdateLayout();
         check("an iPhone already connected on startup triggers a notice", DeviceNoticeVisible && usbConnections.Count == 1 && UsbPhoneStatus.Visibility == Visibility.Visible, "");
         check("iPhone notice uses a static phone icon without an action button", DeviceNoticeVisible && CompactCard.IsVisible && CompactCardTitle.Text == "iPhone подключён" && CompactCardText.Text == "По USB" && CompactCardAction.Visibility == Visibility.Collapsed && !CompactCardIcon.HasAnimatedProperties && !CompactCard.HasAnimatedProperties && !shellMoving && CompactSnapshot.Source == null, "");
         check("device notification does not navigate or use clipboard history", Navigation.SelectedIndex == tab && clipboard.Count == entries, "");
@@ -29,17 +29,18 @@ public partial class MainWindow
         ShowIphoneNotice();
         var watch = System.Diagnostics.Stopwatch.StartNew();
         while (deviceNoticeActive && watch.Elapsed < TimeSpan.FromSeconds(6)) await Task.Delay(50);
-        check("USB notice expires after five seconds and restores compact content instantly", !deviceNoticeActive && Header.IsVisible && !CompactCard.IsVisible && !shellMoving && CompactSnapshot.Source == null && watch.Elapsed.TotalSeconds >= 4.9, watch.Elapsed.TotalSeconds.ToString("0.00"));
+        await AwaitShellAsync();
+        check("USB notice expires after five seconds and restores compact content after the closing animation", !deviceNoticeActive && Header.IsVisible && !CompactCard.IsVisible && !shellMoving && CompactSnapshot.Source == null && watch.Elapsed.TotalSeconds >= 4.9, watch.Elapsed.TotalSeconds.ToString("0.00"));
         UpdateLayout();
         var phoneBounds = UsbPhoneStatus.TransformToAncestor(Header).TransformBounds(new Rect(UsbPhoneStatus.RenderSize));
         check("connected iPhone keeps a visible status icon inside the compact header", UsbPhoneStatus.IsVisible && phoneBounds.Right <= Header.ActualWidth && phoneBounds.Left >= 0, "");
         Capture(Path.Combine(output, "iphone-usb-status.png"));
         UsbPhoneStatus.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         check("clicking phone status reopens its static notification", DeviceNoticeVisible && CompactCardTitle.Text == "iPhone подключён" && !CompactCardIcon.HasAnimatedProperties, "");
-        ApplyUsbSnapshot([]); UpdateLayout();
+        ApplyUsbSnapshot([]); await AwaitShellAsync(); UpdateLayout();
         check("unplugging clears both status icon and stale connection notice", usbConnections.Count == 0 && UsbPhoneStatus.Visibility == Visibility.Collapsed && !deviceNoticeActive && Header.IsVisible, "");
         ApplyVpnSnapshot([]);
-        ApplyVpnSnapshot([new DesktopIsland.Services.VpnConnection("test-vpn","Test tunnel")]);UpdateLayout();
+        ApplyVpnSnapshot([new DesktopIsland.Services.VpnConnection("test-vpn","Test tunnel")]);await AwaitShellAsync();UpdateLayout();
         check("VPN connection appears as a compact lock status with its connection name",DeviceNoticeVisible&&deviceNoticeVpn&&CompactCardTitle.Text.Contains("VPN подключён")&&CompactCardTitle.Text.Contains("Test tunnel")&&Height<=CompactHeight+.1&&CompactCardText.Visibility==Visibility.Collapsed,"");
         DismissDeviceNotice(this,EventArgs.Empty);ApplyVpnSnapshot([new DesktopIsland.Services.VpnConnection("test-vpn","Test tunnel")]);
         check("a repeated VPN snapshot does not repeat the banner",!deviceNoticeActive,"");
@@ -50,6 +51,7 @@ public partial class MainWindow
         SetExpanded(true);await AwaitShellAsync();PauseCompactNotificationTimers();
         check("hover and expanded playback cannot pause the five-second VPN notification",deviceNoticeTimer.IsEnabled,"");
         watch.Restart();while(deviceNoticeActive&&watch.Elapsed<TimeSpan.FromSeconds(6))await Task.Delay(50);
+        await Task.Delay(480);
         check("VPN banner expires while the pointer remains over expanded playback",!deviceNoticeActive&&!CompactCard.IsVisible&&expanded,watch.Elapsed.TotalSeconds.ToString("0.00"));
         ResumeCompactNotificationTimers();
         Motion.Reduced = reduced;

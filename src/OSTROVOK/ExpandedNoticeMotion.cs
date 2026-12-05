@@ -5,17 +5,18 @@ namespace DesktopIsland;
 
 public partial class MainWindow
 {
-    private readonly Dictionary<Border,(bool Visible,double Height,int Revision)> expandedNotices=[];
-    private void SetExpandedNoticeVisible(Border notice,bool visible)
+    private readonly Dictionary<FrameworkElement,(bool Visible,double Height,int Revision)> expandedNotices=[];
+    private void SetExpandedNoticeVisible(FrameworkElement notice,bool visible)
     {
         expandedNotices.TryGetValue(notice,out var previous);
         if(!visible&&!previous.Visible)return;
         double target=0;
         if(visible)
         {
-            double width=Math.Max(1,Body.ActualWidth-8-notice.Padding.Left-notice.Padding.Right-2);
-            notice.Child?.Measure(new Size(width,double.PositiveInfinity));
-            target=(notice.Child?.DesiredSize.Height??0)+notice.Padding.Top+notice.Padding.Bottom+2;
+            var padding=notice is Border border?border.Padding:new Thickness();
+            double width=Math.Max(1,Body.ActualWidth-8-padding.Left-padding.Right-2);
+            if(notice is Border frame){frame.Child?.Measure(new Size(width,double.PositiveInfinity));target=(frame.Child?.DesiredSize.Height??0)+padding.Top+padding.Bottom+2;}
+            else if(notice is Panel panel){foreach(UIElement child in panel.Children)child.Measure(new Size(width,double.PositiveInfinity));target=Math.Max(56,panel.Children.OfType<UIElement>().Select(x=>x.DesiredSize.Height).DefaultIfEmpty(0).Max());}
             if(previous.Visible&&Math.Abs(previous.Height-target)<.5)return;
         }
         int revision=previous.Revision+1;expandedNotices[notice]=(visible,target,revision);
@@ -29,7 +30,7 @@ public partial class MainWindow
         {
             if(expandedNotices[notice].Revision!=revision)return;
             notice.BeginAnimation(HeightProperty,null);notice.BeginAnimation(MarginProperty,null);
-            notice.Height=double.NaN;notice.Margin=new Thickness(4,8,4,0);
+            notice.Height=visible&&notice is Panel?target:double.NaN;notice.Margin=new Thickness(4,8,4,0);
             notice.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
             notice.BeginAnimation(OpacityProperty,null);notice.Opacity=1;
         }

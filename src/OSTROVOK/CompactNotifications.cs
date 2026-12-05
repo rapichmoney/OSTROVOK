@@ -19,16 +19,7 @@ public partial class MainWindow
     private void UpdateCompactNotification(bool resizeShell)
     {
         if(!UpdateNoticeActive||!installingUpdate){UpdateRing.Visibility=Visibility.Collapsed;CompactCardIcon.Visibility=Visibility.Visible;}
-        bool reduced = Motion.Reduced;
-        bool visible = DeviceNoticeVisible;
-        bool instant = visible || deviceNoticeWasVisible;
-        if (instant)
-        {
-            Motion.Reduced = true;
-            if (visible != deviceNoticeWasVisible && shellMoving) StopShellMotion(true);
-        }
-        try { UpdateCompactNotificationCore(resizeShell); }
-        finally { deviceNoticeWasVisible = visible; Motion.Reduced = reduced; }
+        UpdateCompactNotificationCore(resizeShell);
     }
 
     private void UpdateCompactNotificationCore(bool resizeShell)
@@ -43,8 +34,9 @@ public partial class MainWindow
         if (transition) { CaptureCompactTransition(active); compactVisualNotice = active; }
         Header.Visibility = !expanded && !collapseContentActive && !active ? Visibility.Visible : Visibility.Collapsed;
         System.Windows.Controls.Grid.SetRow(CompactCard, expanded && (UpdateNoticeActive || DeviceNoticeVisible) ? 1 : 0);
-        CompactCard.MinHeight = expanded && (UpdateNoticeActive || DeviceNoticeVisible) ? 56 : 0;
-        CompactCard.Visibility = !collapseContentActive && active && (!expanded || UpdateNoticeActive || DeviceNoticeVisible) ? Visibility.Visible : Visibility.Collapsed;
+        CompactCard.MinHeight = 0;
+        bool cardVisible=!collapseContentActive&&active&&(!expanded||UpdateNoticeActive||DeviceNoticeVisible);
+        if(!expanded)CompactCard.Visibility=cardVisible?Visibility.Visible:Visibility.Collapsed;
         CompactLeftHandle.Visibility = CompactRightHandle.Visibility = expanded || active ? Visibility.Collapsed : Visibility.Visible;
         UpdateLaterButton.Visibility = Visibility.Collapsed; CompactCardAction.IsEnabled = true;
         CompactCardAction.Visibility = Visibility.Visible;
@@ -114,6 +106,7 @@ public partial class MainWindow
             CompactCardTitle.Text = CompactCardText.Text = "";
             NoticeLifetime.Visibility = Visibility.Collapsed; NoticeLifetimeScale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null); noticeLifetimeClock = null;
         }
+        if(expanded)SetExpandedNoticeVisible(CompactCard,cardVisible);
         if (transition && !expanded && IsLoaded) Motion.RevealContent(active ? (FrameworkElement)CompactCard : Header, 330, 150);
         if (!resizeShell || expanded || !IsLoaded || draggingWindow) return;
         var area = Services.WindowInterop.WorkArea(handle);

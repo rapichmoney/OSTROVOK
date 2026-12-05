@@ -122,10 +122,15 @@ public partial class MainWindow
         ++clipRevision;bool restore=resume&&clipResumeAudio&&ClipTrackId==availableClip?.TrackId;
         string? owner=availableClip?.TrackId;var pendingPause=clipAudioPause;
         await MoveClipBlocksAsync(false,resume&&!closing&&expanded);
+        if(clipView!=null)await clipView.CommandAsync("pause");
         clipMode=clipLoading=clipPlaying=clipResumeAudio=false;
         ClipAvailableMark.IsChecked=false;
         media.ClipOwnerTrackId=null;
-        clipView?.Dispose();clipView=null;ClipViewport.Children.Clear();ClipPanel.Visibility=Visibility.Collapsed;PlayerLyricsArea.Visibility=Visibility.Visible;
+        bool reveal=resume&&!closing&&expanded&&Navigation.SelectedIndex==0&&Motion.Enabled;
+        PlayerLyricsArea.Visibility=Visibility.Visible;PlayerLyricsArea.ClipToBounds=true;
+        if(reveal){PlayerLyricsArea.Opacity=0;System.Windows.Controls.Panel.SetZIndex(PlayerLyricsArea,3);}
+        else {clipView?.Dispose();clipView=null;ClipViewport.Children.Clear();ClipPanel.Visibility=Visibility.Collapsed;}
+        UpdateLyricPosition(media.Position);
         UpdateWordTimingIndicator();if(expanded)AnimateExpansion(true);
         if(pendingPause!=null)await pendingPause;
         if(restore&&owner!=null&&!closing)
@@ -133,6 +138,15 @@ public partial class MainWindow
             yandexCommandRevision++;
             var state=await yandexLyrics.PlaybackAsync("play",expectedTrackId:owner);
             if(state!=null){yandexPlayback=state;media.UpdateNativePlayback(state);}
+        }
+        if(reveal)
+        {
+            Motion.Enter(PlayerLyricsArea,-24,480);
+            var finished=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Motion.Tween(ClipPanel,OpacityProperty,0,320,completed:()=>finished.TrySetResult());
+            await finished.Task;
+            clipView?.Dispose();clipView=null;ClipViewport.Children.Clear();ClipPanel.Visibility=Visibility.Collapsed;
+            ClipPanel.Opacity=1;Motion.ClearContentMotion(PlayerLyricsArea);
         }
         clipClosing=false;
         if(!closing)UpdateMedia();

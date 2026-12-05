@@ -13,7 +13,7 @@ public partial class MainWindow
     private readonly DispatcherTimer usbPoll = new() { Interval = TimeSpan.FromSeconds(15) };
     private readonly DispatcherTimer usbDebounce = new() { Interval = TimeSpan.FromMilliseconds(650) };
     private readonly DispatcherTimer deviceNoticeTimer = new() { Interval = TimeSpan.FromSeconds(5) };
-    private bool usbScanning, usbScanAgain, deviceNoticeActive, deviceNoticeWasVisible, deviceNoticePaused;
+    private bool usbScanning, usbScanAgain, deviceNoticeActive, deviceNoticePaused;
     private int usbRetries;
     private bool deviceNoticeVpn,deviceNoticeConnected;
     private string deviceNoticeName="";
@@ -101,7 +101,7 @@ public partial class MainWindow
 
     private void RenderDeviceNotice()
     {
-        StopTelegramPlaneFlight(); StopCompactTransition();
+        StopTelegramPlaneFlight();
         Motion.ClearContentMotion(CompactCardTitle); Motion.ClearContentMotion(CompactCardText); Motion.ClearContentMotion(CompactCardIcon);
         PolishedMotion.CancelSwap(CompactCardTitle); PolishedMotion.CancelSwap(CompactCardText);
         CompactCardTitle.Text = deviceNoticeVpn?deviceNoticeConnected?"VPN подключён":"VPN отключён":"iPhone подключён";

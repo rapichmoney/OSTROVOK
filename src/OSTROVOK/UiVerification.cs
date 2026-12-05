@@ -617,7 +617,9 @@ public partial class MainWindow
             Check("fullscreen reuses the clip viewport on the current monitor",clipFullscreen&&ReferenceEquals(ClipFullscreenViewport.Children[0],existingViewport)&&ClipFullscreenHost.IsVisible&&new Rect(Left,Top,Width,Height)==Services.WindowInterop.MonitorArea(handle));
             WindowKeyDown(this,new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,System.Windows.PresentationSource.FromVisual(this),0,System.Windows.Input.Key.Escape){RoutedEvent=PreviewKeyDownEvent});
             Check("Escape restores island bounds without closing the clip",!clipFullscreen&&clipMode&&new Rect(Left,Top,Width,Height)==beforeFullscreen&&ClipPanel.Children.Contains(existingViewport));
-            await CloseClipAsync(false);
+            var lyricReturn=CloseClipAsync(true);
+            Check("return to lyrics keeps the live clip visible while text enters",!Motion.Enabled||clipClosing&&ClipPanel.Visibility==Visibility.Visible&&PlayerLyricsArea.Visibility==Visibility.Visible);
+            await lyricReturn;
             Check("closing a clip restores audio lyrics and releases its media owner",media.ClipOwnerTrackId==null&&PlayerLyricsArea.Visibility==Visibility.Visible&&ClipPanel.Visibility==Visibility.Collapsed);
             Check("closing a clip clears the selected action",ClipAvailableMark.IsChecked==false);
             await AwaitShellAsync();UpdateLayout();
