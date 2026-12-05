@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         Icon = BrandIcon;
         processBrand=new WindowBrand(this,false);
         Timeline.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(BeginSeek), true);
+        InitializeClipFullscreen();
         Timeline.AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(Seek), true);
         ContentTabs.SelectedIndex = 0;
         downloads = new DownloadsService(Dispatcher);
@@ -202,7 +203,7 @@ public partial class MainWindow : Window
                 await media.RefreshAsync();
                 if (tickCount % 10 == 0) { await audio.RefreshDeviceNameAsync(); AudioDeviceText.Text = audio.DeviceName; }
             }
-            var hideForFullscreen = settings.HideInFullscreen && WindowInterop.OtherAppFullscreen(handle);
+            var hideForFullscreen = !clipFullscreen && settings.HideInFullscreen && WindowInterop.OtherAppFullscreen(handle);
             Opacity = hideForFullscreen ? 0 : 1;
             IsHitTestVisible = !hideForFullscreen;
         }
@@ -254,6 +255,8 @@ public partial class MainWindow : Window
     }
     private void WindowKeyDown(object sender, KeyEventArgs e)
     {
+        if(clipMode&&(e.Key==Key.F11||clipFullscreen&&e.Key==Key.Escape)){SetClipFullscreen(!clipFullscreen);e.Handled=true;return;}
+        if(clipFullscreen&&e.Key==Key.Space){_ = ClipCommandAsync("toggle");e.Handled=true;return;}
         if(moveGesture&&e.Key==Key.Escape){FinishIslandMove(true);e.Handled=true;return;}
         if (e.Key == Key.Escape) { Pin.IsChecked = false; settings.Pinned = false; SetExpanded(false); SaveSettings(); e.Handled = true; }
     }
@@ -606,7 +609,7 @@ public partial class MainWindow : Window
     {
         if (!ready || !IsLoaded) return;
         // Store the compact anchor, independent of the currently expanded width.
-        settings.Left = Left + Width / 2 - CompactWidth / 2; settings.Top = Top;
+        settings.Left = (clipFullscreen?clipWindowBounds.Left:Left) + (clipFullscreen?clipWindowBounds.Width:Width) / 2 - CompactWidth / 2; settings.Top = clipFullscreen?clipWindowBounds.Top:Top;
         store.Save("settings.json", settings);
     }
     private void AddActivity(string title, string detail, bool notify = false)
@@ -636,6 +639,7 @@ public partial class MainWindow : Window
         {
             e.Cancel = true; NotesState.Text = "Не удалось сохранить. Скопируйте текст перед закрытием."; Navigation.SelectedIndex = 3; Reveal(); return;
         }
+        SetClipFullscreen(false);
         closing = true;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
         StopDeviceNotices();
         StopShellMotion(true);

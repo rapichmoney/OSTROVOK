@@ -17,6 +17,10 @@ video.addEventListener('loadeddata',()=>send('ready'));
 video.addEventListener('error',()=>send('error',{code:'decode'}));
 for(const name of ['play','pause','seeked','volumechange','ended'])video.addEventListener(name,state);
 video.addEventListener('click',()=>send('toggle'));
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'||event.key==='F11'){event.preventDefault();send(event.key==='Escape'?'exitFullscreen':'fullscreen');}
+  if(event.code==='Space'){event.preventDefault();send('toggle');}
+});
 window.clipCommand=(kind,value)=>{
   if(kind==='play')video.play().catch(()=>send('error',{code:'play'}));
   if(kind==='toggle'){if(video.paused)video.play().catch(()=>send('error',{code:'play'}));else video.pause();}

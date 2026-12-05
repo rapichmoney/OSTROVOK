@@ -46,7 +46,8 @@ const video={currentTime:0,duration:128,volume:.5,paused:true,ended:false,
   play(){this.paused=false;return Promise.resolve();},pause(){this.paused=true;}};
 class Hls {static Events={ERROR:'error'};static isSupported(){return true;}on(){}loadSource(url){this.url=url;}attachMedia(media){this.media=media;}}
 const playerWindow={};let tick;
-vm.runInNewContext(script,{window:playerWindow,document:{getElementById:()=>video},Hls,chrome:{webview:{postMessage:value=>messages.push(value)}},setInterval:fn=>{tick=fn;}});
+const documentEvents=new Map();
+vm.runInNewContext(script,{window:playerWindow,document:{getElementById:()=>video,addEventListener:(name,fn)=>documentEvents.set(name,fn)},Hls,chrome:{webview:{postMessage:value=>messages.push(value)}},setInterval:fn=>{tick=fn;}});
 playerWindow.openClip('https://strm.yandex.ru/fixture/master.m3u8',.35);
 events.get('loadeddata')();assert.equal(messages.at(-1).kind,'ready');
 playerWindow.clipCommand('play');assert.equal(video.paused,false);
@@ -57,3 +58,6 @@ tick();assert.equal(messages.at(-1).position,64);assert.equal(messages.at(-1).pl
 video.ended=true;events.get('ended')();assert.equal(messages.at(-1).playing,false);
 assert.equal(messages.some(x=>x.kind==='close'),false,'Ending the clip must not close the player');
 console.log('Clip player: independent pause, seek, volume and end-of-video state checks passed.');
+documentEvents.get('keydown')({key:'F11',preventDefault(){}});assert.equal(messages.at(-1).kind,'fullscreen');
+documentEvents.get('keydown')({key:'Escape',preventDefault(){}});assert.equal(messages.at(-1).kind,'exitFullscreen');
+console.log('Clip fullscreen: browser keyboard focus forwards F11 and Escape to the host.');

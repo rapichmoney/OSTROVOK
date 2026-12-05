@@ -12,6 +12,7 @@ public partial class MainWindow
 
     private void AnimateExpansion(bool value)
     {
+        if(clipFullscreen&&value)return;
         if(!value&&clipMode)_ = CloseClipAsync(true);
         if (trackVisualPending && value != expanded) CancelTrackVisualHold();
         idleGlow?.Hide();

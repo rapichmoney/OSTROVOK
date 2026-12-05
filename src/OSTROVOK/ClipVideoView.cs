@@ -15,6 +15,7 @@ internal sealed class ClipVideoView : WebView2CompositionControl,IDisposable
     internal event Action<double,double,bool,double>? StateChanged;
     internal event Action? ToggleRequested;
     internal event Action? PlaybackFailed;
+    internal event Action<bool>? FullscreenRequested;
     internal async Task LoadAsync(YandexClip clip,string folder,double volume)
     {
         var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(folder,"clip-webview"));
@@ -66,6 +67,8 @@ internal sealed class ClipVideoView : WebView2CompositionControl,IDisposable
                 {
                     case "ready":ready.TrySetResult();break;
                     case "toggle":ToggleRequested?.Invoke();break;
+                    case "fullscreen":FullscreenRequested?.Invoke(true);break;
+                    case "exitFullscreen":FullscreenRequested?.Invoke(false);break;
                     case "error":ready.TrySetException(new InvalidOperationException("Video stream unavailable: "+r.GetProperty("code").GetString()));PlaybackFailed?.Invoke();break;
                     case "state":
                         double position=r.GetProperty("position").GetDouble(),duration=r.GetProperty("duration").GetDouble(),level=r.GetProperty("volume").GetDouble();

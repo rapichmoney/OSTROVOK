@@ -67,6 +67,7 @@ public partial class MainWindow
             RefreshClipPresentation();
         };
         view.ToggleRequested+=()=>_ = ClipCommandAsync("toggle");
+        view.FullscreenRequested+=toggle=>SetClipFullscreen(toggle?!clipFullscreen:false);
         view.PlaybackFailed+=()=>{if(clipMode&&clipView==view)ClipStatus.Text="Не удалось воспроизвести клип. Вернитесь к песне и повторите попытку.";};
         try
         {
@@ -109,6 +110,7 @@ public partial class MainWindow
     private async Task CloseClipAsync(bool resume)
     {
         if(!clipMode)return;
+        SetClipFullscreen(false);
         clipClosing=true;
         ++clipRevision;bool restore=resume&&clipResumeAudio&&ClipTrackId==availableClip?.TrackId;
         string? owner=availableClip?.TrackId;var pendingPause=clipAudioPause;
@@ -134,6 +136,12 @@ public partial class MainWindow
     private void RefreshClipPresentation()
     {
         if(!clipMode)return;
+        ClipFullscreenButton.IsEnabled=!clipLoading;
+        ClipFullscreenPlay.IsEnabled=ClipFullscreenTimeline.IsEnabled=!clipLoading;
+        ClipFullscreenPlayGlyph.Text=clipPlaying?"\uE769":"\uE768";
+        System.Windows.Automation.AutomationProperties.SetName(ClipFullscreenPlay,clipPlaying?"Пауза":"Воспроизвести");
+        if(!clipFullscreenSeeking){ClipFullscreenTimeline.Maximum=Math.Max(1,clipDuration);ClipFullscreenTimeline.Value=Math.Clamp(clipPosition,0,clipDuration);}
+        ClipFullscreenTime.Text=FormatTime(clipPosition)+" / "+FormatTime(clipDuration);
         PlayButton.IsEnabled=Timeline.IsEnabled=!clipLoading;
         PreviousButton.IsEnabled=NextButton.IsEnabled=false;
         UpdatePlaybackButton(clipPlaying);

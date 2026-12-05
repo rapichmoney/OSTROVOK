@@ -43,6 +43,16 @@ internal static class WindowInterop
         }
         return SystemParameters.WorkArea;
     }
+    internal static System.Windows.Rect MonitorArea(IntPtr own)
+    {
+        var info=new MonitorInfo{Size=Marshal.SizeOf<MonitorInfo>()};
+        if(GetMonitorInfo(MonitorFromWindow(own,2),ref info))
+        {
+            var matrix=System.Windows.Interop.HwndSource.FromHwnd(own)?.CompositionTarget?.TransformFromDevice??System.Windows.Media.Matrix.Identity;
+            return new System.Windows.Rect(matrix.Transform(new Point(info.Monitor.Left,info.Monitor.Top)),matrix.Transform(new Point(info.Monitor.Right,info.Monitor.Bottom)));
+        }
+        return new System.Windows.Rect(0,0,SystemParameters.PrimaryScreenWidth,SystemParameters.PrimaryScreenHeight);
+    }
     public static bool OtherAppFullscreen(IntPtr own)
     {
         var foreground = GetForegroundWindow();
