@@ -174,6 +174,7 @@ public partial class MainWindow
     }
     private void UpdateLyricPosition(double position)
     {
+        if(clipMode)return;
         if(draggingWindow)return;
         UpdateTrackIntroduction();
         if (closing) return;

@@ -259,6 +259,7 @@ public partial class MainWindow : Window
     }
     private void Navigate(object sender, SelectionChangedEventArgs e)
     {
+        if(clipMode&&Navigation.SelectedIndex!=0)_ = CloseClipAsync(true);
         if (Navigation.SelectedIndex != 0) CancelTrackVisualHold();
         if (ContentTabs == null) return;
         if (ready && !TabEnabled(Navigation.SelectedIndex)) { Navigation.SelectedIndex = 0; return; }
@@ -316,6 +317,7 @@ public partial class MainWindow : Window
         RequestRemoteWordTimings();
         TryCommitTrackVisual();
         RefreshLoadingShapes();
+        RefreshTrackClip();RefreshClipPresentation();
         if (!demonstration) WelcomeMediaUpdated?.Invoke();
         if (expanded && Navigation.SelectedIndex == 0 && previouslyAvailable != media.Available) AnimateExpansion(true);
     }
@@ -324,6 +326,11 @@ public partial class MainWindow : Window
     private async Task MediaCommand(string command, double seconds = 0)
     {
         if (demonstration) { WelcomeExampleCommand(command, seconds); return; }
+        if(clipMode)
+        {
+            if(command is "toggle" or "seek"){await ClipCommandAsync(command,seconds);return;}
+            await CloseClipAsync(false);
+        }
         bool success = command == "seek" ? await SeekSelectedPlayerAsync(seconds) : await CommandSelectedPlayerAsync(command);
         if (!success) Status.Text = media.Error ?? "Плеер не выполнил команду";
         await media.RefreshAsync();
@@ -341,6 +348,7 @@ public partial class MainWindow : Window
     private void OpenSound(object sender, RoutedEventArgs e) => Open("ms-settings:sound");
     private void RefreshVolume()
     {
+        if(clipMode){RefreshClipPresentation();return;}
         audio.Refresh(); updatingVolume = true;
         double playerVolume = HasYandexVolume ? yandexPlayback!.Volume : audio.Volume;
         bool playerAvailable = HasYandexVolume || audio.Available;
@@ -358,13 +366,14 @@ public partial class MainWindow : Window
     private void VolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!ready || updatingVolume) return;
+        if(clipMode&&ReferenceEquals(sender,Volume)){_ = ClipCommandAsync("volume",e.NewValue/100);return;}
         if (demonstration) { VolumeText.Text = $"{e.NewValue:0}%"; return; }
         if (ReferenceEquals(sender, Volume) && HasYandexVolume) { QueueYandexVolume(e.NewValue / 100); VolumeText.Text = $"{e.NewValue:0}%"; return; }
         if (!audio.SetVolume((float)(e.NewValue / 100))) Status.Text = "Не удалось изменить громкость: " + audio.Error;
         updatingVolume = true; IdleVolume.Value = e.NewValue; if (!IsYandexSelected) Volume.Value = e.NewValue; updatingVolume = false;
         IdleVolumeText.Text = $"{e.NewValue:0}%"; if (!IsYandexSelected) VolumeText.Text = IdleVolumeText.Text;
     }
-    private void ToggleMute(object sender, RoutedEventArgs e) { if(demonstration){welcomeExampleMuted=!welcomeExampleMuted;WelcomeExampleMute(welcomeExampleMuted);return;} if (HasYandexVolume) { QueueYandexVolume((yandexPlayback?.Volume ?? 0) > .001 ? 0 : lastYandexVolume); return; } if (!audio.SetMuted(!audio.Muted)) Status.Text = audio.Error; RefreshVolume(); }
+    private void ToggleMute(object sender, RoutedEventArgs e) { if(clipMode){if(clipVolume>.001)clipLastVolume=clipVolume;_ = ClipCommandAsync("volume",clipVolume>.001?0:clipLastVolume);return;} if(demonstration){welcomeExampleMuted=!welcomeExampleMuted;WelcomeExampleMute(welcomeExampleMuted);return;} if (HasYandexVolume) { QueueYandexVolume((yandexPlayback?.Volume ?? 0) > .001 ? 0 : lastYandexVolume); return; } if (!audio.SetMuted(!audio.Muted)) Status.Text = audio.Error; RefreshVolume(); }
 
     private void ReceiveFiles(object sender, DragEventArgs e)
     {
@@ -627,7 +636,7 @@ public partial class MainWindow : Window
         {
             e.Cancel = true; NotesState.Text = "Не удалось сохранить. Скопируйте текст перед закрытием."; Navigation.SelectedIndex = 3; Reveal(); return;
         }
-        closing = true;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
+        closing = true;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
         StopDeviceNotices();
         StopShellMotion(true);
         StopLyrics();

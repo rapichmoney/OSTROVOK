@@ -12,6 +12,7 @@ public partial class MainWindow
 
     private void AnimateExpansion(bool value)
     {
+        if(!value&&clipMode)_ = CloseClipAsync(true);
         if (trackVisualPending && value != expanded) CancelTrackVisualHold();
         idleGlow?.Hide();
         bool collapsing = !value && expanded;
@@ -147,6 +148,7 @@ public partial class MainWindow
     }
     private void HideAnimated()
     {
+        if(clipMode)_ = CloseClipAsync(true);
         int revision = ++hideRevision;
         hiding = true; idleGlow?.Hide(); ClearCollapseFrame();
         if (!Motion.Enabled || settings.HideStyle == "Без анимации") { hiding = false; Hide(); return; }

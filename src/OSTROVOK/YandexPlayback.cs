@@ -31,7 +31,7 @@ public partial class MainWindow
             if (IsYandexSelected) media.UpdateExternalPosition(state?.Position, isPlaying: state?.Playing);
             if (state?.Volume > .001) lastYandexVolume = state.Volume;
             Timeline.IsEnabled = media.Duration > 0 && CanSeekSelectedPlayer;
-            RefreshVolume(); UpdateYandexRating();
+            RefreshVolume(); UpdateYandexRating();RefreshTrackClip();RefreshClipPresentation();
         }
         finally { pollingYandex = false; }
     }

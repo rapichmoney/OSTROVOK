@@ -69,6 +69,19 @@ jobs:
           $env:OSTROVOK_DEVICE_FIXTURE = Join-Path $env:RUNNER_TEMP 'device-auth-fixture.json'
           python -m unittest test_metadata_api.MetadataApi.test_csharp_signatures_match_the_server_protocol
           if ($LASTEXITCODE -ne 0) { throw 'App/server signature verification failed' }
+      - name: Check interface and clip presentation
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'ui-verification'
+          $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
+          $process = Start-Process -FilePath $exe -ArgumentList "--verify-ui --output `"$output`"" -WindowStyle Hidden -PassThru
+          if (-not $process.WaitForExit(90000)) { $process.Kill(); throw 'UI checks timed out' }
+          $report = Get-Content -LiteralPath (Join-Path $output 'ui-report.json') -Raw | ConvertFrom-Json
+          foreach ($check in $report.checks) {
+            if (-not $check.pass) { Write-Output "::error::$($check.name): $($check.detail)" }
+          }
+          if ($process.ExitCode -ne 0 -or $report.failures -ne 0 -or $report.checks.Count -eq 0) { throw 'UI checks failed' }
+          Write-Output "Passed $($report.checks.Count) interface checks"
       - name: Check interface motion
         shell: pwsh
         run: |
@@ -118,6 +131,7 @@ jobs:
           name: verification-reports
           path: |
             ${{ runner.temp }}/core-report.json
+            ${{ runner.temp }}/ui-verification/ui-report.json
             ${{ runner.temp }}/motion-verification/motion-report.json
             ${{ runner.temp }}/welcome-verification/welcome-report.json
             ${{ runner.temp }}/preview-verification/preview-report.json

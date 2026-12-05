@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08090a}video{display:block;width:100%;height:100%;object-fit:contain}
+</style></head><body><video id="video" playsinline></video><script>/*HLS_LIBRARY*/</script><script>
+const video=document.getElementById('video');let hls;
+const send=(kind,extra={})=>chrome.webview.postMessage({kind,session:'CLIP_SESSION',...extra});
+const state=()=>send('state',{position:video.currentTime||0,duration:Number.isFinite(video.duration)?video.duration:0,playing:!video.paused&&!video.ended,volume:video.volume});
+window.openClip=(url,volume)=>{
+  video.volume=Math.max(0,Math.min(1,volume));
+  if(Hls.isSupported()){
+    hls=new Hls({maxBufferLength:15,maxMaxBufferLength:30,capLevelToPlayerSize:true,startLevel:0});
+    hls.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)send('error',{code:['stream',data.details,data.response?.code].filter(x=>x!=null).join(':')});});
+    hls.loadSource(url);hls.attachMedia(video);
+  }else if(video.canPlayType('application/vnd.apple.mpegurl'))video.src=url;
+  else send('error',{code:'unsupported'});
+};
+video.addEventListener('loadeddata',()=>send('ready'));
+video.addEventListener('error',()=>send('error',{code:'decode'}));
+for(const name of ['play','pause','seeked','volumechange','ended'])video.addEventListener(name,state);
+video.addEventListener('click',()=>send('toggle'));
+window.clipCommand=(kind,value)=>{
+  if(kind==='play')video.play().catch(()=>send('error',{code:'play'}));
+  if(kind==='toggle'){if(video.paused)video.play().catch(()=>send('error',{code:'play'}));else video.pause();}
+  if(kind==='seek'&&Number.isFinite(value))video.currentTime=Math.max(0,Math.min(video.duration||0,value));
+  if(kind==='volume')video.volume=Math.max(0,Math.min(1,value));
+};
+setInterval(state,250);
+</script></body></html>

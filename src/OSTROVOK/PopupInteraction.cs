@@ -24,6 +24,7 @@ public partial class MainWindow
     {
         if (IslandInteractionActive) return;
         leaveTimer.Stop();
+        if(clipMode)return;
         if (!IsMouseOver && Pin.IsChecked != true && !seeking && !draggingWindow) SetExpanded(false);
     }
 }

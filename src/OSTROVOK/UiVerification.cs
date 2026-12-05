@@ -582,6 +582,15 @@ public partial class MainWindow
                 Reveal(); await AwaitShellAsync(); await Task.Delay(750);
                 Check("show restores opacity and geometry: " + hide, IsVisible && IsHitTestVisible && Opacity == 1);
             }
+            Navigation.SelectedIndex=0;SetExpanded(true);await AwaitShellAsync();
+            var beforeClipPin=settings.Pinned;
+            var clipFixture=new Services.YandexClip("ui-fixture","200","Fixture clip",128,new Uri("https://strm.yandex.ru/fixture/master.m3u8"));
+            EnterClipPresentation(clipFixture);
+            Check("clip mode holds its audio owner without changing pin preferences",media.ClipOwnerTrackId=="ui-fixture"&&settings.Pinned==beforeClipPin);
+            Check("clip mode hides audio lyric lines and synchronization badge",PlayerLyricsArea.Visibility==Visibility.Collapsed&&WordTimingMark.Visibility==Visibility.Collapsed&&ClipPanel.Visibility==Visibility.Visible);
+            Check("clip controls stay disabled until a first frame is ready",!PlayButton.IsEnabled&&!Timeline.IsEnabled&&!Volume.IsEnabled);
+            await CloseClipAsync(false);
+            Check("closing a clip restores audio lyrics and releases its media owner",media.ClipOwnerTrackId==null&&PlayerLyricsArea.Visibility==Visibility.Visible&&ClipPanel.Visibility==Visibility.Collapsed);
             if (Environment.GetCommandLineArgs().Contains("--translate-live"))
             {
                 settings.ClipboardEnabled = true; settings.AutoTranslateClipboard = true;

@@ -23,6 +23,7 @@ public sealed partial class MediaService : IDisposable
     private readonly YouTubeWindowProbe youTube = new();
     private long nativeUpdatedAt;
     private string nativeTrackId = "";
+    internal string? ClipOwnerTrackId { get; set; }
     private YandexLyricsBridge.PlaybackState? lastNativeState;
     private long nativeMetadataAt;
     public bool ArtworkReady { get; private set; } = true;
@@ -43,7 +44,7 @@ public sealed partial class MediaService : IDisposable
         (type != Windows.Media.MediaPlaybackType.Music && new[] { "chrome", "msedge", "firefox", "browser" }.Any(x => source.Contains(x, StringComparison.OrdinalIgnoreCase)));
     public static int SessionPriority(bool playing, bool video) => playing ? video ? 2 : 3 : 0;
     internal static string CanonicalSource(string source) => source.Equals("Яндекс Музыка.exe", StringComparison.OrdinalIgnoreCase) || source.Equals("YandexMusic.exe", StringComparison.OrdinalIgnoreCase) ? "ru.yandex.desktop.music" : source;
-    public static bool ExcludedMediaSource(string source) => source.Contains("telegram", StringComparison.OrdinalIgnoreCase) || source.Contains("tdesktop", StringComparison.OrdinalIgnoreCase);
+    public static bool ExcludedMediaSource(string source) => source.Contains("telegram", StringComparison.OrdinalIgnoreCase) || source.Contains("tdesktop", StringComparison.OrdinalIgnoreCase) || source.Contains("msedgewebview2", StringComparison.OrdinalIgnoreCase) || source.Contains("DesktopIsland", StringComparison.OrdinalIgnoreCase) || source.Equals("OSTROVOK",StringComparison.OrdinalIgnoreCase);
     private string youtubeId = "";
     public string ArtworkUrl => Source == "youtube.bridge" ? "https://i.ytimg.com/vi/" + youtubeId + "/hqdefault.jpg" : Source == "ru.yandex.desktop.music" && lastNativeState is { } native && native.TrackId == nativeTrackId && native.Title == Title ? native.ArtworkUrl : "";
     public string TrackPageUrl => Source == "youtube.bridge" ? "https://www.youtube.com/watch?v=" + youtubeId : Source == "ru.yandex.desktop.music" && nativeTrackId.Length > 0 && nativeTrackId.All(char.IsAsciiDigit) ? "https://music.yandex.ru/track/" + nativeTrackId : "";
@@ -57,7 +58,7 @@ public sealed partial class MediaService : IDisposable
         bool audioSourceChanged = lastNativeState?.AudioSource?.Fingerprint != state.AudioSource?.Fingerprint || (lastNativeState?.AudioPending ?? false) != state.AudioPending;
         if (audioSourceChanged || lastNativeState == null || lastNativeState.Playing != state.Playing || lastNativeState.TrackId != state.TrackId || lastNativeState.Title != state.Title || lastNativeState.Artist != state.Artist) nativeRevision++;
         lastNativeState = state; nativeMetadataAt = Environment.TickCount64;
-        if (Source != "ru.yandex.desktop.music" && (session != null && !IsVideo || IsVideo && !state.Playing)) return false;
+        if (ClipOwnerTrackId!=state.TrackId && Source != "ru.yandex.desktop.music" && (session != null && !IsVideo || IsVideo && !state.Playing)) return false;
         if (state.Playing) sourceStability.Accept(Source, "ru.yandex.desktop.music", true, Environment.TickCount64);
         bool sourceChanged = Source != "ru.yandex.desktop.music";
         bool changed = sourceChanged || audioSourceChanged || !Available || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist || Playing != state.Playing;
@@ -122,6 +123,8 @@ public sealed partial class MediaService : IDisposable
         {
             long revision = nativeRevision;
             Sessions = manager.GetSessions().Where(x => !ExcludedMediaSource(x.SourceAppUserModelId)).ToArray();
+            if(ClipOwnerTrackId is {} clipOwner && lastNativeState is {} clipTrack && clipTrack.TrackId==clipOwner)
+            { UpdateNativePlayback(clipTrack); Updated?.Invoke(); return; }
             var candidates = new List<(GlobalSystemMediaTransportControlsSession Session, int Priority)>();
             foreach (var candidate in Sessions)
             {

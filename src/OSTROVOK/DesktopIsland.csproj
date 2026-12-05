@@ -9,7 +9,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <Version>1.0.65</Version>
+    <Version>1.0.66</Version>
     <Product>OSTROVOK</Product>
     <Title>OSTROVOK</Title>
     <ApplicationIcon>Assets\Brand\ostrovok.ico</ApplicationIcon>
@@ -18,6 +18,7 @@
   </PropertyGroup>
 
   <ItemGroup><EmbeddedResource Include="Services\YandexAdapter.js" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Services\YandexClips.js" /><EmbeddedResource Include="Services\ClipPlayer.html" /><EmbeddedResource Include="Services\hls.min.js" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="Services\YouTubeControls.js" /><EmbeddedResource Include="..\..\tools\apply-update.ps1" Link="tools\apply-update.ps1" /></ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Notifications\*.png" />
@@ -35,6 +36,7 @@
   <ItemGroup>
     <PackageReference Include="DiscordRichPresence" Version="1.6.1.70" />
     <PackageReference Include="NAudio.Wasapi" Version="2.4.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3800.47" />
   </ItemGroup>
 
 </Project>

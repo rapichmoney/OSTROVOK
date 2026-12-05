@@ -20,6 +20,7 @@ internal static class SelfTests
         {
             var store = new LocalStore(root);
             NotificationTests.Run(Check);
+            ClipTests.Run(Check);
             DeviceIdentityTests.Run(root,Check,args);
             PendingWordTimingsTests.Run(Check);
             await YouTubeWindowProbeTests.RunAsync(Check);

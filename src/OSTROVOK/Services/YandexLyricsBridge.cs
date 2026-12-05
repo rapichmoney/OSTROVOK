@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace DesktopIsland.Services;
 
-public sealed class YandexLyricsBridge
+public sealed partial class YandexLyricsBridge
 {
     public sealed record PlaybackState(double Position, double Volume, string TrackId, bool Liked, bool Disliked, bool CanLike, bool CanDislike, string Title = "", string Artist = "", double Duration = 0, bool Playing = false, string ArtworkUrl = "", ExternalAudioSource? AudioSource = null, bool AudioPending = false);
     private static readonly HttpClient http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(2) };

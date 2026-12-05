@@ -1,5 +1,7 @@
 # Сторонние компоненты
 
+- **hls.js 1.7.4** — Copyright Dailymotion и участники проекта. BSD-2-Clause. Локальная библиотека воспроизведения HLS; лицензия: `Licenses/hls.js-BSD-2-Clause.txt`.
+- **Microsoft.Web.WebView2 1.0.3800.47** — Microsoft. Условия SDK включены в `Licenses/WebView2-SDK.txt`. Для клипов требуется установленный Microsoft Edge WebView2 Runtime.
 - **DiscordRichPresence 1.6.1.70** — Copyright Lachee. MIT. [Исходный код и лицензия](https://github.com/Lachee/discord-rpc-csharp/blob/master/LICENSE).
 - **NAudio.Wasapi / NAudio.Core 2.4.0** — Copyright Mark Heath. MIT. [Исходный код](https://github.com/naudio/NAudio). Текст лицензии: `Licenses/NAudio-MIT.txt`.
 - **Newtonsoft.Json 13.0.1** — Copyright James Newton-King. MIT. [Лицензия](https://github.com/JamesNK/Newtonsoft.Json/blob/master/LICENSE.md).

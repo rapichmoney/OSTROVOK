@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import './verify_yandex_clips.mjs';
 
 const source = fs.readFileSync(new URL('../src/OSTROVOK/Services/YandexAdapter.js', import.meta.url), 'utf8');
 let requests = 0;
@@ -134,3 +135,16 @@ assert.equal(window.__islandYandex.metadata().audioSource,null);
 window.__ymspPlaybackSource=()=>null;
 assert.equal(window.__islandYandex.metadata().audioSource,null);
 console.log('UNCENSORED: exact external duration and fingerprint are separate from official metadata.');
+
+let clipAudioClicks=0;
+context.sonataState.status='paused';
+const clipAudioButton={disabled:false,closest:()=>true,click(){clipAudioClicks++;context.sonataState.status=context.sonataState.status==='playing'?'paused':'playing';}};
+const clipAudioWindow={};
+vm.runInNewContext(source,{window:clipAudioWindow,document:{querySelectorAll:selector=>selector.startsWith('button[data-test-id=')?(selector.includes('LIKE_BUTTON')?[]:[clipAudioButton]):[element],querySelector:()=>null},setTimeout});
+const clipAudioId=clipAudioWindow.__islandYandex.metadata().id;
+assert.equal((await clipAudioWindow.__islandYandex.control('play',0,'stale-track')).success,false);
+await clipAudioWindow.__islandYandex.control('pause',0,clipAudioId);assert.equal(clipAudioClicks,0);
+await clipAudioWindow.__islandYandex.control('play',0,clipAudioId);assert.equal(clipAudioClicks,1);
+await clipAudioWindow.__islandYandex.control('play',0,clipAudioId);assert.equal(clipAudioClicks,1);
+await clipAudioWindow.__islandYandex.control('pause',0,clipAudioId);assert.equal(clipAudioClicks,2);
+console.log('Clip audio handoff: explicit pause/play are idempotent and reject a changed track.');
