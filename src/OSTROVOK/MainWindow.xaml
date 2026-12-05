@@ -145,13 +145,16 @@
                         </Grid.Clip>
                         <Path x:Name="ArtFallback" Data="M 34,62 L 34,28 L 64,22 L 64,56 M 34,29 L 64,23 M 34,62 C 34,74 16,74 16,64 C 16,54 34,54 34,62 M 64,56 C 64,68 46,68 46,58 C 46,48 64,48 64,56" Stroke="#8C9BA8" StrokeThickness="2" Stretch="None"/>
                         <Image x:Name="Artwork" Width="96" Height="96" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <Button x:Name="ClipAvailableMark" Width="28" Height="28" Padding="6" Margin="0,4,4,0" Background="{DynamicResource PopupSurface}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed" Click="OpenClipButton" ToolTip="Открыть видеоклип" AutomationProperties.Name="Открыть видеоклип"><TextBlock Text="&#xE714;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource Ink}"/></Button>
                         <Border x:Name="WordTimingMark" Width="17" Height="17" CornerRadius="4" Margin="0,0,4,4" Background="{DynamicResource PopupSurface}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed" AutomationProperties.Name="Метки слов рассчитаны моделью"><Path Data="M 1,5 L 4,8 L 10,1" Stroke="#72D58C" StrokeThickness="1.6" Width="10" Height="8" Stretch="Uniform"/></Border>
                       </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                       <TextBlock x:Name="TrackTitle" Text="Ничего не играет" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="58"/>
                       <TextBlock x:Name="TrackArtist" Text="Откройте музыку или видео в плеере" Style="{StaticResource MutedText}" Margin="0,8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <Button x:Name="ClipAvailableMark" HorizontalAlignment="Left" Height="28" Margin="0,4,0,0" Padding="0,4,8,4" Cursor="Hand" Visibility="Collapsed" Click="OpenClipButton" ToolTip="Открыть видеоклип" AutomationProperties.Name="Открыть видеоклип" Foreground="{DynamicResource Secondary}">
+                        <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.65"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template>
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock Text="Клип" FontSize="12" VerticalAlignment="Center"/></StackPanel>
+                      </Button>
                     </StackPanel>
                   </Grid>
                   <Slider x:Name="Timeline" Minimum="0" Maximum="1" IsMoveToPointEnabled="True" Margin="0,16,0,0"  ValueChanged="PreviewSeekTime" AutomationProperties.AutomationId="Timeline"/>
