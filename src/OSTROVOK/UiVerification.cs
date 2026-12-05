@@ -602,7 +602,7 @@ public partial class MainWindow
             double oldTransportY=PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y;
             double oldClipY=ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y;
             var clipMovement=MoveClipBlocksAsync(true);
-            Check("clip reorder starts at the previous rendered positions without a cut",Math.Abs(PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y-oldTransportY)<1&&Math.Abs(ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y-oldClipY)<1);
+            Check("clip reorder starts at the previous rendered positions without a cut",Math.Abs(PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y-oldTransportY)<1&&Math.Abs(ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y-oldClipY)<1,$"motion={Motion.Enabled}; controls={oldTransportY} -> {PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y}; clip={oldClipY} -> {ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y}");
             await clipMovement;
             Check("clip moves above the same transport controls",clipAboveTransport&&ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y<PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y&&ReferenceEquals(Timeline.Parent,PlayerTransport)&&ReferenceEquals(PlayButton.Parent,PlayerTransport.Children[2]));
             await MoveClipBlocksAsync(false);

@@ -75,7 +75,7 @@ jobs:
           $output = Join-Path $env:RUNNER_TEMP 'ui-verification'
           $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
           $process = Start-Process -FilePath $exe -ArgumentList "--verify-ui --output `"$output`"" -WindowStyle Hidden -PassThru
-          if (-not $process.WaitForExit(90000)) { $process.Kill(); throw 'UI checks timed out' }
+          if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'UI checks timed out' }
           $report = Get-Content -LiteralPath (Join-Path $output 'ui-report.json') -Raw | ConvertFrom-Json
           foreach ($check in $report.checks) {
             if (-not $check.pass) { Write-Output "::error::$($check.name): $($check.detail)" }

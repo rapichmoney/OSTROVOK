@@ -25,6 +25,7 @@ public partial class MainWindow
         var controls=new TranslateTransform(0,transportY-PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y);
         var video=new TranslateTransform(0,videoY-ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y);
         PlayerTransport.RenderTransform=controls;ClipPanel.RenderTransform=video;
+        UpdateLayout();
         Panel.SetZIndex(PlayerTransport,2);Panel.SetZIndex(ClipPanel,1);
         int revision=++clipLayoutRevision;
         var finished=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);clipLayoutFinished=finished;

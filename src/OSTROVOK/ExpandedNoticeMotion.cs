@@ -24,7 +24,7 @@ public partial class MainWindow
         var oldMargin=wasVisible?notice.Margin:new Thickness(4,0,4,0);
         notice.BeginAnimation(HeightProperty,null);notice.BeginAnimation(MarginProperty,null);
         notice.Visibility=Visibility.Visible;notice.ClipToBounds=true;
-        notice.Height=target;notice.Margin=new Thickness(4,visible?8:0,4,0);
+        notice.Height=from;notice.Margin=oldMargin;
         void Complete()
         {
             if(expandedNotices[notice].Revision!=revision)return;
@@ -38,7 +38,7 @@ public partial class MainWindow
         var height=new DoubleAnimation(from,target,TimeSpan.FromMilliseconds(420)){EasingFunction=ease,FillBehavior=FillBehavior.HoldEnd};
         height.Completed+=(_,_)=>Complete();
         notice.BeginAnimation(HeightProperty,height);
-        notice.BeginAnimation(MarginProperty,new ThicknessAnimation(oldMargin,notice.Margin,TimeSpan.FromMilliseconds(420)){EasingFunction=ease});
+        notice.BeginAnimation(MarginProperty,new ThicknessAnimation(oldMargin,new Thickness(4,visible?8:0,4,0),TimeSpan.FromMilliseconds(420)){EasingFunction=ease});
         if(!wasVisible)Motion.Enter(notice,-6,320);
         else if(!visible)Motion.Tween(notice,OpacityProperty,0,240);
     }
