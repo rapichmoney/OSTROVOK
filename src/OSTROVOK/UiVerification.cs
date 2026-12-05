@@ -587,6 +587,7 @@ public partial class MainWindow
             var clipFixture=new Services.YandexClip("ui-fixture","200","Fixture clip",128,new Uri("https://strm.yandex.ru/fixture/master.m3u8"));
             EnterClipPresentation(clipFixture);
             Check("clip mode holds its audio owner without changing pin preferences",media.ClipOwnerTrackId=="ui-fixture"&&settings.Pinned==beforeClipPin);
+            Check("clip action stays selected throughout video playback",ClipAvailableMark.IsChecked==true);
             Check("clip mode hides audio lyric lines and synchronization badge",PlayerLyricsArea.Visibility==Visibility.Collapsed&&WordTimingMark.Visibility==Visibility.Collapsed&&ClipPanel.Visibility==Visibility.Visible);
             Check("clip controls stay disabled until a first frame is ready",!PlayButton.IsEnabled&&!Timeline.IsEnabled&&!Volume.IsEnabled);
             clipLoading=false;RefreshClipPresentation();
@@ -606,6 +607,7 @@ public partial class MainWindow
             Check("Escape restores island bounds without closing the clip",!clipFullscreen&&clipMode&&new Rect(Left,Top,Width,Height)==beforeFullscreen&&ClipPanel.Children.Contains(existingViewport));
             await CloseClipAsync(false);
             Check("closing a clip restores audio lyrics and releases its media owner",media.ClipOwnerTrackId==null&&PlayerLyricsArea.Visibility==Visibility.Visible&&ClipPanel.Visibility==Visibility.Collapsed);
+            Check("closing a clip clears the selected action",ClipAvailableMark.IsChecked==false);
             if (Environment.GetCommandLineArgs().Contains("--translate-live"))
             {
                 settings.ClipboardEnabled = true; settings.AutoTranslateClipboard = true;

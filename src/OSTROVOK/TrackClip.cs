@@ -52,7 +52,11 @@ public partial class MainWindow
     }
     private async void OpenClipButton(object sender,RoutedEventArgs e)
     {
-        e.Handled=true;if(availableClip!=null&&!clipMode&&!clipClosing)await OpenClipAsync(availableClip);
+        e.Handled=true;
+        if(clipClosing){ClipAvailableMark.IsChecked=true;return;}
+        if(clipMode){ClipAvailableMark.IsChecked=true;await CloseClipAsync(true);return;}
+        if(availableClip!=null)await OpenClipAsync(availableClip);
+        ClipAvailableMark.IsChecked=clipMode;
     }
     private async Task OpenClipAsync(YandexClip clip)
     {
@@ -103,6 +107,7 @@ public partial class MainWindow
     private void EnterClipPresentation(YandexClip clip)
     {
         clipMode=clipLoading=true;clipPlaying=false;clipPosition=0;clipDuration=clip.Duration;
+        ClipAvailableMark.IsChecked=true;
         media.ClipOwnerTrackId=clip.TrackId;
         clipResumeAudio=false;clipVolume=yandexPlayback?.Volume??.5;
         PlayerLyricsArea.Visibility=Visibility.Collapsed;ClipPanel.Visibility=Visibility.Visible;
@@ -118,6 +123,7 @@ public partial class MainWindow
         string? owner=availableClip?.TrackId;var pendingPause=clipAudioPause;
         await MoveClipBlocksAsync(false,resume&&!closing&&expanded);
         clipMode=clipLoading=clipPlaying=clipResumeAudio=false;
+        ClipAvailableMark.IsChecked=false;
         media.ClipOwnerTrackId=null;
         clipView?.Dispose();clipView=null;ClipViewport.Children.Clear();ClipPanel.Visibility=Visibility.Collapsed;PlayerLyricsArea.Visibility=Visibility.Visible;
         UpdateWordTimingIndicator();if(expanded)AnimateExpansion(true);
