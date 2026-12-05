@@ -598,6 +598,11 @@ public partial class MainWindow
             Check("clip mode hides audio lyric lines and synchronization badge",PlayerLyricsArea.Visibility==Visibility.Collapsed&&WordTimingMark.Visibility==Visibility.Collapsed&&ClipPanel.Visibility==Visibility.Visible);
             Check("clip controls stay disabled until a first frame is ready",!PlayButton.IsEnabled&&!Timeline.IsEnabled&&!Volume.IsEnabled);
             clipLoading=false;RefreshClipPresentation();
+            var tabClipOwner=media.ClipOwnerTrackId;var tabClipView=clipView;double tabClipPosition=clipPosition;
+            int[] clipTabHidden=settings.HiddenTabs;settings.HiddenTabs=[];
+            foreach(int clipTab in new[]{2,1,7,0}){Navigation.SelectedIndex=clipTab;await AwaitShellAsync();}
+            settings.HiddenTabs=clipTabHidden;
+            Check("navigation preserves the clip owner player position and selected action",clipMode&&media.ClipOwnerTrackId==tabClipOwner&&ReferenceEquals(clipView,tabClipView)&&clipPosition==tabClipPosition&&ClipAvailableMark.IsChecked==true);
             await AwaitShellAsync();UpdateLayout();
             double oldTransportY=PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y;
             double oldClipY=ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y;

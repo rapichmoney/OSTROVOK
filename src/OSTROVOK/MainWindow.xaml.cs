@@ -262,7 +262,6 @@ public partial class MainWindow : Window
     }
     private void Navigate(object sender, SelectionChangedEventArgs e)
     {
-        if(clipMode&&Navigation.SelectedIndex!=0)_ = CloseClipAsync(true);
         if (Navigation.SelectedIndex != 0) CancelTrackVisualHold();
         if (ContentTabs == null) return;
         if (ready && !TabEnabled(Navigation.SelectedIndex)) { Navigation.SelectedIndex = 0; return; }
