@@ -37,7 +37,7 @@ public partial class MainWindow
         CompactClockGroup.Visibility = Clock.Visibility;
         IdleClockDial.Visibility = Visibility.Collapsed;
         CompactArtwork.Source = artwork;
-        UpdateArtworkMaterial(active, artwork);
+        UpdateArtworkMaterial(active||clipMode, artwork);
         UpdateEqualizerTint();
         CompactTrack.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
         CompactTrack.Foreground = (Brush)FindResource(active && HasTimedCompactLyrics ? "Muted" : active ? "Ink" : "Secondary");

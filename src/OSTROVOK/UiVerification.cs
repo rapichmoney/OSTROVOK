@@ -588,6 +588,13 @@ public partial class MainWindow
             EnterClipPresentation(clipFixture);
             Check("clip mode holds its audio owner without changing pin preferences",media.ClipOwnerTrackId=="ui-fixture"&&settings.Pinned==beforeClipPin);
             Check("clip action stays selected throughout video playback",ClipAvailableMark.IsChecked==true);
+            var clipPalette=BitmapSource.Create(1,1,96,96,PixelFormats.Bgra32,null,new byte[]{32,96,224,255},4);clipPalette.Freeze();
+            var savedClipPalette=paletteArtwork;bool savedClipPaletteActive=paletteActive;
+            UpdateArtworkMaterial(true,clipPalette);UpdateEqualizerTint();
+            var beforeClipColor=artworkColor;
+            ApplyCompactPlayback(false,false,clipPalette);
+            Check("paused audio keeps cover colors and artist accent while a clip plays",paletteActive&&artworkColor==beforeClipColor&&ReferenceEquals(TrackArtist.Foreground,playbackAccent));
+            UpdateArtworkMaterial(savedClipPaletteActive,savedClipPalette);UpdateEqualizerTint();
             Check("clip mode hides audio lyric lines and synchronization badge",PlayerLyricsArea.Visibility==Visibility.Collapsed&&WordTimingMark.Visibility==Visibility.Collapsed&&ClipPanel.Visibility==Visibility.Visible);
             Check("clip controls stay disabled until a first frame is ready",!PlayButton.IsEnabled&&!Timeline.IsEnabled&&!Volume.IsEnabled);
             clipLoading=false;RefreshClipPresentation();
@@ -608,6 +615,15 @@ public partial class MainWindow
             await CloseClipAsync(false);
             Check("closing a clip restores audio lyrics and releases its media owner",media.ClipOwnerTrackId==null&&PlayerLyricsArea.Visibility==Visibility.Visible&&ClipPanel.Visibility==Visibility.Collapsed);
             Check("closing a clip clears the selected action",ClipAvailableMark.IsChecked==false);
+            await AwaitShellAsync();UpdateLayout();
+            ClipboardNoticeText.Text="Проверка движения уведомления";
+            SetExpandedNoticeVisible(ClipboardNotice,true);
+            Check("expanded notification animates its layout height",!Motion.Enabled||ClipboardNotice.HasAnimatedProperties);
+            await Task.Delay(480);UpdateLayout();double beforeNoticeClose=ClipboardNotice.ActualHeight;
+            SetExpandedNoticeVisible(ClipboardNotice,false);UpdateLayout();
+            Check("closing notification retains its occupied space at the first frame",!Motion.Enabled||ClipboardNotice.Visibility==Visibility.Visible&&Math.Abs(ClipboardNotice.ActualHeight-beforeNoticeClose)<1);
+            await Task.Delay(480);
+            Check("notification releases its layout only after closing motion",ClipboardNotice.Visibility==Visibility.Collapsed&&double.IsNaN(ClipboardNotice.Height));
             if (Environment.GetCommandLineArgs().Contains("--translate-live"))
             {
                 settings.ClipboardEnabled = true; settings.AutoTranslateClipboard = true;

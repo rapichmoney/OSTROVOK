@@ -58,7 +58,7 @@ public partial class MainWindow
     private void UpdateTelegramNoticeVisibility()
     {
         UpdateNotificationPresentation();
-        TelegramNotice.Visibility = telegramNoticeActive && expanded ? Visibility.Visible : Visibility.Collapsed;
+        SetExpandedNoticeVisible(TelegramNotice,telegramNoticeActive&&expanded);
         CompactTelegramHost.Visibility = telegramNoticeActive && !expanded ? Visibility.Visible : Visibility.Collapsed;
     }
 

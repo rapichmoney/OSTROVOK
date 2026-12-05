@@ -207,7 +207,7 @@ public partial class MainWindow
         bool active = clipboardNoticeActive && settings.ClipboardNotifications && !telegramNoticeActive;
         CompactNoticeHost.Visibility = active && !expanded ? Visibility.Visible : Visibility.Collapsed;
         CompactTrack.Visibility = !expanded && !active && !telegramNoticeActive ? Visibility.Visible : Visibility.Collapsed;
-        ClipboardNotice.Visibility = active && expanded ? Visibility.Visible : Visibility.Collapsed;
+        SetExpandedNoticeVisible(ClipboardNotice,active&&expanded);
         UpdateTelegramNoticeVisibility();
     }
 
