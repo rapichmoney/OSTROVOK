@@ -15,7 +15,8 @@ public partial class MainWindow
     }
     private void SetClipFullscreen(bool value)
     {
-        if(value==clipFullscreen||value&&(!clipMode||clipLoading))return;
+        if(value==clipFullscreen||value&&(!clipMode||clipLoading||clipClosing))return;
+        FinishClipLayoutMotion();
         if(value)
         {
             StopShellMotion(false);CancelTrackVisualHold();StopPageTransition();

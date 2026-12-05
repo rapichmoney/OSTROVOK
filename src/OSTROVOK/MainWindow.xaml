@@ -157,6 +157,10 @@
                       </Button>
                     </StackPanel>
                   </Grid>
+                </StackPanel>
+                <Grid x:Name="PlayerPlaybackArea" Grid.Row="2">
+                  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                  <StackPanel x:Name="PlayerTransport" Grid.Row="0">
                   <Slider x:Name="Timeline" Minimum="0" Maximum="1" IsMoveToPointEnabled="True" Margin="0,16,0,0"  ValueChanged="PreviewSeekTime" AutomationProperties.AutomationId="Timeline"/>
                   <DockPanel>
                     <TextBlock x:Name="Elapsed" Text="0:00" Style="{StaticResource MutedText}"/>
@@ -181,7 +185,7 @@
                     </Button>
                   </StackPanel>
                 </StackPanel>
-                <Grid x:Name="PlayerLyricsArea" Grid.Row="2" Margin="0,20,0,12">
+                <Grid x:Name="PlayerLyricsArea" Grid.Row="1" Margin="0,20,0,12">
                   <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition/>
@@ -196,11 +200,12 @@
                     <StackPanel x:Name="LyricsLines" Margin="0,4,10,18"/>
                   </ScrollViewer>
                 </Grid>
-                <Grid x:Name="ClipPanel" Grid.Row="2" Margin="0,16,0,12" Visibility="Collapsed" Background="Transparent">
+                <Grid x:Name="ClipPanel" Grid.Row="1" Margin="0,16,0,12" Visibility="Collapsed" Background="Transparent">
                   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                   <DockPanel Margin="0,0,0,8"><Button DockPanel.Dock="Right" Content="К песне" Click="CloseTrackClip" Style="{StaticResource QuietButton}" AutomationProperties.Name="Закрыть клип и вернуться к песне"/><Button x:Name="ClipFullscreenButton" DockPanel.Dock="Right" Click="ToggleClipFullscreen" Style="{StaticResource QuietButton}" Padding="8" ToolTip="На весь экран · F11" AutomationProperties.Name="Развернуть клип на весь экран"><TextBlock Text="&#xE740;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"/></Button><TextBlock Text="Видеоклип" VerticalAlignment="Center" Foreground="{DynamicResource Secondary}"/></DockPanel>
                   <Grid x:Name="ClipViewport" Grid.Row="1" Background="#08090A" ClipToBounds="True"/>
                   <TextBlock x:Name="ClipStatus" Grid.Row="2" Margin="0,8,0,0" Foreground="{DynamicResource Secondary}" FontSize="11" TextWrapping="Wrap" Text="Загружаем клип…"/>
+                </Grid>
                 </Grid>
                 <Grid Grid.Row="3" Margin="0,8,0,0">
   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

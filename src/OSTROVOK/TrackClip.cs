@@ -89,6 +89,7 @@ public partial class MainWindow
             if(revision!=clipRevision)return;
             clipLoading=false;
             ClipStatus.Text="Текст песни скрыт: звуковая дорожка клипа может отличаться.";
+            _=MoveClipBlocksAsync(true);
             await view.CommandAsync("play");RefreshClipPresentation();
         }
         catch(Exception e)when(e is OperationCanceledException or TimeoutException or InvalidOperationException or IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or Microsoft.Web.WebView2.Core.WebView2RuntimeNotFoundException)
@@ -109,11 +110,12 @@ public partial class MainWindow
     private async void CloseTrackClip(object sender,RoutedEventArgs e)=>await CloseClipAsync(true);
     private async Task CloseClipAsync(bool resume)
     {
-        if(!clipMode)return;
+        if(!clipMode||clipClosing)return;
         SetClipFullscreen(false);
         clipClosing=true;
         ++clipRevision;bool restore=resume&&clipResumeAudio&&ClipTrackId==availableClip?.TrackId;
         string? owner=availableClip?.TrackId;var pendingPause=clipAudioPause;
+        await MoveClipBlocksAsync(false,resume&&!closing&&expanded);
         clipMode=clipLoading=clipPlaying=clipResumeAudio=false;
         media.ClipOwnerTrackId=null;
         clipView?.Dispose();clipView=null;ClipViewport.Children.Clear();ClipPanel.Visibility=Visibility.Collapsed;PlayerLyricsArea.Visibility=Visibility.Visible;
@@ -130,7 +132,7 @@ public partial class MainWindow
     }
     private async Task ClipCommandAsync(string command,double value=0)
     {
-        if(!clipMode||clipLoading||clipView==null)return;
+        if(!clipMode||clipClosing||clipLoading||clipView==null)return;
         await clipView.CommandAsync(command,value);
     }
     private void RefreshClipPresentation()

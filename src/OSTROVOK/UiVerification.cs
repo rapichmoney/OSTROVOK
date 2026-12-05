@@ -590,6 +590,15 @@ public partial class MainWindow
             Check("clip mode hides audio lyric lines and synchronization badge",PlayerLyricsArea.Visibility==Visibility.Collapsed&&WordTimingMark.Visibility==Visibility.Collapsed&&ClipPanel.Visibility==Visibility.Visible);
             Check("clip controls stay disabled until a first frame is ready",!PlayButton.IsEnabled&&!Timeline.IsEnabled&&!Volume.IsEnabled);
             clipLoading=false;RefreshClipPresentation();
+            await AwaitShellAsync();UpdateLayout();
+            double oldTransportY=PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y;
+            double oldClipY=ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y;
+            var clipMovement=MoveClipBlocksAsync(true);
+            Check("clip reorder starts at the previous rendered positions without a cut",Math.Abs(PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y-oldTransportY)<1&&Math.Abs(ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y-oldClipY)<1);
+            await clipMovement;
+            Check("clip moves above the same transport controls",clipAboveTransport&&ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y<PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y&&ReferenceEquals(Timeline.Parent,PlayerTransport)&&ReferenceEquals(PlayButton.Parent,PlayerTransport.Children[2]));
+            await MoveClipBlocksAsync(false);
+            Check("return movement restores the song control order",!clipAboveTransport&&PlayerTransport.TranslatePoint(new Point(),PlayerPlaybackArea).Y<ClipPanel.TranslatePoint(new Point(),PlayerPlaybackArea).Y&&PlayerTransport.RenderTransform==Transform.Identity&&ClipPanel.RenderTransform==Transform.Identity);
             var beforeFullscreen=new Rect(Left,Top,Width,Height);var existingViewport=ClipViewport;
             SetClipFullscreen(true);UpdateLayout();
             Check("fullscreen reuses the clip viewport on the current monitor",clipFullscreen&&ReferenceEquals(ClipFullscreenViewport.Children[0],existingViewport)&&ClipFullscreenHost.IsVisible&&new Rect(Left,Top,Width,Height)==Services.WindowInterop.MonitorArea(handle));
