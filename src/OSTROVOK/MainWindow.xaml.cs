@@ -320,6 +320,7 @@ public partial class MainWindow : Window
         TryCommitTrackVisual();
         RefreshLoadingShapes();
         RefreshTrackClip();RefreshClipPresentation();
+        RefreshVideoPresentation();
         if (!demonstration) WelcomeMediaUpdated?.Invoke();
         if (expanded && Navigation.SelectedIndex == 0 && previouslyAvailable != media.Available) AnimateExpansion(true);
     }

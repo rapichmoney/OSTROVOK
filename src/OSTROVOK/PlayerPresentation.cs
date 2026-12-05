@@ -4,6 +4,25 @@ namespace DesktopIsland;
 
 public partial class MainWindow
 {
+    private bool titleOnlyVideo;
+    private void RefreshVideoPresentation()
+    {
+        bool video=media.IsVideo&&!clipMode;
+        bool titleOnly=video&&media.Artwork==null;
+        bool changed=titleOnlyVideo!=titleOnly;
+        titleOnlyVideo=titleOnly;
+        ArtworkFrame.Visibility=titleOnly?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
+        ArtworkColumn.Width=new System.Windows.GridLength(titleOnly?0:112);
+        bool youtube=media.Source.StartsWith("youtube",System.StringComparison.OrdinalIgnoreCase)||string.Equals(media.Artist,"YouTube",System.StringComparison.OrdinalIgnoreCase);
+        VideoSourceBadge.Visibility=titleOnly&&youtube?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+        TrackTitle.MaxHeight=video?140:58;
+        TrackArtist.Visibility=video&&string.Equals(media.Artist,"YouTube",System.StringComparison.OrdinalIgnoreCase)?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
+        bool hasTime=!video||media.Duration>0;
+        Timeline.Visibility=TimelineLabels.Visibility=hasTime?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+        TransportButtons.Visibility=!video||media.CanPlay?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+        if(!clipMode)PlayerLyricsArea.Visibility=video?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
+        if(changed&&expanded&&Navigation.SelectedIndex==0)AnimateExpansion(true);
+    }
     private bool? lastPlaybackVisual;
     private void UpdatePlaybackButton(bool playing)
     {

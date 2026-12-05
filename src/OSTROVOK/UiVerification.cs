@@ -578,6 +578,20 @@ public partial class MainWindow
                 Check("show restores opacity and geometry: " + hide, IsVisible && IsHitTestVisible && Opacity == 1);
             }
             Navigation.SelectedIndex=0;SetExpanded(true);await AwaitShellAsync();
+            var videoFields=new[]{"IsVideo","Artwork","Duration","CanPlay","Artist"};
+            var videoSaved=videoFields.ToDictionary(name=>name,name=>typeof(Services.MediaService).GetProperty(name)!.GetValue(media));
+            foreach(var pair in new Dictionary<string,object?>{{"IsVideo",true},{"Artwork",null},{"Duration",0d},{"CanPlay",false},{"Artist","YouTube"}})
+                typeof(Services.MediaService).GetProperty(pair.Key)!.SetValue(media,pair.Value);
+            RefreshVideoPresentation();
+            Check("title-only video removes music placeholder and unknown timeline",ArtworkFrame.Visibility==Visibility.Collapsed&&ArtworkColumn.Width.Value==0&&Timeline.Visibility==Visibility.Collapsed&&TimelineLabels.Visibility==Visibility.Collapsed);
+            Check("title-only video shows source and hides unavailable controls and lyrics",VideoSourceBadge.Visibility==Visibility.Visible&&TrackArtist.Visibility==Visibility.Collapsed&&TransportButtons.Visibility==Visibility.Collapsed&&PlayerLyricsArea.Visibility==Visibility.Collapsed);
+            var videoTitleSaved=TrackTitle.Text;
+            TrackTitle.Text="Название видео без обложки и длительности занимает всю ширину острова";
+            await AwaitShellAsync();Capture(Path.Combine(output,"youtube-title-only.png"));
+            TrackTitle.Text=videoTitleSaved;
+            foreach(var pair in videoSaved)typeof(Services.MediaService).GetProperty(pair.Key)!.SetValue(media,pair.Value);
+            RefreshVideoPresentation();await AwaitShellAsync();
+            Check("music presentation returns after title-only video",ArtworkFrame.Visibility==Visibility.Visible&&ArtworkColumn.Width.Value==112&&VideoSourceBadge.Visibility==Visibility.Collapsed&&Timeline.Visibility==Visibility.Visible&&TransportButtons.Visibility==Visibility.Visible);
             var beforeClipPin=settings.Pinned;
             var clipFixture=new Services.YandexClip("ui-fixture","200","Fixture clip",128,new Uri("https://strm.yandex.ru/fixture/master.m3u8"));
             EnterClipPresentation(clipFixture);

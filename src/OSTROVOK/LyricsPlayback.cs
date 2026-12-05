@@ -49,7 +49,7 @@ public partial class MainWindow
         if (media.IsVideo)
         {
             requestedLyricsKey = ""; ++lyricsRevision; lyricCancellation?.Cancel();
-            ShowLyrics(null, "Видео · " + media.Artist); return;
+            ShowLyrics(null, ""); return;
         }
         if (!settings.LyricsEnabled || !media.Available)
         {

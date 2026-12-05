@@ -135,10 +135,10 @@
                 <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,0">
                   <Grid x:Name="TrackIdentity" Margin="0,0,0,4" Background="Transparent" MouseLeftButtonUp="OpenTrackClip">
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="112"/>
+                      <ColumnDefinition x:Name="ArtworkColumn" Width="112"/>
                       <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
-                    <Border Width="96" Height="96" Background="#252930" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Border x:Name="ArtworkFrame" Width="96" Height="96" Background="#252930" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center">
                       <Grid x:Name="ArtworkViewport" Width="96" Height="96" ClipToBounds="True">
                         <Grid.Clip>
                           <RectangleGeometry Rect="0,0,96,96" RadiusX="6" RadiusY="6"/>
@@ -149,6 +149,10 @@
                       </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <StackPanel x:Name="VideoSourceBadge" Orientation="Horizontal" Margin="0,0,0,10" Visibility="Collapsed">
+                        <Path Data="M 2,0 L 18,0 Q 20,0 20,2 L 20,12 Q 20,14 18,14 L 2,14 Q 0,14 0,12 L 0,2 Q 0,0 2,0 M 8,4 L 13,7 L 8,10 Z" Fill="{DynamicResource Secondary}" Width="20" Height="14" Stretch="Uniform"/>
+                        <TextBlock Text="YouTube" Foreground="{DynamicResource Secondary}" FontSize="12" Margin="7,0,0,0"/>
+                      </StackPanel>
                       <TextBlock x:Name="TrackTitle" Text="Ничего не играет" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="58"/>
                       <TextBlock x:Name="TrackArtist" Text="Откройте музыку или видео в плеере" Style="{StaticResource MutedText}" Margin="0,8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                       <ToggleButton x:Name="ClipAvailableMark" HorizontalAlignment="Left" Height="28" Margin="-8,4,0,0" Padding="8,4" Cursor="Hand" Visibility="Collapsed" Click="OpenClipButton" ToolTip="Открыть видеоклип" AutomationProperties.Name="Открыть видеоклип" Foreground="{DynamicResource Secondary}">
@@ -162,11 +166,11 @@
                   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                   <StackPanel x:Name="PlayerTransport" Grid.Row="0">
                   <Slider x:Name="Timeline" Minimum="0" Maximum="1" IsMoveToPointEnabled="True" Margin="0,16,0,0"  ValueChanged="PreviewSeekTime" AutomationProperties.AutomationId="Timeline"/>
-                  <DockPanel>
+                  <DockPanel x:Name="TimelineLabels">
                     <TextBlock x:Name="Elapsed" Text="0:00" Style="{StaticResource MutedText}"/>
                     <TextBlock x:Name="DurationText" Text="0:00" Style="{StaticResource MutedText}" HorizontalAlignment="Right"/>
                   </DockPanel>
-                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                  <StackPanel x:Name="TransportButtons" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
                     <Button x:Name="YandexDislikeButton" Visibility="Collapsed" Click="RateYandexTrack" Tag="dislike" ToolTip="Не нравится — исключить трек из волны" AutomationProperties.Name="Не нравится" Style="{StaticResource QuietButton}" Padding="10" Margin="0,0,8,0">
                       <Path x:Name="YandexDislikeIcon" Data="{StaticResource Yandex_dislike_xs}" Fill="{StaticResource Secondary}" Width="20" Height="20" Stretch="Uniform"/>
                     </Button>
