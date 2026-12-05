@@ -68,7 +68,7 @@ public partial class MainWindow
         };
         view.ToggleRequested+=()=>_ = ClipCommandAsync("toggle");
         view.FullscreenRequested+=toggle=>SetClipFullscreen(toggle?!clipFullscreen:false);
-        view.PlaybackFailed+=()=>{if(clipMode&&clipView==view)ClipStatus.Text="Не удалось воспроизвести клип. Вернитесь к песне и повторите попытку.";};
+        view.PlaybackFailed+=()=>{if(clipMode&&clipView==view){ClipStatus.Visibility=Visibility.Visible;ClipStatus.Text="Не удалось воспроизвести клип. Вернитесь к песне и повторите попытку.";}};
         try
         {
             await view.LoadAsync(clip,store.Root,clipVolume);
@@ -88,7 +88,7 @@ public partial class MainWindow
             }
             if(revision!=clipRevision)return;
             clipLoading=false;
-            ClipStatus.Text="Текст песни скрыт: звуковая дорожка клипа может отличаться.";
+            ClipStatus.Text="";ClipStatus.Visibility=Visibility.Collapsed;
             _=MoveClipBlocksAsync(true);
             await view.CommandAsync("play");RefreshClipPresentation();
         }
@@ -96,6 +96,7 @@ public partial class MainWindow
         {
             if(revision!=clipRevision)return;
             view.Dispose();ClipViewport.Children.Clear();
+            ClipStatus.Visibility=Visibility.Visible;
             ClipStatus.Text=e is Microsoft.Web.WebView2.Core.WebView2RuntimeNotFoundException?"Для просмотра клипов установите Microsoft Edge WebView2 Runtime.":"Клип не загрузился. Нажмите «К песне» и повторите попытку.";
         }
     }
@@ -105,7 +106,7 @@ public partial class MainWindow
         media.ClipOwnerTrackId=clip.TrackId;
         clipResumeAudio=false;clipVolume=yandexPlayback?.Volume??.5;
         PlayerLyricsArea.Visibility=Visibility.Collapsed;ClipPanel.Visibility=Visibility.Visible;
-        ClipStatus.Text="Загружаем клип…";UpdateWordTimingIndicator();AnimateExpansion(true);RefreshClipPresentation();
+        ClipStatus.Visibility=Visibility.Visible;ClipStatus.Text="Загружаем клип…";UpdateWordTimingIndicator();AnimateExpansion(true);RefreshClipPresentation();
     }
     private async void CloseTrackClip(object sender,RoutedEventArgs e)=>await CloseClipAsync(true);
     private async Task CloseClipAsync(bool resume)
