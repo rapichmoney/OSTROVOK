@@ -251,8 +251,14 @@ public partial class MainWindow
         if(current?.Synced!=true||index<0||index>=current.Lines.Length||!CanSeekSelectedPlayer)return false;
         var line=current.Lines[index];
         if(view.Text!=(line.Text.Length==0?" ":line.Text))return false;
-        position=Math.Clamp(line.Seconds-LyricPositionAdjustment,0,Math.Max(0,media.Duration));
+        position=LyricSeekPosition(line,LyricPositionAdjustment,media.Duration);
         return true;
+    }
+    internal static double LyricSeekPosition(LyricLine line,double adjustment,double duration)
+    {
+        double onset=line.Seconds;
+        if(line.Words is {Length:>0})onset=Math.Min(onset,line.Words.Min(w=>w.Seconds));
+        return Math.Clamp(onset-adjustment-.35,0,Math.Max(0,duration));
     }
     private async Task SeekLyricAsync(TextBlock view)
     {

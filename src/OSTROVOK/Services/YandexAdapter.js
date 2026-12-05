@@ -1,5 +1,5 @@
 (() => {
-  if (window.__islandYandex?.version === 12 && window.__islandYandex.refresh()) return true;
+  if (window.__islandYandex?.version === 13 && window.__islandYandex.refresh()) return true;
   function findModels() {
     const candidates = [...document.querySelectorAll('input[type="range"],button[data-test-id="LIKE_BUTTON"],button[data-test-id="PLAY_BUTTON"]'), ...document.querySelectorAll('button,main,section,[data-test-id]')].slice(0, 400);
     const seen = new Set();
@@ -21,7 +21,7 @@
   const pending = new Map(), delivered = new Map();
   const metadataOf = meta => meta?.id ? ({ id: String(meta.realId || meta.id).split(':')[0], title: meta.title || '', artist: (meta.artists || []).map(a => a.name).filter(Boolean).join(', '), duration: Number(meta.durationMs || 0) / 1000, hasLyrics: !!meta.hasLyrics, hasSyncLyrics: !!meta.hasSyncLyrics }) : null;
   const adapter = {
-    version: 12, get models() { return models; }, syncFactory: null, warmId: '', warmAt: 0, warmJob: null,
+    version: 13, get models() { return models; }, syncFactory: null, warmId: '', warmAt: 0, warmJob: null,
     refresh() { const fresh = findModels(); if (!fresh) return false; models = fresh; return true; },
     ratingButton(kind) {
       const buttons = Array.from(document.querySelectorAll('button[data-test-id="' + (kind === 'like' ? 'LIKE_BUTTON' : 'DISLIKE_BUTTON') + '"]'));
@@ -38,13 +38,27 @@
       });
       return transport.find(e => !!e.getClientRects?.().length) || transport[0] || (buttons.length === 1 ? buttons[0] : null);
     },
+    activePlayback() {
+      for (const element of document.querySelectorAll('input[type="range"]')) {
+        let fiber = element[Object.keys(element).find(k => k.startsWith('__reactFiber'))];
+        for (let depth = 0; fiber && depth < 45; depth++, fiber = fiber.return)
+          for (let context = fiber.dependencies?.firstContext; context; context = context.next) {
+            const active = context.memoizedValue?.playbackController?.activePlayback?.value;
+            if (active?.playbackState) return active.playbackState;
+          }
+      }
+      return null;
+    },
     playback() {
       this.refresh();
       const like = this.ratingButton('like'), dislike = this.ratingButton('dislike');
-      const meta = this.metadata();
-      return { position: Number(models.state.position || 0), volume: Number(models.state.volume ?? 1),
-        title: meta?.title || '', artist: meta?.artist || '', duration: meta?.duration || 0, playing: models.state.status === 'playing' || !!document.querySelector?.('[class*="PlayerBar"] button[data-test-id="PAUSE_BUTTON"]'),
-        artworkUrl: typeof models.state.entityMeta?.coverUri === 'string' ? (models.state.entityMeta.coverUri.startsWith('https://') ? '' : 'https://') + models.state.entityMeta.coverUri.replace('%%', '200x200') : '',
+      const active = this.activePlayback();
+      const meta = this.metadata(active);
+      const progress = active?.playerState?.progress?.value;
+      const status = active?.playerState?.status?.value;
+      return { position: Number(progress?.position ?? models.state.position ?? 0), volume: Number(models.state.volume ?? 1),
+        title: meta?.title || '', artist: meta?.artist || '', duration: meta?.duration || 0, playing: status != null ? status === 'playing' : models.state.status === 'playing' || !!document.querySelector?.('[class*="PlayerBar"] button[data-test-id="PAUSE_BUTTON"]'),
+        artworkUrl: meta?.artworkUrl || '',
         trackId: meta?.id || '', liked: like?.getAttribute('aria-pressed') === 'true', disliked: dislike?.getAttribute('aria-pressed') === 'true',
         canLike: !!like && !like.disabled, canDislike: !!dislike && !dislike.disabled, audioSource: meta?.audioSource || null, audioPending: !!meta?.audioPending };
     },
@@ -59,7 +73,14 @@
         const ids = kind === 'toggle' ? ['PLAY_BUTTON','PAUSE_BUTTON'] : [kind === 'next' ? 'NEXT_TRACK_BUTTON' : 'PREVIOUS_TRACK_BUTTON'];
         const button = ids.flatMap(id => Array.from(document.querySelectorAll('button[data-test-id="' + id + '"]'))).find(e => e.closest('[class*="PlayerBar"]'));
         if (!button || button.disabled) return { success: false };
-        button.click(); await new Promise(resolve => setTimeout(resolve, 100)); return { success: true, ...this.playback() };
+        const before = this.metadata()?.id;
+        button.click();
+        for (let attempt = 0; attempt < 30; attempt++) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+          const state = this.playback();
+          if (kind === 'toggle' || state.trackId && state.trackId !== before) return { success: true, ...state };
+        }
+        return { success: false };
       }
       if (kind === 'like' || kind === 'dislike') {
         const button = this.ratingButton(kind);
@@ -75,6 +96,11 @@
       const props = e => e?.[Object.keys(e).find(k => k.startsWith('__reactProps'))];
       const event = type => ({ target: input, currentTarget: input, nativeEvent: new MouseEvent(type, { button: 0 }), stopPropagation() {}, preventDefault() {} });
       value = Math.max(Number(input.min || 0), Math.min(Number(input.max), value));
+      // Range inputs round to their step before React receives the change.
+      // Quantize backward so a lyric seek cannot jump over its first word.
+      const step = Number(input.step || 1), minimum = Number(input.min || 0);
+      if (kind === 'seek' && input.step !== 'any' && Number.isFinite(step) && step > 0)
+        value = Math.max(minimum, minimum + Math.floor((value - minimum) / step) * step);
       props(input)?.onMouseDown?.(event('mousedown'));
       input.value = String(value);
       props(input)?.onChange?.(event('change'));
@@ -82,6 +108,7 @@
       props(find())?.onMouseUp?.(event('mouseup'));
       await new Promise(resolve => setTimeout(resolve, 30));
       const state = this.playback();
+      if (expectedTrackId && state.trackId !== expectedTrackId) return { success: false };
       return { success: Math.abs((kind === 'volume' ? state.volume : state.position) - value) < (kind === 'volume' ? .015 : 1.5), ...state };
     },
     captureSync(model) {
@@ -91,12 +118,14 @@
         snapshot: { ...model.toJSON(), lines: [], currentTrackId: null, loadingState: 'IDLE' } };
       return true;
     },
-    metadata() {
-      const meta = models.state.entityMeta;
+    metadata(active = this.activePlayback()) {
+      const current = active?.queueState?.currentEntity?.value;
+      const meta = current?.entity?.data?.meta || models.state.entityMeta;
       if (!meta?.id) return null;
       let audioSource = null;
       try { audioSource = typeof window.__ymspPlaybackSource === 'function' ? window.__ymspPlaybackSource() : null; } catch {}
       return { id: String(meta.realId || meta.id).split(':')[0], title: meta.title || '',
+        artworkUrl: typeof meta.coverUri === 'string' ? (meta.coverUri.startsWith('https://') ? '' : 'https://') + meta.coverUri.replace('%%', '200x200') : '',
         artist: (meta.artists || []).map(a => a.name).filter(Boolean).join(', '),
         duration: Number(audioSource?.duration) > 0 ? Number(audioSource.duration) : Number(meta.durationMs || 0) / 1000,
         hasLyrics: !!meta.hasLyrics, hasSyncLyrics: !!meta.hasSyncLyrics, audioPending: audioSource?.pending === true, audioSource: audioSource?.pending ? null : audioSource };

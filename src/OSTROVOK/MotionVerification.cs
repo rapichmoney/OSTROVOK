@@ -108,7 +108,7 @@ public partial class MainWindow
             Check("accepted model words retain source timing in mixed mode",lyricFills[0].ReadAlong&&lyricFills[0].TimingFrame?.FromSource==true);
             UpdateLyricPosition(3.2);UpdateExpandedLyricProgress(3.2);
             settings.ReadAlongAdjustment=.4;
-            Check("preserved lyric controls resolve clicks after the model replaces the lyric result",TryGetLyricSeekTarget(lyricViews[1],out double upgradedSeek)&&Math.Abs(upgradedSeek-(fixture.Lines[1].Seconds-LyricPositionAdjustment))<.001);
+            Check("preserved lyric controls resolve clicks after the model replaces the lyric result",TryGetLyricSeekTarget(lyricViews[1],out double upgradedSeek)&&Math.Abs(upgradedSeek-LyricSeekPosition(fixture.Lines[1],LyricPositionAdjustment,media.Duration))<.001);
             Check("completed synchronization uses a small green functional check",WordTimingMark.Child is System.Windows.Shapes.Path checkPath&&checkPath.Stroke is SolidColorBrush checkInk&&checkInk.Color.G>checkInk.Color.R+30&&checkInk.Color.G>checkInk.Color.B);
             Check("hover explanation is a themed tooltip rather than a disruptive banner",WordTimingMark.ToolTip is ToolTip bubble&&bubble.Content is StackPanel&&ToolTipService.GetInitialShowDelay(WordTimingMark)==180);
             await Task.Delay(240);Capture(Path.Combine(output,"word-timing-verified.png"));
@@ -152,9 +152,9 @@ public partial class MainWindow
             var repeated=new LyricsResult("Повторяющиеся строки",[new(1,"Посмотри в мои глаза"),new(8,"Посмотри в мои глаза"),new(15,"Следующая строка")]);
             ShowLyrics(repeated,repeated.Status);var retainedRow=lyricViews[1];
             CommitRemoteWordTimings(repeated with{ServerWordsComplete=true,Lines=repeated.Lines.Select(line=>line with{Words=[new(line.Seconds,0,8,line.Seconds+.5)]}).ToArray()});
-            Check("a repeated lyric seeks to the clicked occurrence after a server upgrade",TryGetLyricSeekTarget(retainedRow,out double repeatedSeek)&&Math.Abs(repeatedSeek-8)<.001);
+            Check("a repeated lyric seeks to the clicked occurrence after a server upgrade",TryGetLyricSeekTarget(retainedRow,out double repeatedSeek)&&Math.Abs(repeatedSeek-7.65)<.001);
             settings.LyricsAdjustment=.2;
-            Check("lyric click applies the current synchronization offset",TryGetLyricSeekTarget(retainedRow,out double adjustedSeek)&&Math.Abs(adjustedSeek-7.8)<.001);
+            Check("lyric click applies the current synchronization offset",TryGetLyricSeekTarget(retainedRow,out double adjustedSeek)&&Math.Abs(adjustedSeek-7.45)<.001);
             settings.LyricsAdjustment=0;
             ShowLyrics(fixture,fixture.Status);
             Check("detached controls from a previous lyric selection cannot seek the new song",!TryGetLyricSeekTarget(retainedRow,out _));

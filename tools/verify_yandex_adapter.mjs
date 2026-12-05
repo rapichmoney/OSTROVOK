@@ -148,3 +148,21 @@ await clipAudioWindow.__islandYandex.control('play',0,clipAudioId);assert.equal(
 await clipAudioWindow.__islandYandex.control('play',0,clipAudioId);assert.equal(clipAudioClicks,1);
 await clipAudioWindow.__islandYandex.control('pause',0,clipAudioId);assert.equal(clipAudioClicks,2);
 console.log('Clip audio handoff: explicit pause/play are idempotent and reject a changed track.');
+
+assert.equal((await controlsWindow.__islandYandex.control('seek',10.8)).position,10);
+console.log('Seek granularity: integer player sliders quantize backward instead of skipping the first word.');
+const actual = { playerState: { progress: { value: { position: 1.25 } }, status: { value: 'playing' } }, queueState: { currentEntity: { value: { entity: { data: { meta: { id: '999', title: 'New actual track', artists: [{name:'Actual artist'}], durationMs: 120000 } } } } } } };
+const activeElement={__reactFiberActual:{dependencies:{firstContext:{memoizedValue:{playbackController:{activePlayback:{value:{playbackState:actual}}}}}}}};
+inputs[0].__reactFiberActual=activeElement.__reactFiberActual;
+const direct=controlsWindow.__islandYandex.playback();
+actual.queueState.currentEntity.value.entity.data.meta.coverUri='fixture.invalid/current/%%';
+context.sonataState.entityMeta.coverUri='fixture.invalid/stale/%%';
+assert.equal(controlsWindow.__islandYandex.playback().artworkUrl,'https://fixture.invalid/current/200x200');
+assert.equal(direct.trackId,'999');assert.equal(direct.title,'New actual track');assert.equal(direct.position,1.25);assert.equal(direct.playing,true);
+assert.equal((await controlsWindow.__islandYandex.control('seek',25,'old-track')).success,false);
+delete inputs[0].__reactFiberActual;
+const raceOriginalChange=inputs[1].__reactPropsTest.onChange;
+inputs[1].__reactPropsTest.onChange=e=>{raceOriginalChange(e);meta.id='changed-during-seek';};
+const previousId=controlsWindow.__islandYandex.metadata().id;
+assert.equal((await controlsWindow.__islandYandex.control('seek',25,previousId)).success,false);
+console.log('Playback ownership: current engine metadata/position override stale UI state; seeks reject track changes before and during commit.');

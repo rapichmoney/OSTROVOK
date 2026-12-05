@@ -212,6 +212,10 @@ public sealed partial class MediaService : IDisposable
             var playback = next.GetPlaybackInfo();
             var timeline = next.GetTimelineProperties();
             var native = CanonicalSource(next.SourceAppUserModelId) == "ru.yandex.desktop.music" && Environment.TickCount64 - nativeMetadataAt < 8000 ? lastNativeState : null;
+            if(native!=null&&!string.IsNullOrWhiteSpace(properties.Title)&&!string.Equals(properties.Title,native.Title,StringComparison.OrdinalIgnoreCase)&&Environment.TickCount64-nativeMetadataAt>1500)
+            {
+                native=null;externalPositionAvailable=false;nativeTrackId="";
+            }
             Title = native?.Title ?? (string.IsNullOrWhiteSpace(properties.Title) ? "Без названия" : properties.Title);
             Artist = native?.Artist ?? (string.IsNullOrWhiteSpace(properties.Artist) ? properties.AlbumArtist : properties.Artist);
             Album = properties.AlbumTitle;

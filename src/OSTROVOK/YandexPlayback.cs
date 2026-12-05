@@ -87,8 +87,12 @@ public partial class MainWindow
         yandexCommandRevision++;
         if (IsYandexSelected)
         {
-            var state = await yandexLyrics.PlaybackAsync("seek", Math.Clamp(seconds, 0, media.Duration));
-            if (state != null) { yandexPlayback = state; media.UpdateExternalPosition(state.Position, discontinuity: true, isPlaying: state.Playing); return true; }
+            string expected=yandexPlayback?.TrackId??"";
+            if(expected.Length==0)return false;
+            var state = await yandexLyrics.PlaybackAsync("seek", Math.Clamp(seconds, 0, media.Duration),expectedTrackId:expected);
+            if(!IsYandexSelected||state?.TrackId!=expected)return false;
+            if (state != null) { yandexPlayback = state; media.UpdateNativePlayback(state); media.UpdateExternalPosition(state.Position, discontinuity: true, isPlaying: state.Playing); return true; }
+            return false;
         }
         return await media.CommandAsync("seek", seconds);
     }
@@ -124,6 +128,7 @@ public partial class MainWindow
             yandexCommandRevision++;
             var state = await yandexLyrics.PlaybackAsync(command);
             if (state != null) { yandexPlayback = state; media.UpdateNativePlayback(state); UpdateMedia(); return true; }
+            return false;
         }
         return await media.CommandAsync(command);
     }
