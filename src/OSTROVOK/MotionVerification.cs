@@ -190,7 +190,8 @@ public partial class MainWindow
             for(int pixel=0;pixel<120;pixel++)lyricSeekHint.Hover(lyricViews[0]);
             await Task.Delay(160);
             Check("moving across one lyric row keeps the same open seek hint",lyricSeekHint.IsOpen&&lyricSeekHint.Opens==hintOpens&&lyricSeekHint.Updates==hintUpdates,$"open={lyricSeekHint.IsOpen},opens={lyricSeekHint.Opens}/{hintOpens},updates={lyricSeekHint.Updates}/{hintUpdates}");
-            lyricSeekHint.Hover(lyricViews[1]);await Task.Delay(160);
+            lyricSeekHint.Hover(lyricViews[1]);hintWait.Restart();
+            while(lyricSeekHint.Updates==hintUpdates&&hintWait.ElapsedMilliseconds<1500)await Task.Delay(25);
             Check("moving to the next lyric updates the hint without reopening its popup",lyricSeekHint.IsOpen&&lyricSeekHint.Opens==hintOpens&&lyricSeekHint.Updates==hintUpdates+1,$"open={lyricSeekHint.IsOpen},opens={lyricSeekHint.Opens}/{hintOpens},updates={lyricSeekHint.Updates}/{hintUpdates}");
             lyricSeekHint.Clear();Check("leaving lyrics stops the hint and its delay timer",!lyricSeekHint.IsOpen);
             System.Windows.Forms.Cursor.Position=savedPointer;
