@@ -17,8 +17,9 @@ public partial class MainWindow
                 if(direction!=0&&MusicCarousel)
                 {
                     var previousArtwork=Artwork.Source;
+                    string previousTitle=TrackTitle.Text,previousArtist=TrackArtist.Text;
                     PolishedMotion.SlideTrack(TrackDetails,commit,direction);
-                    RefreshCarouselNeighbors();RollCoverCarousel(direction,previousArtwork);
+                    RefreshCarouselNeighbors();RollCoverCarousel(direction,previousArtwork,previousTitle,previousArtist);
                 }
                 else PolishedMotion.SlideTrack(TrackIdentity,commit,direction);
             }

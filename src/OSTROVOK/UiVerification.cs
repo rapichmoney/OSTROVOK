@@ -626,7 +626,8 @@ public partial class MainWindow
                 byte[] coverBytes=neighborStream.ToArray();int requests=0;
                 neighborFetch=_=>{requests++;return Task.FromResult(coverBytes);};
                 string shown="",url="https://music-avatars.music.yandex.net/verification/cover";
-                SetNeighborCover(NextCoverButton,NextCoverImage,url,"Next",ref shown,true);
+                SetNeighborCover(NextCoverButton,NextCoverImage,url,"Next",ref shown,true,"Next artist");
+                Check("neighbor card shows the track and artist below its cover",NextCoverTitle.Text=="Next"&&NextCoverArtist.Text=="Next artist");
                 Check("queue artwork is decoded through the download path",NextCoverImage.Source is BitmapSource&&NextCoverButton.Visibility==Visibility.Visible&&requests==1);
                 NextCoverImage.Source=null;
                 SetNeighborCover(NextCoverButton,NextCoverImage,url,"Next",ref shown,true);

@@ -45,7 +45,8 @@ public partial class MainWindow
         System.Windows.Controls.Grid.SetRow(TrackDetails,centered?1:0);
         TrackDetails.Margin=centered?new System.Windows.Thickness(0,12,0,0):new System.Windows.Thickness(0);
         TrackTitle.TextAlignment=TrackArtist.TextAlignment=centered?System.Windows.TextAlignment.Center:System.Windows.TextAlignment.Left;
-        TrackDetails.HorizontalAlignment=System.Windows.HorizontalAlignment.Stretch;
+        TrackDetails.HorizontalAlignment=centered?System.Windows.HorizontalAlignment.Center:System.Windows.HorizontalAlignment.Stretch;
+        TrackDetails.MaxWidth=centered?Math.Max(120,TrackIdentity.ActualWidth-224):double.PositiveInfinity;
         ClipAvailableMark.HorizontalAlignment=centered?System.Windows.HorizontalAlignment.Center:System.Windows.HorizontalAlignment.Left;
         RefreshCarouselNeighbors();
         if(moveDetails)

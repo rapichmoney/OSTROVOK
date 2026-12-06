@@ -140,8 +140,20 @@
                       <ColumnDefinition x:Name="ArtworkColumn" Width="112"/>
                       <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="PreviousCoverButton" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" Width="64" Height="64" Padding="0" Style="{StaticResource QuietButton}" Visibility="Collapsed" Click="Previous" Opacity="0.55" AutomationProperties.Name="Предыдущий трек"><Image x:Name="PreviousCoverImage" Stretch="UniformToFill"/></Button>
-                    <Button x:Name="NextCoverButton" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Width="64" Height="64" Padding="0" Style="{StaticResource QuietButton}" Visibility="Collapsed" Click="Next" Opacity="0.55" AutomationProperties.Name="Следующий трек"><Image x:Name="NextCoverImage" Stretch="UniformToFill"/></Button>
+                    <Button x:Name="PreviousCoverButton" Grid.Column="1" Grid.RowSpan="2" HorizontalAlignment="Left" VerticalAlignment="Center" Width="104" Padding="0" Style="{StaticResource QuietButton}" Visibility="Collapsed" Click="Previous" Opacity="0.55" AutomationProperties.Name="Предыдущий трек">
+                      <StackPanel Width="104">
+                        <Image x:Name="PreviousCoverImage" Width="64" Height="64" Stretch="UniformToFill"/>
+                        <TextBlock x:Name="PreviousCoverTitle" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PreviousCoverArtist" FontSize="11" Margin="0,3,0,0" Foreground="{DynamicResource Secondary}" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                    </Button>
+                    <Button x:Name="NextCoverButton" Grid.Column="1" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Center" Width="104" Padding="0" Style="{StaticResource QuietButton}" Visibility="Collapsed" Click="Next" Opacity="0.55" AutomationProperties.Name="Следующий трек">
+                      <StackPanel Width="104">
+                        <Image x:Name="NextCoverImage" Width="64" Height="64" Stretch="UniformToFill"/>
+                        <TextBlock x:Name="NextCoverTitle" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="NextCoverArtist" FontSize="11" Margin="0,3,0,0" Foreground="{DynamicResource Secondary}" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                    </Button>
                     <Border x:Name="ArtworkFrame" Width="96" Height="96" Background="#252930" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center">
                       <Grid x:Name="ArtworkViewport" Width="96" Height="96" ClipToBounds="True">
                         <Grid.Clip>

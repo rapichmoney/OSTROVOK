@@ -23,6 +23,7 @@ public sealed partial class YandexLyricsBridge
     internal string PreviousTrackId {get;private set;}="";
     internal string PreviousArtwork {get;private set;}="";
     internal string PreviousTitle {get;private set;}="";
+    internal string PreviousArtist {get;private set;}="";
     internal string NextTrackId {get;private set;}="";
     private readonly string cacheClient = Guid.NewGuid().ToString("N");
     private readonly Dictionary<string, (DateTime At, LyricsResult Result)> warmLyrics = [];
@@ -99,6 +100,7 @@ public sealed partial class YandexLyricsBridge
                 bool hasPrevious=result.TryGetProperty("previousTrack",out var previousTrack)&&previousTrack.ValueKind==JsonValueKind.Object;
                 PreviousArtwork=hasPrevious&&previousTrack.TryGetProperty("artworkUrl",out var previousArt)?previousArt.GetString()??"":"";
                 PreviousTitle=hasPrevious&&previousTrack.TryGetProperty("title",out var previousTitle)?previousTitle.GetString()??"":"";
+                PreviousArtist=hasPrevious&&previousTrack.TryGetProperty("artist",out var previousArtist)?previousArtist.GetString()??"":"";
                 bool hasNext=result.TryGetProperty("nextTrack",out var nextTrack)&&nextTrack.ValueKind==JsonValueKind.Object;
                 NextTitle=hasNext&&nextTrack.TryGetProperty("title",out var nextTitle)?nextTitle.GetString()??"":"";
                 NextTrackId=hasNext&&nextTrack.TryGetProperty("id",out var nextId)?nextId.GetString()??"":"";
