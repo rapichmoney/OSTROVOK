@@ -620,6 +620,25 @@ public partial class MainWindow
             ShowLyrics(savedAlbumLyrics,savedAlbumLyrics?.Status??"");
             RefreshVideoPresentation();await AwaitShellAsync();
             Check("music presentation returns centered after title-only video",ArtworkFrame.Visibility==Visibility.Visible&&ArtworkColumn.Width.Value==0&&Artwork.Width==96&&Artwork.Height==96&&TrackTitle.TextAlignment==TextAlignment.Center&&TrackArtist.TextAlignment==TextAlignment.Center&&System.Windows.Controls.Grid.GetRow(TrackDetails)==1&&VideoSourceBadge.Visibility==Visibility.Collapsed&&Timeline.Visibility==Visibility.Visible&&TransportButtons.Visibility==Visibility.Visible&&OpenYouTubeButton.Visibility==Visibility.Collapsed);
+            var savedNeighborFetch=neighborFetch;
+            using(var neighborStream=new MemoryStream())
+            {
+                var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create((BitmapSource)Artwork.Source));encoder.Save(neighborStream);
+                byte[] coverBytes=neighborStream.ToArray();int requests=0;
+                neighborFetch=_=>{requests++;return Task.FromResult(coverBytes);};
+                string shown="",url="https://music-avatars.music.yandex.net/verification/cover";
+                SetNeighborCover(NextCoverButton,NextCoverImage,url,"Next",ref shown,true);
+                Check("queue artwork is decoded through the download path",NextCoverImage.Source is BitmapSource&&NextCoverButton.Visibility==Visibility.Visible&&requests==1);
+                NextCoverImage.Source=null;
+                SetNeighborCover(NextCoverButton,NextCoverImage,url,"Next",ref shown,true);
+                Check("queue artwork cache restores a missing image without another request",NextCoverImage.Source!=null&&requests==1);
+                var pendingCover=new TaskCompletionSource<byte[]>();neighborFetch=_=>pendingCover.Task;
+                SetNeighborCover(NextCoverButton,NextCoverImage,url+"-late","Late",ref shown,true);
+                SetNeighborCover(NextCoverButton,NextCoverImage,"","",ref shown,false);
+                pendingCover.SetResult(coverBytes);await Task.Delay(50);
+                Check("late queue artwork cannot restore a departed track",NextCoverImage.Source==null&&NextCoverButton.Visibility==Visibility.Collapsed);
+            }
+            neighborFetch=savedNeighborFetch;
             PreviousCoverImage.Source=NextCoverImage.Source=Artwork.Source;
             PreviousCoverButton.Visibility=NextCoverButton.Visibility=Visibility.Visible;UpdateLayout();
             RollCoverCarousel(-1);

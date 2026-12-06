@@ -8,26 +8,67 @@ namespace DesktopIsland;
 public partial class MainWindow
 {
     private string previousCoverUrl="",followingCoverUrl="";
-    private static void SetNeighborCover(Button button,Image image,string url,string title,ref string shown,bool enabled)
+    private long coverRollUntil;
+    private static readonly System.Net.Http.HttpClient neighborHttp=new(){Timeout=TimeSpan.FromSeconds(6)};
+    private Func<Uri,Task<byte[]>> neighborFetch=address=>neighborHttp.GetByteArrayAsync(address);
+    private readonly Dictionary<string,BitmapSource> neighborImages=[];
+    private readonly HashSet<string> neighborPending=[];
+    private readonly Dictionary<string,long> neighborRetry=[];
+    private void SetNeighborCover(Button button,Image image,string url,string title,ref string shown,bool enabled)
     {
         if(url!=shown)
         {
             shown=url;image.Source=null;
             if(Uri.TryCreate(url,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&uri.Host.EndsWith(".yandex.net",StringComparison.OrdinalIgnoreCase))
-                image.Source=new BitmapImage(uri);
+            {
+                if(neighborImages.TryGetValue(url,out var cached))image.Source=cached;
+            }
         }
+        image.Tag=url;
+        if(enabled&&image.Source==null&&neighborImages.TryGetValue(url,out var ready))image.Source=ready;
+        if(enabled&&image.Source==null&&Uri.TryCreate(url,UriKind.Absolute,out var address)&&address.Scheme=="https"&&address.Host.EndsWith(".yandex.net",StringComparison.OrdinalIgnoreCase)
+            &&!neighborPending.Contains(url)&&(!neighborRetry.TryGetValue(url,out long retry)||Environment.TickCount64>=retry))_ = LoadNeighborCoverAsync(button,image,address);
         button.Visibility=enabled&&image.Source!=null?Visibility.Visible:Visibility.Collapsed;
         button.ToolTip=title;
     }
+    private async Task LoadNeighborCoverAsync(Button button,Image image,Uri address)
+    {
+        string url=address.AbsoluteUri;neighborPending.Add(url);
+        try
+        {
+            byte[] bytes=await neighborFetch(address);
+            using var stream=new MemoryStream(bytes);
+            var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=96;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();
+            if(neighborImages.Count>=32)neighborImages.Clear();neighborImages[url]=bitmap;
+            if(!closing&&Equals(image.Tag,url)&&MusicCarousel)
+            {
+                image.Source=bitmap;
+                bool entering=button.Visibility!=Visibility.Visible;
+                button.Visibility=Visibility.Visible;
+                if(entering){button.Opacity=0;Motion.Tween(button,OpacityProperty,.55,280);}
+            }
+        }
+        catch(Exception error)when(error is System.Net.Http.HttpRequestException or TaskCanceledException or IOException or NotSupportedException or InvalidOperationException or ArgumentException)
+        {neighborRetry[url]=Environment.TickCount64+10000;}
+        finally{neighborPending.Remove(url);}
+    }
     private void RefreshCarouselNeighbors()
     {
+        if(MusicCarousel&&Environment.TickCount64<coverRollUntil)return;
         bool valid=MusicCarousel&&IsYandexSelected&&yandexPlayback?.TrackId==yandexLyrics.NextOwner&&Environment.TickCount64-yandexStateAt<8000;
         SetNeighborCover(PreviousCoverButton,PreviousCoverImage,valid?yandexLyrics.PreviousArtwork:"",yandexLyrics.PreviousTitle,ref previousCoverUrl,valid);
         SetNeighborCover(NextCoverButton,NextCoverImage,valid?yandexLyrics.NextArtwork:"",yandexLyrics.NextTitle,ref followingCoverUrl,valid);
     }
-    private void RollCoverCarousel(int direction)
+    private void RollCoverCarousel(int direction,ImageSource? previousArtwork=null)
     {
         if(direction==0||!MusicCarousel||!Motion.Enabled)return;
+        coverRollUntil=Environment.TickCount64+660;
+        var outgoing=direction<0?PreviousCoverButton:NextCoverButton;
+        if(previousArtwork!=null)
+        {
+            (direction<0?PreviousCoverImage:NextCoverImage).Source=previousArtwork;
+            outgoing.Visibility=Visibility.Visible;
+        }
         TrackIdentity.UpdateLayout();
         double center=ArtworkFrame.TranslatePoint(new Point(ArtworkFrame.ActualWidth/2,0),TrackIdentity).X;
         var source=direction<0?NextCoverButton:PreviousCoverButton;
@@ -35,7 +76,6 @@ public partial class MainWindow
         if(source.Visibility!=Visibility.Visible)side=center-direction*Math.Min(140,TrackIdentity.ActualWidth/3);
         double from=side-center;
         AnimateCover(ArtworkFrame,from,64/Math.Max(1,ArtworkFrame.ActualWidth),1);
-        var outgoing=direction<0?PreviousCoverButton:NextCoverButton;
         if(outgoing.Visibility==Visibility.Visible)
         {
             double destination=outgoing.TranslatePoint(new Point(outgoing.ActualWidth/2,0),TrackIdentity).X;

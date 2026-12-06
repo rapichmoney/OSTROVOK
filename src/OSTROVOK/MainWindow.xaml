@@ -231,10 +231,10 @@
               </Grid>
               <Grid x:Name="HomePanel" Margin="6,5,6,2">
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="150"/>
+                  <ColumnDefinition Width="Auto" MinWidth="164"/>
                   <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center">
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                   <TextBlock x:Name="HomeClock" FontSize="42" FontWeight="SemiBold"/>
                   <TextBlock x:Name="HomeDate" Foreground="{StaticResource Secondary}" FontSize="12"/>
                 </StackPanel>
@@ -243,7 +243,6 @@
                     <TextBlock x:Name="AudioDeviceText" Text="Устройство вывода Windows" TextTrimming="CharacterEllipsis" MaxWidth="226" FontSize="12"/>
                   </Button>
                   <DockPanel>
-                    <TextBlock Text="Громкость" FontSize="11" Foreground="{StaticResource Secondary}"/>
                     <TextBlock x:Name="IdleVolumeText" HorizontalAlignment="Right" FontSize="11"/>
                   </DockPanel>
                   <Slider x:Name="IdleVolume" Minimum="0" Maximum="100" ValueChanged="VolumeChanged"/>

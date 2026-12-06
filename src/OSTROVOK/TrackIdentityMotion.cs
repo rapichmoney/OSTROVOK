@@ -16,8 +16,9 @@ public partial class MainWindow
                 int direction=TrackSlideDirection(identityNext,identityPrevious,selected);
                 if(direction!=0&&MusicCarousel)
                 {
+                    var previousArtwork=Artwork.Source;
                     PolishedMotion.SlideTrack(TrackDetails,commit,direction);
-                    RefreshCarouselNeighbors();RollCoverCarousel(direction);
+                    RefreshCarouselNeighbors();RollCoverCarousel(direction,previousArtwork);
                 }
                 else PolishedMotion.SlideTrack(TrackIdentity,commit,direction);
             }
