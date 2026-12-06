@@ -137,12 +137,16 @@ internal static class SelfTests
                 Check("live browser YouTube connection", youtube != null, youtube == null ? YouTubeBrowserBridge.Shared.Status : $"title={youtube.Title}, artist={youtube.Artist}, playing={youtube.Playing}, position={youtube.Position:0}, duration={youtube.Duration:0}");
             }
             Check("YouTube fallback extracts only the displayed video title", YouTubeWindowProbe.VideoTitle("Example - YouTube — Яндекс Браузер") == "Example" && YouTubeWindowProbe.VideoTitle("Unrelated browser window") == null);
-            if (args.Contains("--youtube-window-current"))
+            if (args.Contains("--youtube-window-current")||args.Contains("--youtube-window-metadata"))
             {
-                var probe = new YouTubeWindowProbe();
+                bool metadataOnly=args.Contains("--youtube-window-metadata");
+                var probe = metadataOnly?new YouTubeWindowProbe(playing:_=>true):new YouTubeWindowProbe();
                 var video = await probe.ReadAsync();
                 if (video == null) { await Task.Delay(600); video = await probe.ReadAsync(); }
-                Check("live YouTube fallback detects playing video", video?.Playing == true, video?.Title ?? probe.Status);
+                Check(metadataOnly?"live visible YouTube metadata resolves without changing playback":"live YouTube fallback detects playing video", video?.Playing == true, video?.Title ?? probe.Status);
+                await Task.Delay(2100);video=await probe.ReadAsync()??video;
+                Check("live YouTube fallback reads the visible video ID",video?.Id.Length==11,video?.Id??probe.Status);
+                Check("live YouTube fallback resolves public channel metadata",video?.Artist is {Length:>0} channel&&channel!="YouTube",video?.Artist??probe.Status);
             }
             Check("playing music wins over playing background video", MediaService.SessionPriority(true, false) > MediaService.SessionPriority(true, true));
             Check("playing video wins over paused music", MediaService.SessionPriority(true, true) > MediaService.SessionPriority(false, false));

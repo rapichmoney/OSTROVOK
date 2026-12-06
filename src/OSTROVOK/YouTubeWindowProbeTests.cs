@@ -18,5 +18,13 @@ internal static class YouTubeWindowProbeTests
         var paused=new YouTubeWindowProbe(()=>windows,_=>false);
         check("a visible paused video never becomes playing media",await paused.ReadAsync()==null,"");
         check("supported browser process names preserve case-insensitive matching",YouTubeWindowProbe.IsBrowser("Browser")&&YouTubeWindowProbe.IsBrowser("CHROME")&&YouTubeWindowProbe.IsBrowser("msedge")&&YouTubeWindowProbe.IsBrowser("firefox")&&!YouTubeWindowProbe.IsBrowser("browser-helper"),"");
+        check("visible video URLs accept exact YouTube hosts and reject lookalikes",YouTubeWindowProbe.VideoId("https://www.youtube.com/watch?v=sN6TK-JgPvk&t=12")=="sN6TK-JgPvk"&&YouTubeWindowProbe.VideoId("youtu.be/sN6TK-JgPvk")=="sN6TK-JgPvk"&&YouTubeWindowProbe.VideoId("https://www.youtube.com.evil.invalid/watch?v=sN6TK-JgPvk")==null&&YouTubeWindowProbe.VideoId("https://youtube.com/watch?v=bad")==null,"");
+        int authors=0;
+        var enriched=new YouTubeWindowProbe(()=>windows.Skip(3),_=>true,_=>"sN6TK-JgPvk",_=>{authors++;return Task.FromResult<string?>("Fixture channel");});
+        check("window fallback enriches the visible video with its own ID and channel",await enriched.ReadAsync() is {Id:"sN6TK-JgPvk",Artist:"Fixture channel"}&&authors==1,"");
+        await enriched.ReadAsync();
+        check("repeated window reads reuse public video metadata",authors==1,"");
+        var noAddress=new YouTubeWindowProbe(()=>windows.Skip(3),_=>true,_=>throw new System.Windows.Automation.ElementNotAvailableException());
+        check("an inaccessible address bar preserves title-only video playback",await noAddress.ReadAsync() is {Playing:true,Id:""},"");
     }
 }

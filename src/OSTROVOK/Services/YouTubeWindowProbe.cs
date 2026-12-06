@@ -2,18 +2,69 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Automation;
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace DesktopIsland.Services;
 
-// Read only the visible YouTube window title and its playback button. No browsing history or other tabs.
+// Read the visible YouTube window and its address bar. No browsing history or other tabs.
 internal sealed class YouTubeWindowProbe
 {
-    internal sealed record Video(string Title, bool Playing);
+    internal sealed record Video(string Title, bool Playing,string Id="",string Artist="YouTube");
     internal sealed record BrowserWindow(IntPtr Handle,string Caption,string ProcessName);
     private readonly Func<IEnumerable<BrowserWindow>> enumerate;
     private readonly Func<IntPtr,bool> playing;
-    internal YouTubeWindowProbe(Func<IEnumerable<BrowserWindow>>? enumerate=null,Func<IntPtr,bool>? playing=null)
-    {this.enumerate=enumerate??EnumerateWindows;this.playing=playing??HasPauseButton;}
+    private readonly Func<IntPtr,string?> address;
+    private readonly Func<string,Task<string?>> author;
+    private readonly Dictionary<string,(Task<string?> Task,long Started)> metadata=[];
+    private static readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(5),MaxResponseContentBufferSize=65536};
+    internal YouTubeWindowProbe(Func<IEnumerable<BrowserWindow>>? enumerate=null,Func<IntPtr,bool>? playing=null,Func<IntPtr,string?>? address=null,Func<string,Task<string?>>? author=null)
+    {this.enumerate=enumerate??EnumerateWindows;this.playing=playing??HasPauseButton;this.address=address??(enumerate==null?ReadAddress:_=>null);this.author=author??ReadAuthorAsync;}
+    internal static string? VideoId(string value)
+    {
+        if(value.Length>4096||!Uri.TryCreate(value.Contains("://")?value:"https://"+value,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.Port!=443||uri.UserInfo.Length!=0)return null;
+        string? id=null;
+        if(uri.Host.Equals("youtu.be",StringComparison.OrdinalIgnoreCase))id=uri.AbsolutePath.Trim('/');
+        else if(new[]{"youtube.com","www.youtube.com","m.youtube.com"}.Contains(uri.Host.ToLowerInvariant()))
+        {
+            if(uri.AbsolutePath=="/watch")id=uri.Query.TrimStart('?').Split('&').FirstOrDefault(part=>part.StartsWith("v=",StringComparison.Ordinal))?[2..];
+            else if(uri.AbsolutePath.StartsWith("/shorts/",StringComparison.Ordinal))id=uri.AbsolutePath[8..].Trim('/');
+        }
+        return id!=null&&Regex.IsMatch(id,"^[a-zA-Z0-9_-]{11}$")?id:null;
+    }
+    private static string? ReadAddress(IntPtr handle)
+    {
+        var edits=AutomationElement.FromHandle(handle).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit));
+        foreach(AutomationElement edit in edits)
+        {
+            var parent=TreeWalker.ControlViewWalker.GetParent(edit);bool webContent=false;
+            for(int depth=0;parent!=null&&depth<32;depth++,parent=TreeWalker.ControlViewWalker.GetParent(parent))
+            {if(parent.Current.ControlType==ControlType.Document){webContent=true;break;}if(parent.Current.ControlType==ControlType.Window)break;}
+            if(!webContent&&edit.TryGetCurrentPattern(ValuePattern.Pattern,out var value)&&value is ValuePattern pattern&&VideoId(pattern.Current.Value) is string id)return id;
+        }
+        return null;
+    }
+    private static async Task<string?> ReadAuthorAsync(string id)
+    {
+        try
+        {
+            var raw=await http.GetStringAsync("https://www.youtube.com/oembed?url="+Uri.EscapeDataString("https://www.youtube.com/watch?v="+id)+"&format=json");
+            if(raw.Length>32768)return null;
+            using var json=JsonDocument.Parse(raw);
+            return json.RootElement.TryGetProperty("author_name",out var name)&&name.GetString() is string text&&text.Length is >0 and <=300?text:null;
+        }
+        catch(Exception error)when(error is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException){return null;}
+    }
+    private string CachedAuthor(string id)
+    {
+        if(!metadata.TryGetValue(id,out var entry)||Environment.TickCount64-entry.Started>(entry.Task.IsCompletedSuccessfully&&entry.Task.Result!=null?600000:30000))
+        {
+            if(metadata.Count>=64)metadata.Clear();
+            metadata[id]=entry=(author(id),Environment.TickCount64);
+        }
+        return entry.Task.IsCompletedSuccessfully?entry.Task.Result??"YouTube":"YouTube";
+    }
     private Task<Video?>? pending;
     private long sampledAt;
     private Video? cached;
@@ -44,7 +95,14 @@ internal sealed class YouTubeWindowProbe
             {
                 if (candidate.Handle==IntPtr.Zero||!IsBrowser(candidate.ProcessName)||VideoTitle(candidate.Caption) is not string title)continue;
                 Status = "YouTube window; playback control unavailable";
-                if (playing(candidate.Handle)) { Status = "Playing"; return new Video(title, true); }
+                if (playing(candidate.Handle))
+                {
+                    string id="";
+                    try{id=address(candidate.Handle)??"";}
+                    catch(Exception error)when(error is InvalidOperationException or System.ComponentModel.Win32Exception or COMException or ElementNotAvailableException){ }
+                    if(id.Length>0&&!Regex.IsMatch(id,"^[a-zA-Z0-9_-]{11}$"))id="";
+                    Status = "Playing"; return new Video(title,true,id,id.Length>0?CachedAuthor(id):"YouTube");
+                }
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException or ElementNotAvailableException) { Status = ex.GetType().Name; }
         }

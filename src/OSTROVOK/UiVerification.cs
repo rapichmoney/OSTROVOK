@@ -578,7 +578,7 @@ public partial class MainWindow
                 Check("show restores opacity and geometry: " + hide, IsVisible && IsHitTestVisible && Opacity == 1);
             }
             Navigation.SelectedIndex=0;SetExpanded(true);await AwaitShellAsync();
-            var videoFields=new[]{"IsVideo","Artwork","Duration","CanPlay","Artist"};
+            var videoFields=new[]{"IsVideo","Artwork","Duration","CanPlay","Artist","Source"};
             var videoSaved=videoFields.ToDictionary(name=>name,name=>typeof(Services.MediaService).GetProperty(name)!.GetValue(media));
             foreach(var pair in new Dictionary<string,object?>{{"IsVideo",true},{"Artwork",null},{"Duration",0d},{"CanPlay",false},{"Artist","YouTube"}})
                 typeof(Services.MediaService).GetProperty(pair.Key)!.SetValue(media,pair.Value);
@@ -589,9 +589,18 @@ public partial class MainWindow
             TrackTitle.Text="Название видео без обложки и длительности занимает всю ширину острова";
             await AwaitShellAsync();Capture(Path.Combine(output,"youtube-title-only.png"));
             TrackTitle.Text=videoTitleSaved;
+            var savedVideoId=typeof(Services.MediaService).GetField("youtubeId",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(media);
+            typeof(Services.MediaService).GetProperty(nameof(media.Source))!.SetValue(media,"youtube.window");
+            typeof(Services.MediaService).GetField("youtubeId",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.SetValue(media,"abcdefghijk");
+            typeof(Services.MediaService).GetProperty(nameof(media.Artist))!.SetValue(media,"Fixture channel");
+            media.SetPreviewArtwork(new BitmapImage(new Uri("pack://application:,,,/Assets/Welcome/revenge.jpg")));
+            RefreshVideoPresentation();
+            Check("enriched YouTube window keeps a widescreen thumbnail and real channel",ArtworkFrame.Visibility==Visibility.Visible&&Artwork.Width==144&&Artwork.Height==81&&TrackArtist.Visibility==Visibility.Visible);
+            Check("enriched YouTube fallback supplies video links and artwork to the UI and RPC",OpenYouTubeButton.Visibility==Visibility.Visible&&media.TrackPageUrl=="https://www.youtube.com/watch?v=abcdefghijk"&&media.ArtworkUrl=="https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg");
+            typeof(Services.MediaService).GetField("youtubeId",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.SetValue(media,savedVideoId);
             foreach(var pair in videoSaved)typeof(Services.MediaService).GetProperty(pair.Key)!.SetValue(media,pair.Value);
             RefreshVideoPresentation();await AwaitShellAsync();
-            Check("music presentation returns after title-only video",ArtworkFrame.Visibility==Visibility.Visible&&ArtworkColumn.Width.Value==112&&VideoSourceBadge.Visibility==Visibility.Collapsed&&Timeline.Visibility==Visibility.Visible&&TransportButtons.Visibility==Visibility.Visible);
+            Check("music presentation returns after title-only video",ArtworkFrame.Visibility==Visibility.Visible&&ArtworkColumn.Width.Value==112&&Artwork.Width==96&&Artwork.Height==96&&VideoSourceBadge.Visibility==Visibility.Collapsed&&Timeline.Visibility==Visibility.Visible&&TransportButtons.Visibility==Visibility.Visible&&OpenYouTubeButton.Visibility==Visibility.Collapsed);
             var beforeClipPin=settings.Pinned;
             var clipFixture=new Services.YandexClip("ui-fixture","200","Fixture clip",128,new Uri("https://strm.yandex.ru/fixture/master.m3u8"));
             EnterClipPresentation(clipFixture);

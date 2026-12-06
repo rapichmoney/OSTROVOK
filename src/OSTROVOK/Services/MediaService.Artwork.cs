@@ -35,11 +35,11 @@ public sealed partial class MediaService
             var bytes = await artworkHttp.GetByteArrayAsync("https://i.ytimg.com/vi/" + id + "/hqdefault.jpg");
             using var stream = new MemoryStream(bytes);
             var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.DecodePixelWidth = 240; image.StreamSource = stream; image.EndInit(); image.Freeze();
-            if (disposed || Source != "youtube.bridge" || youtubeId != id) return;
+            if (disposed || Source is not ("youtube.bridge" or "youtube.window") || youtubeId != id) return;
             Artwork = image;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException or NotSupportedException or ArgumentException) { }
-        finally { if (!disposed && Source == "youtube.bridge" && youtubeId == id) { ArtworkReady = true; Updated?.Invoke(); } }
+        finally { if (!disposed && (Source is "youtube.bridge" or "youtube.window") && youtubeId == id) { ArtworkReady = true; Updated?.Invoke(); } }
     }
     private async void LoadNativeArtwork(YandexLyricsBridge.PlaybackState state)
     {

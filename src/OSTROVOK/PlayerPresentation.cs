@@ -12,16 +12,25 @@ public partial class MainWindow
         bool changed=titleOnlyVideo!=titleOnly;
         titleOnlyVideo=titleOnly;
         ArtworkFrame.Visibility=titleOnly?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
-        ArtworkColumn.Width=new System.Windows.GridLength(titleOnly?0:112);
+        double artWidth=video?144:96,artHeight=video?81:96;
+        ArtworkFrame.Width=ArtworkViewport.Width=Artwork.Width=artWidth;
+        ArtworkFrame.Height=ArtworkViewport.Height=Artwork.Height=artHeight;
+        ArtworkViewport.Clip=new System.Windows.Media.RectangleGeometry(new System.Windows.Rect(0,0,artWidth,artHeight),6,6);
+        ArtworkColumn.Width=new System.Windows.GridLength(titleOnly?0:video?160:112);
         bool youtube=media.Source.StartsWith("youtube",System.StringComparison.OrdinalIgnoreCase)||string.Equals(media.Artist,"YouTube",System.StringComparison.OrdinalIgnoreCase);
         VideoSourceBadge.Visibility=titleOnly&&youtube?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
         TrackTitle.MaxHeight=video?140:58;
         TrackArtist.Visibility=video&&string.Equals(media.Artist,"YouTube",System.StringComparison.OrdinalIgnoreCase)?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
+        OpenYouTubeButton.Visibility=video&&media.TrackPageUrl.StartsWith("https://www.youtube.com/watch?v=",System.StringComparison.Ordinal)?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
         bool hasTime=!video||media.Duration>0;
         Timeline.Visibility=TimelineLabels.Visibility=hasTime?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
         TransportButtons.Visibility=!video||media.CanPlay?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
         if(!clipMode)PlayerLyricsArea.Visibility=video?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
         if(changed&&expanded&&Navigation.SelectedIndex==0)AnimateExpansion(true);
+    }
+    private void OpenYouTubeVideo(object sender,System.Windows.RoutedEventArgs e)
+    {
+        if(media.IsVideo&&media.TrackPageUrl.StartsWith("https://www.youtube.com/watch?v=",System.StringComparison.Ordinal))Open(media.TrackPageUrl);
     }
     private bool? lastPlaybackVisual;
     private void UpdatePlaybackButton(bool playing)
