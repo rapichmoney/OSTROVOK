@@ -16,6 +16,10 @@ public sealed partial class YandexLyricsBridge
     public string PlaybackError { get; private set; } = "";
     public bool HasSyncedLyricsHint { get; private set; }
     public bool PrefetchEnabled { get; set; } = true;
+    internal string NextTitle {get;private set;}="";
+    internal string NextArtist {get;private set;}="";
+    internal string NextOwner {get;private set;}="";
+    internal string NextArtwork {get;private set;}="";
     private readonly string cacheClient = Guid.NewGuid().ToString("N");
     private readonly Dictionary<string, (DateTime At, LyricsResult Result)> warmLyrics = [];
     private static string WarmKey(LyricTrack track)
@@ -83,6 +87,14 @@ public sealed partial class YandexLyricsBridge
             var result = await cdp.EvaluateAsync(expression, deadline.Token);
             if (result.ValueKind != JsonValueKind.Object || command != null && (!result.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True)) return null;
             PlaybackError = "";
+            if(command==null)
+            {
+                NextOwner=result.GetProperty("trackId").GetString()??"";
+                bool hasNext=result.TryGetProperty("nextTrack",out var nextTrack)&&nextTrack.ValueKind==JsonValueKind.Object;
+                NextTitle=hasNext&&nextTrack.TryGetProperty("title",out var nextTitle)?nextTitle.GetString()??"":"";
+                NextArtist=hasNext&&nextTrack.TryGetProperty("artist",out var nextArtist)?nextArtist.GetString()??"":"";
+                NextArtwork=hasNext&&nextTrack.TryGetProperty("artworkUrl",out var nextArt)?nextArt.GetString()??"":"";
+            }
             if (result.TryGetProperty("prefetched", out var prefetched) && prefetched.ValueKind == JsonValueKind.Object)
             {
                 var next = prefetched.GetProperty("track");

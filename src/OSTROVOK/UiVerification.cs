@@ -599,6 +599,12 @@ public partial class MainWindow
             Check("enriched YouTube fallback supplies video links and artwork to the UI and RPC",OpenYouTubeButton.Visibility==Visibility.Visible&&media.TrackPageUrl=="https://www.youtube.com/watch?v=abcdefghijk"&&media.ArtworkUrl=="https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg");
             typeof(Services.MediaService).GetField("youtubeId",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.SetValue(media,savedVideoId);
             foreach(var pair in videoSaved)typeof(Services.MediaService).GetProperty(pair.Key)!.SetValue(media,pair.Value);
+            var savedAlbumLyrics=lyricsResult;
+            ShowLyrics(new Services.LyricsResult("Текст не найден",[]),"Текст не найден");RefreshVideoPresentation();await Task.Delay(650);UpdateLayout();
+            Check("missing lyrics use album-first layout without an empty lyric region",albumLayout&&Artwork.Width==176&&System.Windows.Controls.Grid.GetRow(TrackDetails)==1&&PlayerLyricsArea.Visibility==Visibility.Collapsed&&AlbumActions.Visibility==Visibility.Visible);
+            Check("unknown next track does not create an empty queue row",NextTrackRow.Visibility==Visibility.Collapsed);
+            Capture(Path.Combine(output,"album-first-no-lyrics.png"));
+            ShowLyrics(savedAlbumLyrics,savedAlbumLyrics?.Status??"");
             RefreshVideoPresentation();await AwaitShellAsync();
             Check("music presentation returns after title-only video",ArtworkFrame.Visibility==Visibility.Visible&&ArtworkColumn.Width.Value==112&&Artwork.Width==96&&Artwork.Height==96&&VideoSourceBadge.Visibility==Visibility.Collapsed&&Timeline.Visibility==Visibility.Visible&&TransportButtons.Visibility==Visibility.Visible&&OpenYouTubeButton.Visibility==Visibility.Collapsed);
             var beforeClipPin=settings.Pinned;

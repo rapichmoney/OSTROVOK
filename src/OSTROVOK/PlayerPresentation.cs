@@ -5,18 +5,69 @@ namespace DesktopIsland;
 public partial class MainWindow
 {
     private bool titleOnlyVideo;
+    private bool albumLayout;
+    private double artworkTargetWidth=-1,artworkTargetHeight=-1;
+    private string nextArtworkShown="";
+    private bool nextAlbumVisible;
+    private bool AlbumLayoutWanted=>media.Available&&!media.IsVideo&&!clipMode&&!PlayerHasLyrics;
+    private bool HasNextAlbumTrack=>AlbumLayoutWanted&&IsYandexSelected&&yandexPlayback?.TrackId==yandexLyrics.NextOwner&&Environment.TickCount64-yandexStateAt<8000&&!string.IsNullOrWhiteSpace(yandexLyrics.NextTitle);
     private void RefreshVideoPresentation()
     {
+        if(draggingWindow||seeking||writingYandexVolume)return;
         bool video=media.IsVideo&&!clipMode;
         bool titleOnly=video&&media.Artwork==null;
         bool changed=titleOnlyVideo!=titleOnly;
         titleOnlyVideo=titleOnly;
         ArtworkFrame.Visibility=titleOnly?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
-        double artWidth=video?144:96,artHeight=video?81:96;
-        ArtworkFrame.Width=ArtworkViewport.Width=Artwork.Width=artWidth;
-        ArtworkFrame.Height=ArtworkViewport.Height=Artwork.Height=artHeight;
-        ArtworkViewport.Clip=new System.Windows.Media.RectangleGeometry(new System.Windows.Rect(0,0,artWidth,artHeight),6,6);
-        ArtworkColumn.Width=new System.Windows.GridLength(titleOnly?0:video?160:112);
+        bool album=AlbumLayoutWanted;
+        bool layoutChanged=albumLayout!=album;
+        bool moveDetails=layoutChanged&&TrackDetails.IsVisible&&Motion.Enabled;
+        var oldDetails=moveDetails?TrackDetails.TranslatePoint(new System.Windows.Point(),TrackIdentity):new System.Windows.Point();
+        var oldArt=moveDetails?ArtworkFrame.TranslatePoint(new System.Windows.Point(),TrackIdentity):new System.Windows.Point();
+        albumLayout=album;
+        double artWidth=video?144:album?176:96,artHeight=video?81:album?176:96;
+        if(artworkTargetWidth!=artWidth||artworkTargetHeight!=artHeight)
+        {
+            artworkTargetWidth=artWidth;artworkTargetHeight=artHeight;
+            foreach(var element in new System.Windows.FrameworkElement[]{ArtworkFrame,ArtworkViewport,Artwork})
+            {
+                Motion.Tween(element,WidthProperty,artWidth,layoutChanged?560:0);
+                Motion.Tween(element,HeightProperty,artHeight,layoutChanged?560:0);
+            }
+        }
+        ArtworkViewport.Clip=album?null:new System.Windows.Media.RectangleGeometry(new System.Windows.Rect(0,0,artWidth,artHeight),6,6);
+        ArtworkColumn.Width=new System.Windows.GridLength(titleOnly||album?0:video?160:112);
+        System.Windows.Controls.Grid.SetColumn(ArtworkFrame,album?1:0);
+        ArtworkFrame.HorizontalAlignment=album?System.Windows.HorizontalAlignment.Center:System.Windows.HorizontalAlignment.Left;
+        System.Windows.Controls.Grid.SetRow(TrackDetails,album?1:0);
+        TrackDetails.Margin=album?new System.Windows.Thickness(0,14,0,0):new System.Windows.Thickness(0);
+        if(moveDetails)
+        {
+            TrackIdentity.UpdateLayout();
+            foreach(var pair in new[]{(Element:(System.Windows.FrameworkElement)TrackDetails,Before:oldDetails),(Element:(System.Windows.FrameworkElement)ArtworkFrame,Before:oldArt)})
+            {
+                var now=pair.Element.TranslatePoint(new System.Windows.Point(),TrackIdentity);
+                var transform=new System.Windows.Media.TranslateTransform(pair.Before.X-now.X,pair.Before.Y-now.Y);
+                pair.Element.RenderTransform=transform;
+                Motion.Tween(transform,System.Windows.Media.TranslateTransform.XProperty,0,560);
+                Motion.Tween(transform,System.Windows.Media.TranslateTransform.YProperty,0,560);
+            }
+        }
+        AlbumActions.Visibility=album?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+        bool queueChanged=nextAlbumVisible!=HasNextAlbumTrack;nextAlbumVisible=HasNextAlbumTrack;
+        NextTrackRow.Visibility=nextAlbumVisible?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+        NextTrackTitle.Text=HasNextAlbumTrack?yandexLyrics.NextTitle:"";
+        NextTrackArtist.Text=HasNextAlbumTrack?yandexLyrics.NextArtist:"";
+        string nextArt=HasNextAlbumTrack?yandexLyrics.NextArtwork:"";
+        if(nextArt!=nextArtworkShown)
+        {
+            nextArtworkShown=nextArt;NextTrackArtwork.Source=null;
+            NextTrackArtwork.Visibility=System.Windows.Visibility.Collapsed;
+            if(System.Uri.TryCreate(nextArt,System.UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&uri.Host.EndsWith(".yandex.net",System.StringComparison.OrdinalIgnoreCase))
+            {NextTrackArtwork.Source=new System.Windows.Media.Imaging.BitmapImage(uri);NextTrackArtwork.Visibility=System.Windows.Visibility.Visible;}
+        }
+        FindAlbumLyrics.Content=lyricsLoading?"Поиск текста…":"Найти текст";
+        FindAlbumLyrics.IsEnabled=!lyricsLoading;
         bool youtube=media.Source.StartsWith("youtube",System.StringComparison.OrdinalIgnoreCase)||string.Equals(media.Artist,"YouTube",System.StringComparison.OrdinalIgnoreCase);
         VideoSourceBadge.Visibility=titleOnly&&youtube?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
         TrackTitle.MaxHeight=video?140:58;
@@ -25,8 +76,8 @@ public partial class MainWindow
         bool hasTime=!video||media.Duration>0;
         Timeline.Visibility=TimelineLabels.Visibility=hasTime?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
         TransportButtons.Visibility=!video||media.CanPlay?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
-        if(!clipMode)PlayerLyricsArea.Visibility=video?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
-        if(changed&&expanded&&Navigation.SelectedIndex==0)AnimateExpansion(true);
+        if(!clipMode)PlayerLyricsArea.Visibility=video||album?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
+        if((changed||layoutChanged||queueChanged)&&expanded&&Navigation.SelectedIndex==0)AnimateExpansion(true);
     }
     private void OpenYouTubeVideo(object sender,System.Windows.RoutedEventArgs e)
     {

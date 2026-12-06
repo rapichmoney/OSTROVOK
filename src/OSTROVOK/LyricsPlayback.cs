@@ -156,6 +156,7 @@ public partial class MainWindow
         if (!IsolatedMode && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available && !applyingRemoteTiming) AnimateExpansion(true);
         if(!loading)RequestRemoteWordTimings();
         UpdateWordTimingIndicator();
+        RefreshVideoPresentation();
     }
     private void AppendLyricRow(LyricLine line)
     {

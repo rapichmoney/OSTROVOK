@@ -107,6 +107,7 @@ public partial class MainWindow
     private void EnterClipPresentation(YandexClip clip)
     {
         clipMode=clipLoading=true;clipPlaying=false;clipPosition=0;clipDuration=clip.Duration;
+        RefreshVideoPresentation();
         ClipAvailableMark.IsChecked=true;
         media.ClipOwnerTrackId=clip.TrackId;
         clipResumeAudio=false;clipVolume=yandexPlayback?.Volume??.5;
@@ -124,6 +125,7 @@ public partial class MainWindow
         await MoveClipBlocksAsync(false,resume&&!closing&&expanded);
         if(clipView!=null)await clipView.CommandAsync("pause");
         clipMode=clipLoading=clipPlaying=clipResumeAudio=false;
+        RefreshVideoPresentation();
         ClipAvailableMark.IsChecked=false;
         media.ClipOwnerTrackId=null;
         bool reveal=resume&&!closing&&expanded&&Navigation.SelectedIndex==0&&Motion.Enabled;

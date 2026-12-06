@@ -1,5 +1,5 @@
 (() => {
-  if (window.__islandYandex?.version === 13 && window.__islandYandex.refresh()) return true;
+  if (window.__islandYandex?.version === 14 && window.__islandYandex.refresh()) return true;
   function findModels() {
     const candidates = [...document.querySelectorAll('input[type="range"],button[data-test-id="LIKE_BUTTON"],button[data-test-id="PLAY_BUTTON"]'), ...document.querySelectorAll('button,main,section,[data-test-id]')].slice(0, 400);
     const seen = new Set();
@@ -21,7 +21,7 @@
   const pending = new Map(), delivered = new Map();
   const metadataOf = meta => meta?.id ? ({ id: String(meta.realId || meta.id).split(':')[0], title: meta.title || '', artist: (meta.artists || []).map(a => a.name).filter(Boolean).join(', '), duration: Number(meta.durationMs || 0) / 1000, hasLyrics: !!meta.hasLyrics, hasSyncLyrics: !!meta.hasSyncLyrics }) : null;
   const adapter = {
-    version: 13, get models() { return models; }, syncFactory: null, warmId: '', warmAt: 0, warmJob: null,
+    version: 14, get models() { return models; }, syncFactory: null, warmId: '', warmAt: 0, warmJob: null,
     refresh() { const fresh = findModels(); if (!fresh) return false; models = fresh; return true; },
     ratingButton(kind) {
       const buttons = Array.from(document.querySelectorAll('button[data-test-id="' + (kind === 'like' ? 'LIKE_BUTTON' : 'DISLIKE_BUTTON') + '"]'));
@@ -58,7 +58,7 @@
       const status = active?.playerState?.status?.value;
       return { position: Number(progress?.position ?? models.state.position ?? 0), volume: Number(models.state.volume ?? 1),
         title: meta?.title || '', artist: meta?.artist || '', duration: meta?.duration || 0, playing: status != null ? status === 'playing' : models.state.status === 'playing' || !!document.querySelector?.('[class*="PlayerBar"] button[data-test-id="PAUSE_BUTTON"]'),
-        artworkUrl: meta?.artworkUrl || '',
+        artworkUrl: meta?.artworkUrl || '', nextTrack: this.nextTrack(),
         trackId: meta?.id || '', liked: like?.getAttribute('aria-pressed') === 'true', disliked: dislike?.getAttribute('aria-pressed') === 'true',
         canLike: !!like && !like.disabled, canDislike: !!dislike && !dislike.disabled, audioSource: meta?.audioSource || null, audioPending: !!meta?.audioPending };
     },
@@ -148,7 +148,10 @@
             const next = playback?.playbackState?.queueState?.nextEntity;
             const item = next?.value ?? next;
             const meta = metadataOf(item?.entity?.data?.meta);
-            if (meta && meta.id !== this.metadata()?.id) return meta;
+            if (meta && meta.id !== this.metadata()?.id) {
+              const cover=item?.entity?.data?.meta?.coverUri;
+              return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','100x100'):''};
+            }
           }
       }
       return null;

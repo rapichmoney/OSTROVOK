@@ -133,7 +133,8 @@
                   <ComboBox x:Name="Players" SelectionChanged="SelectPlayer" Margin="0,6,0,0" AutomationProperties.AutomationId="Players"/>
                 </StackPanel>
                 <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,0">
-                  <Grid x:Name="TrackIdentity" Margin="0,0,0,4" Background="Transparent" MouseLeftButtonUp="OpenTrackClip">
+                  <Grid x:Name="TrackIdentity" Margin="0,0,0,4" Background="Transparent" MouseLeftButtonUp="OpenTrackClip" ClipToBounds="True">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition x:Name="ArtworkColumn" Width="112"/>
                       <ColumnDefinition/>
@@ -148,7 +149,7 @@
                         <Border x:Name="WordTimingMark" Width="17" Height="17" CornerRadius="4" Margin="0,0,4,4" Background="{DynamicResource PopupSurface}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed" AutomationProperties.Name="Метки слов рассчитаны моделью"><Path Data="M 1,5 L 4,8 L 10,1" Stroke="#72D58C" StrokeThickness="1.6" Width="10" Height="8" Stretch="Uniform"/></Border>
                       </Grid>
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <StackPanel x:Name="TrackDetails" Grid.Column="1" VerticalAlignment="Center">
                       <StackPanel x:Name="VideoSourceBadge" Orientation="Horizontal" Margin="0,0,0,10" Visibility="Collapsed">
                         <Path Data="M 2,0 L 18,0 Q 20,0 20,2 L 20,12 Q 20,14 18,14 L 2,14 Q 0,14 0,12 L 0,2 Q 0,0 2,0 M 8,4 L 13,7 L 8,10 Z" Fill="{DynamicResource Secondary}" Width="20" Height="14" Stretch="Uniform"/>
                         <TextBlock Text="YouTube" Foreground="{DynamicResource Secondary}" FontSize="12" Margin="7,0,0,0"/>
@@ -205,6 +206,12 @@
                     <StackPanel x:Name="LyricsLines" Margin="0,4,10,18"/>
                   </ScrollViewer>
                 </Grid>
+                <StackPanel x:Name="AlbumActions" Grid.Row="1" Margin="0,14,0,0" Visibility="Collapsed">
+                  <Border x:Name="NextTrackRow" BorderBrush="{DynamicResource Secondary}" BorderThickness="0,1,0,0" Padding="0,12,0,8" Visibility="Collapsed">
+                    <StackPanel><TextBlock Text="Далее" FontSize="12" Foreground="{DynamicResource Secondary}" Margin="0,0,0,6"/><DockPanel><Image x:Name="NextTrackArtwork" Width="42" Height="42" Stretch="UniformToFill" Margin="0,0,10,0" Visibility="Collapsed"/><StackPanel VerticalAlignment="Center"><TextBlock x:Name="NextTrackTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="NextTrackArtist" Foreground="{DynamicResource Secondary}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></StackPanel>
+                  </Border>
+                  <Button x:Name="FindAlbumLyrics" Content="Найти текст" Click="RetryLyrics" HorizontalAlignment="Left" Style="{StaticResource QuietButton}" Padding="0,6"/>
+                </StackPanel>
                 <Grid x:Name="ClipPanel" Grid.Row="1" Margin="0,16,0,12" Visibility="Collapsed" Background="Transparent">
                   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                   <DockPanel LastChildFill="False" Margin="0,0,0,8"><Button DockPanel.Dock="Right" Content="К песне" Click="CloseTrackClip" Style="{StaticResource QuietButton}" AutomationProperties.Name="Закрыть клип и вернуться к песне"/><Button x:Name="ClipFullscreenButton" DockPanel.Dock="Left" Width="32" Height="32" Click="ToggleClipFullscreen" Style="{StaticResource QuietButton}" Padding="8" ToolTip="На весь экран · F11" AutomationProperties.Name="Развернуть клип на весь экран"><TextBlock Text="&#xE740;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"/></Button></DockPanel>
