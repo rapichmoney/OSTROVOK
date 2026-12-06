@@ -193,7 +193,8 @@ public partial class MainWindow
             var previousFill = lyricFills[currentLyricIndex];
             if (settings.ReadAlong)
             {
-                int read = index > currentLyricIndex ? lyricsResult.Lines[currentLyricIndex].Text.Length : 0;
+                bool finished=index>currentLyricIndex||index<0&&position+LyricPositionAdjustment>=LyricOutro.End(lyricsResult.Lines,currentLyricIndex,media.Duration);
+                int read = finished ? lyricsResult.Lines[currentLyricIndex].Text.Length : 0;
                 previousFill.TimingFrame = new ReadAlongFrame(-1, 0, read, 0, previousFill.TimingFrame?.FromSource == true);
                 previousFill.WordPosition = -1;
             }
@@ -217,7 +218,7 @@ public partial class MainWindow
     {
         if (!expanded || Navigation.SelectedIndex != 0 || lyricsResult?.Synced != true || currentLyricIndex < 0 || currentLyricIndex >= lyricFills.Count) return;
         var line = lyricsResult.Lines[currentLyricIndex];
-        double end = line.EndSeconds ?? (currentLyricIndex + 1 < lyricsResult.Lines.Length ? lyricsResult.Lines[currentLyricIndex + 1].Seconds : media.Duration);
+        double end = LyricOutro.End(lyricsResult.Lines,currentLyricIndex,media.Duration);
         lyricFills[currentLyricIndex].ReadAlong = settings.ReadAlong;
         double time = position + settings.LyricsAdjustment + (settings.ReadAlong ? settings.ReadAlongAdjustment : 0);
         var frame = ReadAlongTiming.At(line, end, time);

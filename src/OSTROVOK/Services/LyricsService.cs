@@ -180,7 +180,7 @@ public sealed class LyricsService
     public static int DisplayLineAt(IReadOnlyList<LyricLine> lines,double position,double adjustment=0)
     {
         int active=LineAt(lines,position,adjustment);
-        if(active>=0&&!string.IsNullOrWhiteSpace(lines[active].Text))return active;
+        if(active>=0&&!string.IsNullOrWhiteSpace(lines[active].Text))return position+adjustment<LyricOutro.End(lines,active,double.PositiveInfinity)?active:-1;
         double time=position+adjustment;int previous=-1;bool upcoming=false;
         for(int i=0;i<lines.Count;i++)
         {

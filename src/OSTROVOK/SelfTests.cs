@@ -328,6 +328,14 @@ internal static class SelfTests
             Check("an empty separator between sung lines does not restore the track caption",LyricsService.DisplayLineAt(vocalGaps,2.5)==0);
             Check("the next model line takes over exactly at its own start",LyricsService.DisplayLineAt(vocalGaps,3)==2);
             Check("intro final outro and backwards seek do not retain a stale lyric line",LyricsService.DisplayLineAt(vocalGaps,.5)==-1&&LyricsService.DisplayLineAt(vocalGaps,4.1)==-1&&LyricsService.DisplayLineAt(vocalGaps,.9)==-1);
+            LyricLine[] instrumentalTail=[new(188.79,"previous phrase",190.4,[new(188.8,0,8,189.1),new(189.2,9,6,190.3)]),new(190.4,"Или дождь моросил",250.02)];
+            double tailEnd=LyricOutro.End(instrumentalTail,1,250.02);
+            Check("untimed final phrase is not stretched through a minute of instrumental outro",tailEnd>190.4&&tailEnd<198&&LyricsService.DisplayLineAt(instrumentalTail,205)==-1&&!ReadAlongTiming.At(instrumentalTail[1],tailEnd,205).Active);
+            Check("outro inference preserves original timing records and mid-song intervals",instrumentalTail[1].EndSeconds==250.02&&LyricOutro.End(instrumentalTail,0,250.02)==190.4);
+            LyricLine[] exactTail=[new(10,"one two",60,[new(10,0,3,11),new(12,4,3,13)])];
+            Check("measured last-word end retires the final line before the recording ends",LyricsService.DisplayLineAt(exactTail,12)==0&&LyricsService.DisplayLineAt(exactTail,13.3)==-1);
+            LyricLine[] ordinaryTail=[new(10,"ordinary phrase",16)];
+            Check("normal final-line duration is preserved and backwards seeks restore it",LyricOutro.End(ordinaryTail,0,16)==16&&LyricsService.DisplayLineAt(ordinaryTail,15)==0&&LyricsService.DisplayLineAt(instrumentalTail,191)==1);
             Check("source word starts only at its own timestamp", !ReadAlongTiming.At(spacedWords, 6, .99).Active && ReadAlongTiming.At(spacedWords, 6, 1).Start == 0);
             var wordGap = ReadAlongTiming.At(spacedWords, 6, 2);
             Check("word gap keeps already read text without holding an active word", !wordGap.Active && wordGap.ReadThrough == 3 && wordGap.FromSource && LyricsService.WordCharacterAt(spacedWords, 2) == -1);
