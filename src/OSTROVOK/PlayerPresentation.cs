@@ -38,7 +38,9 @@ public partial class MainWindow
                 Motion.Tween(element,HeightProperty,artHeight,layoutChanged?560:0);
             }
         }
-        ArtworkViewport.Clip=album?null:new System.Windows.Media.RectangleGeometry(new System.Windows.Rect(0,0,artWidth,artHeight),6,6);
+        double coverRadius=video?8:Math.Clamp(artWidth/8,8,16);
+        ArtworkFrame.CornerRadius=new System.Windows.CornerRadius(coverRadius);
+        ArtworkViewport.Clip=new System.Windows.Media.RectangleGeometry(new System.Windows.Rect(0,0,artWidth,artHeight),coverRadius,coverRadius);
         ArtworkColumn.Width=new System.Windows.GridLength(titleOnly||centered?0:video?160:112);
         System.Windows.Controls.Grid.SetColumn(ArtworkFrame,centered?1:0);
         ArtworkFrame.HorizontalAlignment=centered?System.Windows.HorizontalAlignment.Center:System.Windows.HorizontalAlignment.Left;

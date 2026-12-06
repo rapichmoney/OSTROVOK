@@ -142,22 +142,22 @@
                     </Grid.ColumnDefinitions>
                     <Button x:Name="PreviousCoverButton" Grid.Column="1" Grid.RowSpan="2" HorizontalAlignment="Left" VerticalAlignment="Center" Width="104" Padding="0" Style="{StaticResource QuietButton}" Visibility="Collapsed" Click="Previous" Opacity="0.55" AutomationProperties.Name="Предыдущий трек">
                       <StackPanel Width="104">
-                        <Image x:Name="PreviousCoverImage" Width="64" Height="64" Stretch="UniformToFill"/>
+                        <Image x:Name="PreviousCoverImage" Width="64" Height="64" Stretch="UniformToFill"><Image.Clip><RectangleGeometry Rect="0,0,64,64" RadiusX="8" RadiusY="8"/></Image.Clip></Image>
                         <TextBlock x:Name="PreviousCoverTitle" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="PreviousCoverArtist" FontSize="11" Margin="0,3,0,0" Foreground="{DynamicResource Secondary}" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
                       </StackPanel>
                     </Button>
                     <Button x:Name="NextCoverButton" Grid.Column="1" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Center" Width="104" Padding="0" Style="{StaticResource QuietButton}" Visibility="Collapsed" Click="Next" Opacity="0.55" AutomationProperties.Name="Следующий трек">
                       <StackPanel Width="104">
-                        <Image x:Name="NextCoverImage" Width="64" Height="64" Stretch="UniformToFill"/>
+                        <Image x:Name="NextCoverImage" Width="64" Height="64" Stretch="UniformToFill"><Image.Clip><RectangleGeometry Rect="0,0,64,64" RadiusX="8" RadiusY="8"/></Image.Clip></Image>
                         <TextBlock x:Name="NextCoverTitle" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="NextCoverArtist" FontSize="11" Margin="0,3,0,0" Foreground="{DynamicResource Secondary}" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
                       </StackPanel>
                     </Button>
-                    <Border x:Name="ArtworkFrame" Width="96" Height="96" Background="#252930" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Border x:Name="ArtworkFrame" Width="96" Height="96" Background="#252930" CornerRadius="12" HorizontalAlignment="Left" VerticalAlignment="Center">
                       <Grid x:Name="ArtworkViewport" Width="96" Height="96" ClipToBounds="True">
                         <Grid.Clip>
-                          <RectangleGeometry Rect="0,0,96,96" RadiusX="6" RadiusY="6"/>
+                          <RectangleGeometry Rect="0,0,96,96" RadiusX="12" RadiusY="12"/>
                         </Grid.Clip>
                         <Path x:Name="ArtFallback" Data="M 34,62 L 34,28 L 64,22 L 64,56 M 34,29 L 64,23 M 34,62 C 34,74 16,74 16,64 C 16,54 34,54 34,62 M 64,56 C 64,68 46,68 46,58 C 46,48 64,48 64,56" Stroke="#8C9BA8" StrokeThickness="2" Stretch="None"/>
                         <Image x:Name="Artwork" Width="96" Height="96" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
