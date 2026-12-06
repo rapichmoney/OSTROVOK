@@ -20,6 +20,7 @@ internal static class SelfTests
         {
             Check("queue navigation slides left and right while unrelated selections leave upward",MainWindow.TrackSlideDirection("next","previous","next")==-1&&MainWindow.TrackSlideDirection("next","previous","previous")==1&&MainWindow.TrackSlideDirection("next","previous","manual")==0);
             var store = new LocalStore(root);
+            Check("lyric integrity fingerprints ignore spacing and punctuation",LyricsIntegrity.Fingerprint("One, two!")==LyricsIntegrity.Fingerprint("one\ntwo")&&LyricsIntegrity.Accepted(new LyricsResult("fixture",[new(0,"A corrected edition")])));
             NotificationTests.Run(Check);
             ClipTests.Run(Check);
             DeviceIdentityTests.Run(root,Check,args);

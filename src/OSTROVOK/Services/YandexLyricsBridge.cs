@@ -66,6 +66,7 @@ public sealed partial class YandexLyricsBridge
                 if (!MetadataMatches(after, track) || after.GetProperty("id").GetString() != metadata.GetProperty("id").GetString()) return null;
             }
             var parsed = ParseResult(result);
+            if(parsed!=null&&!LyricsIntegrity.Accepted(parsed))parsed=null;
             if (track.AudioSource != null && parsed != null)
             {
                 HasSyncedLyricsHint = false;

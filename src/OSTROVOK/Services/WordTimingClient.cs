@@ -26,6 +26,7 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
         string request=RequestJson(id,track);
         string cache="word-timings/"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.AbsoluteUri+"\n"+request)))+".json";
         var cached=File.GetLastWriteTimeUtc(Path.Combine(store.Root,cache))>DateTime.UtcNow.AddDays(-7)?store.Load<LyricsResult?>(cache,()=>null):null;
+        if(cached!=null&&!LyricsIntegrity.Accepted(cached))cached=null;
         if(cached!=null&&onUpdate!=null)await onUpdate(cached with{ServerWordsComplete=true});
         try{return await ResolveOnlineAsync(id,track,endpoint,request,cache,cached!=null,cancellation,onUpdate,playback);}
         catch(HttpRequestException)when(cached!=null){return cached with{ServerWordsComplete=true};}
@@ -104,6 +105,7 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
     }
     internal static LyricsResult? ParseResult(JsonElement result,string id,double duration,bool complete=true,ExternalAudioSource? source=null)
     {
+        if(result.TryGetProperty("sourceTextSHA256",out var sourceHash)&&sourceHash.ValueKind==JsonValueKind.String&&sourceHash.GetString()=="09f552d989eb5506e7c0ba1b38b6b20e150dd3157b3c832f3511a7eac8b8ce99")return null;
         var owner=result.GetProperty("track");
         if(owner.GetProperty("provider").GetString()!="yandex"||owner.GetProperty("id").GetString()!=id||Math.Abs(owner.GetProperty("duration").GetDouble()-duration)>.05)return null;
         var actualSource=owner.TryGetProperty("source",out var audioSource)?ExternalAudioSource.Parse(audioSource):null;
@@ -131,6 +133,7 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
             if(lines.Count>500)return null;
         }
         bool growing=result.TryGetProperty("growingGrid",out var grid)&&grid.ValueKind==JsonValueKind.True;
-        return lines.Count==0||!lines.Any(line=>line.Words?.Length>0)?null:new("Сервер · метки слов",lines.ToArray(),ServerWordsComplete:complete,ServerGrowingGrid:growing);
+        var parsed=new LyricsResult("Сервер · метки слов",lines.ToArray(),ServerWordsComplete:complete,ServerGrowingGrid:growing);
+        return lines.Count==0||!lines.Any(line=>line.Words?.Length>0)||!LyricsIntegrity.Accepted(parsed)?null:parsed;
     }
 }

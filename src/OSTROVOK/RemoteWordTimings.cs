@@ -87,6 +87,7 @@ public partial class MainWindow
     }
     private void CommitRemoteWordTimings(LyricsResult ready)
     {
+        if(!LyricsIntegrity.Accepted(ready))return;
         if(lyricsResult?.Synced==true)
         {
             // Existing controls, line scroll and active word animation stay intact.

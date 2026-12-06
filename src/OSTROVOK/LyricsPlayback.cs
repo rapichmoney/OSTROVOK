@@ -127,6 +127,8 @@ public partial class MainWindow
     }
     private void ShowLyrics(LyricsResult? result, string status, bool loading = false)
     {
+        if(result!=null&&!LyricsIntegrity.Accepted(result))
+        {result=null;status="Текст источника не совпадает с записью";loading=false;}
         // A previously cached placeholder cannot own a timed source grid and
         // prevent the completed server rows from being applied.
         if(result?.Synced==true&&!result.Lines.Any(line=>LyricsService.HasWords(line.Text)))result=result with{Lines=[]};
