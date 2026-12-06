@@ -297,8 +297,7 @@ public partial class MainWindow : Window
         {
             bool identityChanged = TrackTitle.Text != media.Title || TrackArtist.Text != media.Artist || !ReferenceEquals(Artwork.Source, media.Artwork);
             void CommitIdentity() { TrackTitle.Text = media.Title; TrackArtist.Text = media.Artist; Artwork.Source = media.Artwork; ArtFallback.Visibility = media.Artwork == null ? Visibility.Visible : Visibility.Collapsed; }
-            if (identityChanged && expanded && previouslyAvailable) PolishedMotion.Swap(TrackIdentity, CommitIdentity, 420, 6);
-            else CommitIdentity();
+            PresentTrackIdentity(CommitIdentity,identityChanged,previouslyAvailable);
         }
         MediaSource.Text = media.Error ?? (string.IsNullOrEmpty(media.Source) ? "Плееры Windows" : media.Source);
         UpdatePlaybackButton(media.Playing);

@@ -14,6 +14,7 @@ public partial class MainWindow
     private void RefreshVideoPresentation()
     {
         if(draggingWindow||seeking||writingYandexVolume)return;
+        CaptureTrackNeighbors();
         bool video=media.IsVideo&&!clipMode;
         bool titleOnly=video&&media.Artwork==null;
         bool changed=titleOnlyVideo!=titleOnly;
@@ -41,6 +42,8 @@ public partial class MainWindow
         ArtworkFrame.HorizontalAlignment=album?System.Windows.HorizontalAlignment.Center:System.Windows.HorizontalAlignment.Left;
         System.Windows.Controls.Grid.SetRow(TrackDetails,album?1:0);
         TrackDetails.Margin=album?new System.Windows.Thickness(0,14,0,0):new System.Windows.Thickness(0);
+        TrackTitle.TextAlignment=TrackArtist.TextAlignment=album?System.Windows.TextAlignment.Center:System.Windows.TextAlignment.Left;
+        TrackDetails.HorizontalAlignment=System.Windows.HorizontalAlignment.Stretch;
         if(moveDetails)
         {
             TrackIdentity.UpdateLayout();

@@ -88,7 +88,7 @@
       <TextBlock x:Name="GamepadChargeText" Grid.Row="3" Margin="12,2" Foreground="{StaticResource Secondary}" FontSize="11" Visibility="Collapsed" TextWrapping="Wrap"/>
       <Image x:Name="CompactSnapshot" Grid.Row="0" Visibility="Collapsed" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
       <Path x:Name="FlyingTelegramPlane" Grid.Row="0" Panel.ZIndex="20" Width="20" Height="20" Stretch="Uniform" StrokeThickness="1.4" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed" IsHitTestVisible="False"/>
-      <Border x:Name="ClipboardNotice" Grid.Row="1" Background="{DynamicResource ControlSurface}" BorderBrush="{DynamicResource PopupBorder}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="4,8,4,0" Visibility="Collapsed">
+      <Border x:Name="ClipboardNotice" Grid.Row="1" Background="{DynamicResource ControlSurface}" BorderThickness="0" CornerRadius="6" Padding="10" Margin="4,8,4,0" Visibility="Collapsed">
         <StackPanel>
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Закрыть" Click="DismissClipboardNotice" Padding="6,2"/>
@@ -99,7 +99,7 @@
           <Button x:Name="CopyNoticeTranslation" Content="Скопировать перевод" Click="CopyCurrentTranslation" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="6,3" Visibility="Collapsed"/>
         </StackPanel>
       </Border>
-      <Border x:Name="TelegramNotice" Grid.Row="1" Background="{DynamicResource ControlSurface}" BorderBrush="{DynamicResource PopupBorder}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="4,8,4,0" Visibility="Collapsed">
+      <Border x:Name="TelegramNotice" Grid.Row="1" Background="{DynamicResource ControlSurface}" BorderThickness="0" CornerRadius="6" Padding="10" Margin="4,8,4,0" Visibility="Collapsed">
         <StackPanel>
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Закрыть" Click="DismissTelegramNotice" Padding="6,2"/>
@@ -112,7 +112,8 @@
         </StackPanel>
       </Border>
       <Grid x:Name="Body" Grid.Row="2" Visibility="Collapsed" Margin="12,16,12,12" ClipToBounds="True">
-        <local:ContentPages x:Name="ContentTabs" Margin="0" Background="Transparent" BorderThickness="0">
+        <local:ContentPages x:Name="ContentTabs" Margin="0" Background="Transparent" BorderThickness="0" FocusVisualStyle="{x:Null}">
+          <TabControl.ItemContainerStyle><Style TargetType="TabItem"><Setter Property="FocusVisualStyle" Value="{x:Null}"/></Style></TabControl.ItemContainerStyle>
           <TabControl.Template>
             <ControlTemplate TargetType="TabControl">
               <ContentPresenter ContentSource="SelectedContent"/>
@@ -132,7 +133,7 @@
                   <TextBlock x:Name="MediaSource" Style="{StaticResource MutedText}" Text="Плееры Windows" Visibility="Collapsed"/>
                   <ComboBox x:Name="Players" SelectionChanged="SelectPlayer" Margin="0,6,0,0" AutomationProperties.AutomationId="Players"/>
                 </StackPanel>
-                <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,0">
+                <StackPanel x:Name="IdentityViewport" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,0" ClipToBounds="True">
                   <Grid x:Name="TrackIdentity" Margin="0,0,0,4" Background="Transparent" MouseLeftButtonUp="OpenTrackClip" ClipToBounds="True">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>

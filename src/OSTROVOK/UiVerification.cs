@@ -601,9 +601,22 @@ public partial class MainWindow
             foreach(var pair in videoSaved)typeof(Services.MediaService).GetProperty(pair.Key)!.SetValue(media,pair.Value);
             var savedAlbumLyrics=lyricsResult;
             ShowLyrics(new Services.LyricsResult("Текст не найден",[]),"Текст не найден");RefreshVideoPresentation();await Task.Delay(650);UpdateLayout();
-            Check("missing lyrics use album-first layout without an empty lyric region",albumLayout&&Artwork.Width==176&&System.Windows.Controls.Grid.GetRow(TrackDetails)==1&&PlayerLyricsArea.Visibility==Visibility.Collapsed&&AlbumActions.Visibility==Visibility.Visible);
+            Check("missing lyrics use centered album-first layout without an empty lyric region",albumLayout&&Artwork.Width==176&&System.Windows.Controls.Grid.GetRow(TrackDetails)==1&&TrackTitle.TextAlignment==TextAlignment.Center&&TrackArtist.TextAlignment==TextAlignment.Center&&PlayerLyricsArea.Visibility==Visibility.Collapsed&&AlbumActions.Visibility==Visibility.Visible);
+            Check("notification cards do not add an outline around the player",ClipboardNotice.BorderThickness==new Thickness(0)&&TelegramNotice.BorderThickness==new Thickness(0)&&ContentTabs.FocusVisualStyle==null);
             Check("unknown next track does not create an empty queue row",NextTrackRow.Visibility==Visibility.Collapsed);
             Capture(Path.Combine(output,"album-first-no-lyrics.png"));
+            foreach(int direction in new[]{-1,1,0})
+            {
+                string original=TrackTitle.Text;
+                PolishedMotion.SlideTrack(TrackIdentity,()=>TrackTitle.Text=original+" · next",direction);
+                await Task.Delay(180);
+                var outgoing=PolishedMotion.TrackSlideOffset(TrackIdentity);
+                var incoming=TrackIdentity.RenderTransform as TranslateTransform;
+                Check("track carousel separates outgoing and incoming movement: "+direction,outgoing!=null&&incoming!=null&&(direction==0?outgoing.Value.Y<0&&incoming.Y>0:outgoing.Value.X*direction>0&&incoming.X*direction<0));
+                await Task.Delay(600);
+                Check("track carousel releases outgoing frame: "+direction,!PolishedMotion.IsTrackSliding(TrackIdentity)&&PolishedMotion.SnapshotCount(TrackIdentity)==0);
+                TrackTitle.Text=original;
+            }
             ShowLyrics(savedAlbumLyrics,savedAlbumLyrics?.Status??"");
             RefreshVideoPresentation();await AwaitShellAsync();
             Check("music presentation returns after title-only video",ArtworkFrame.Visibility==Visibility.Visible&&ArtworkColumn.Width.Value==112&&Artwork.Width==96&&Artwork.Height==96&&VideoSourceBadge.Visibility==Visibility.Collapsed&&Timeline.Visibility==Visibility.Visible&&TransportButtons.Visibility==Visibility.Visible&&OpenYouTubeButton.Visibility==Visibility.Collapsed);

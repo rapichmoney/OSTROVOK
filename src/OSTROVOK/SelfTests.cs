@@ -18,6 +18,7 @@ internal static class SelfTests
         void Check(string name, bool pass, string detail = "") { report.Add(new { name, pass, detail }); if (!pass) failures++; }
         try
         {
+            Check("queue navigation slides left and right while unrelated selections leave upward",MainWindow.TrackSlideDirection("next","previous","next")==-1&&MainWindow.TrackSlideDirection("next","previous","previous")==1&&MainWindow.TrackSlideDirection("next","previous","manual")==0);
             var store = new LocalStore(root);
             NotificationTests.Run(Check);
             ClipTests.Run(Check);

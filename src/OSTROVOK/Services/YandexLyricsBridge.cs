@@ -20,6 +20,8 @@ public sealed partial class YandexLyricsBridge
     internal string NextArtist {get;private set;}="";
     internal string NextOwner {get;private set;}="";
     internal string NextArtwork {get;private set;}="";
+    internal string PreviousTrackId {get;private set;}="";
+    internal string NextTrackId {get;private set;}="";
     private readonly string cacheClient = Guid.NewGuid().ToString("N");
     private readonly Dictionary<string, (DateTime At, LyricsResult Result)> warmLyrics = [];
     private static string WarmKey(LyricTrack track)
@@ -90,8 +92,10 @@ public sealed partial class YandexLyricsBridge
             if(command==null)
             {
                 NextOwner=result.GetProperty("trackId").GetString()??"";
+                PreviousTrackId=result.TryGetProperty("previousTrackId",out var previousId)?previousId.GetString()??"":"";
                 bool hasNext=result.TryGetProperty("nextTrack",out var nextTrack)&&nextTrack.ValueKind==JsonValueKind.Object;
                 NextTitle=hasNext&&nextTrack.TryGetProperty("title",out var nextTitle)?nextTitle.GetString()??"":"";
+                NextTrackId=hasNext&&nextTrack.TryGetProperty("id",out var nextId)?nextId.GetString()??"":"";
                 NextArtist=hasNext&&nextTrack.TryGetProperty("artist",out var nextArtist)?nextArtist.GetString()??"":"";
                 NextArtwork=hasNext&&nextTrack.TryGetProperty("artworkUrl",out var nextArt)?nextArt.GetString()??"":"";
             }
@@ -110,6 +114,7 @@ public sealed partial class YandexLyricsBridge
         string Normalize(string value) => new(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         return Normalize(metadata.GetProperty("title").GetString() ?? "") == Normalize(track.Title)
             && Normalize(metadata.GetProperty("artist").GetString() ?? "") == Normalize(track.Artist)
+            && (!metadata.TryGetProperty("duration",out var duration)||duration.ValueKind!=JsonValueKind.Number||track.Duration<=0||Math.Abs(duration.GetDouble()-track.Duration)<=.75)
             && (metadata.TryGetProperty("audioSource",out var audioSource)?ExternalAudioSource.Parse(audioSource)?.Fingerprint:null)==track.AudioSource?.Fingerprint;
     }
     private static LyricLine ReadLine(JsonElement data)

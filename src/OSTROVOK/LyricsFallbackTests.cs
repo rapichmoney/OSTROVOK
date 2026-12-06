@@ -16,6 +16,8 @@ internal static class LyricsFallbackTests
         check("lyric seek leaves 350ms before the earliest first word",Math.Abs(MainWindow.LyricSeekPosition(new LyricLine(10,"first second",Words:[new(9.8,0,5),new(10.3,6,6)]),0,100)-9.45)<.001,"");
         check("lyric seek applies adjustment and clamps the track beginning",MainWindow.LyricSeekPosition(new LyricLine(.1,"first"),.2,100)==0,"");
         var track = new LyricTrack("Example", "Artist", "", 200);
+        using(var differentEdition=System.Text.Json.JsonDocument.Parse("""{"title":"Example","artist":"Artist","duration":203}"""))
+            check("native lyrics reject an identically named recording with a different duration",!YandexLyricsBridge.MetadataMatches(differentEdition.RootElement,track),"");
         using (var client = new HttpClient(new Handler(request => Json(Synced))))
         {
             var service = new LyricsService(client);

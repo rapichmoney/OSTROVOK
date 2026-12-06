@@ -155,6 +155,10 @@ const actual = { playerState: { progress: { value: { position: 1.25 } }, status:
 const activeElement={__reactFiberActual:{dependencies:{firstContext:{memoizedValue:{playbackController:{activePlayback:{value:{playbackState:actual}}}}}}}};
 inputs[0].__reactFiberActual=activeElement.__reactFiberActual;
 const direct=controlsWindow.__islandYandex.playback();
+actual.queueState.prevEntity={value:{entity:{data:{meta:{id:'888:1',title:'Previous actual track'}}}}};
+actual.queueState.nextEntity={value:{entity:{data:{meta:{id:'1000',title:'Next actual track',artists:[{name:'Next artist'}],coverUri:'fixture.invalid/next/%%'}}}}};
+const queued=controlsWindow.__islandYandex.playback();
+assert.equal(queued.previousTrackId,'888');assert.equal(queued.nextTrack.id,'1000');assert.equal(queued.nextTrack.artworkUrl,'https://fixture.invalid/next/100x100');
 actual.queueState.currentEntity.value.entity.data.meta.coverUri='fixture.invalid/current/%%';
 context.sonataState.entityMeta.coverUri='fixture.invalid/stale/%%';
 assert.equal(controlsWindow.__islandYandex.playback().artworkUrl,'https://fixture.invalid/current/200x200');
