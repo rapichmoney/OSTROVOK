@@ -17,7 +17,7 @@ public partial class MainWindow
         try
         {
             timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); media.Updated -= UpdateMedia; media.Dispose();
-            Motion.VerificationOverride = true; settings.Detached = true; settings.PlayerHeight = 620;
+            settings.Detached = true; settings.PlayerHeight = 620;
             settings.InterfaceFont = InterfaceFonts.Aminahs; settings.ReadAlong = true; settings.CompactWidthOverride = 500;
             Pin.IsChecked = true; Left = Top = 80; ApplyShellAppearance();
             var colors = new[] { Color.FromRgb(69, 103, 116), Color.FromRgb(109, 88, 70), Color.FromRgb(70, 104, 87) };

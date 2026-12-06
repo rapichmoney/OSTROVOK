@@ -51,8 +51,7 @@ public partial class MainWindow
         string output = Environment.GetCommandLineArgs().SkipWhile(x => x != "--output").Skip(1).FirstOrDefault() ?? Path.Combine(store.Root, "welcome"); Directory.CreateDirectory(output);
         try
         {
-            timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); settings.Pinned = false; Motion.VerificationOverride = true;
-            var fresh = new AppSettings();
+            timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); settings.Pinned = false; var fresh = new AppSettings();
             Check("fresh install offers guide without automatically reading clipboard", WelcomeProgress.Initialize(fresh, false) && fresh.WelcomeVersion == 0 && fresh.ClipboardFeatureVersion == 1 && !fresh.ClipboardEnabled && !fresh.TelegramNotificationsEnabled);
             var legacy = new AppSettings { ClipboardEnabled = true, WelcomeStep = 99, HiddenTabs = [3] };
             Check("existing installations retain settings and are not forced through first setup", !WelcomeProgress.Initialize(legacy, true) && legacy.WelcomeVersion == 1 && legacy.ClipboardEnabled && legacy.HiddenTabs.SequenceEqual(new[] { 3 }) && legacy.WelcomeStep == 4);

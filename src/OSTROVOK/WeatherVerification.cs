@@ -39,7 +39,7 @@ public partial class MainWindow
         try
         {
             timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); media.Updated -= UpdateMedia; media.Dispose();
-            Motion.VerificationOverride = true; settings.Detached = true; settings.InterfaceFont = InterfaceFonts.Aminahs;
+            settings.Detached = true; settings.InterfaceFont = InterfaceFonts.Aminahs;
             Pin.IsChecked = true; Left = Top = 80; ApplyShellAppearance();
             var city = new WeatherLocation("Орёл", "Орловская область", "Россия", 52.97, 36.07);
             WeatherCityList.Add(settings, city);

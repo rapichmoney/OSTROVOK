@@ -19,7 +19,6 @@ public partial class MainWindow
         try
         {
             timer.Stop(); lyricTimer.Stop(); Pin.IsChecked = true;
-            Motion.VerificationOverride = true;
             var bundledTypeface = new Typeface(InterfaceFonts.Resolve(InterfaceFonts.Aminahs), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
             bool bundledLoaded = bundledTypeface.TryGetGlyphTypeface(out var bundledGlyph);
             Check("bundled Aminahs font resolves to its own glyphs", bundledLoaded && bundledGlyph.FamilyNames.Values.Any(x => x.Contains("Aminahs")));
@@ -646,7 +645,14 @@ public partial class MainWindow
             var rollingMove=rolling?.Children.OfType<TranslateTransform>().FirstOrDefault();
             var rollingSize=rolling?.Children.OfType<ScaleTransform>().FirstOrDefault();
             Check("lyric player rolls the next side cover towards its centered artwork",rollingMove?.X>0&&rollingSize?.ScaleX<1);
-            await Task.Delay(760);
+            await Task.Delay(180);
+            double initialOffset=rollingMove?.X??0;
+            ShowLyrics(null,"");
+            Check("media presentation refresh retains the active cover transform",ReferenceEquals(ArtworkFrame.RenderTransform,rolling)&&CoverRollActive);
+            await Task.Delay(150);
+            Check("cover roll progresses across intermediate frames",rollingMove!=null&&rollingMove.X>0&&rollingMove.X<initialOffset);
+            ShowLyrics(savedAlbumLyrics,savedAlbumLyrics?.Status??"");
+            await Task.Delay(430);
             Check("cover roll settles at full center size",rollingMove!=null&&Math.Abs(rollingMove.X)<.01&&rollingSize!=null&&Math.Abs(rollingSize.ScaleX-1)<.01);
             RollCoverCarousel(1);
             Check("previous cover rolls from the left",ArtworkFrame.RenderTransform is TransformGroup leftRoll&&leftRoll.Children.OfType<TranslateTransform>().First().X<0);

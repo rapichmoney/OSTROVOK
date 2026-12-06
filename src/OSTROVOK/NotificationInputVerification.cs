@@ -12,8 +12,7 @@ public partial class MainWindow
         void Check(string name,bool pass,string? detail=null){checks.Add(new{name,pass,detail});if(!pass)failures++;}
         try
         {
-            timer.Stop();lyricTimer.Stop();leaveTimer.Stop();Motion.VerificationOverride=true;
-            settings.TelegramNotificationsEnabled=true;settings.NotificationSources=["telegram"];settings.ExpandOnClick=true;
+            timer.Stop();lyricTimer.Stop();leaveTimer.Stop();settings.TelegramNotificationsEnabled=true;settings.NotificationSources=["telegram"];settings.ExpandOnClick=true;
             settings.HoldNoticesOnHover=false;settings.Pinned=true;Pin.IsChecked=true;SetExpanded(false);await AwaitShellAsync();
             ReceiveTelegramNotification(new Services.TelegramMessage(999,"Проверка нажатий","Тестовое уведомление. Проверяется настоящий ввод мыши.",DateTimeOffset.UtcNow));
             telegramNoticeTimer.Stop();telegramNoticeTimer.Interval=TimeSpan.FromSeconds(20);telegramNoticeTimer.Start();StartNoticeLifetime(TimeSpan.FromSeconds(20));

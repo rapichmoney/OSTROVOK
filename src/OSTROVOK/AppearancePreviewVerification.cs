@@ -12,8 +12,7 @@ public partial class MainWindow
         void Check(string name,bool pass,string? detail=null){checks.Add(new{name,pass,detail});if(!pass)failures++;}
         try
         {
-            timer.Stop();lyricTimer.Stop();leaveTimer.Stop();Motion.VerificationOverride=true;
-            settings.ReadAlong=true;settings.LyricsOnCompact=true;settings.ExpandOnClick=true;settings.MiniMode=false;settings.Pinned=true;Pin.IsChecked=true;
+            timer.Stop();lyricTimer.Stop();leaveTimer.Stop();settings.ReadAlong=true;settings.LyricsOnCompact=true;settings.ExpandOnClick=true;settings.MiniMode=false;settings.Pinned=true;Pin.IsChecked=true;
             SetExpanded(false);await AwaitShellAsync();
             string text="Один два три четыре пять шесть семь восемь девять десять";
             var words=System.Text.RegularExpressions.Regex.Matches(text,@"\S+").Cast<System.Text.RegularExpressions.Match>().Select((m,i)=>new LyricWord(2+i*.18,m.Index,m.Length,2+(i+1)*.18)).ToArray();

@@ -10,8 +10,7 @@ public partial class MainWindow
         void Check(string name,bool pass,string? detail=null){checks.Add(new{name,pass,detail});if(!pass)failures++;}
         try
         {
-            timer.Stop();lyricTimer.Stop();leaveTimer.Stop();Motion.VerificationOverride=true;
-            string path=Environment.GetCommandLineArgs().SkipWhile(x=>x!="--timing-result").Skip(1).First();
+            timer.Stop();lyricTimer.Stop();leaveTimer.Stop();string path=Environment.GetCommandLineArgs().SkipWhile(x=>x!="--timing-result").Skip(1).First();
             using var document=JsonDocument.Parse(File.ReadAllText(path));
             var root=document.RootElement;var source=root.GetProperty("result");var track=source.GetProperty("track");
             string id=track.GetProperty("id").GetString()!;double duration=track.GetProperty("duration").GetDouble();

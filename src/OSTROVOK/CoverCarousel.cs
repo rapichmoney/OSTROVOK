@@ -9,6 +9,7 @@ public partial class MainWindow
 {
     private string previousCoverUrl="",followingCoverUrl="";
     private long coverRollUntil;
+    private bool CoverRollActive=>Motion.Enabled&&Environment.TickCount64<coverRollUntil;
     private static readonly System.Net.Http.HttpClient neighborHttp=new(){Timeout=TimeSpan.FromSeconds(6)};
     private Func<Uri,Task<byte[]>> neighborFetch=address=>neighborHttp.GetByteArrayAsync(address);
     private readonly Dictionary<string,BitmapSource> neighborImages=[];
@@ -54,7 +55,7 @@ public partial class MainWindow
     }
     private void RefreshCarouselNeighbors()
     {
-        if(MusicCarousel&&Environment.TickCount64<coverRollUntil)return;
+        if(MusicCarousel&&CoverRollActive)return;
         bool valid=MusicCarousel&&IsYandexSelected&&yandexPlayback?.TrackId==yandexLyrics.NextOwner&&Environment.TickCount64-yandexStateAt<8000;
         SetNeighborCover(PreviousCoverButton,PreviousCoverImage,valid?yandexLyrics.PreviousArtwork:"",yandexLyrics.PreviousTitle,ref previousCoverUrl,valid);
         SetNeighborCover(NextCoverButton,NextCoverImage,valid?yandexLyrics.NextArtwork:"",yandexLyrics.NextTitle,ref followingCoverUrl,valid);

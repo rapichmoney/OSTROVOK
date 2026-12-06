@@ -11,8 +11,9 @@ public static class Motion
 {
     private static readonly ConditionalWeakTable<DependencyObject, Dictionary<DependencyProperty, long>> revisions = new();
     public static bool Reduced { get; set; }
-    internal static bool VerificationOverride { get; set; }
-    public static bool Enabled => !Reduced && (SystemParameters.ClientAreaAnimation || VerificationOverride);
+    // The app's explicit reduced-motion preference also controls transitions on
+    // gaming systems where Windows client-area animations are disabled.
+    public static bool Enabled => !Reduced;
     public static readonly DependencyProperty RoleProperty = DependencyProperty.RegisterAttached(
         "Role", typeof(string), typeof(Motion), new PropertyMetadata("", RoleChanged));
     public static string GetRole(DependencyObject obj) => (string)obj.GetValue(RoleProperty);

@@ -18,7 +18,7 @@ public partial class MainWindow
         try
         {
             timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); settings.Pinned = true; Pin.IsChecked = true;
-            Motion.VerificationOverride = true; settings.InterfaceFont = InterfaceFonts.Aminahs;
+            settings.InterfaceFont = InterfaceFonts.Aminahs;
             var immediate = new Border { Opacity = .8 };
             Motion.Tween(immediate, OpacityProperty, .1, 300);
             Check("animation first frame retains the current value", Math.Abs(immediate.Opacity - .8) < .001);

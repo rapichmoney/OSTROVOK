@@ -18,6 +18,12 @@ internal static class SelfTests
         void Check(string name, bool pass, string detail = "") { report.Add(new { name, pass, detail }); if (!pass) failures++; }
         try
         {
+            bool savedMotion=Motion.Reduced;
+            Motion.Reduced=false;
+            Check("app transitions honor the app preference without a verification override",Motion.Enabled);
+            Motion.Reduced=true;
+            Check("reduced motion still disables app transitions",!Motion.Enabled);
+            Motion.Reduced=savedMotion;
             Check("queue navigation slides left and right while unrelated selections leave upward",MainWindow.TrackSlideDirection("next","previous","next")==-1&&MainWindow.TrackSlideDirection("next","previous","previous")==1&&MainWindow.TrackSlideDirection("next","previous","manual")==0);
             var store = new LocalStore(root);
             Check("lyric integrity fingerprints ignore spacing and punctuation",LyricsIntegrity.Fingerprint("One, two!")==LyricsIntegrity.Fingerprint("one\ntwo")&&LyricsIntegrity.Accepted(new LyricsResult("fixture",[new(0,"A corrected edition")])));

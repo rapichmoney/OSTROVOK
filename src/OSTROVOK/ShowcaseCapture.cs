@@ -16,7 +16,6 @@ public partial class MainWindow
             timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); IsHitTestVisible = false;
             media.Updated -= UpdateMedia; media.Dispose();
             CompositionTarget.Rendering -= RenderCompactLyrics;
-            Motion.VerificationOverride = true;
             settings.Detached = true; settings.CompactWidthOverride = 480; settings.PlayerHeight = 618;
             settings.InterfaceFont = InterfaceFonts.Aminahs; settings.TelegramNotificationsEnabled = true;
             Left = 100; Top = 100; Pin.IsChecked = true;
