@@ -1,0 +1,28 @@
+name: Record track transition
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Build recording application
+        run: dotnet build src/OSTROVOK/DesktopIsland.csproj -c Release
+      - name: Record actual player rendering frames
+        shell: pwsh
+        run: |
+          $exe=Join-Path $PWD 'src/OSTROVOK/bin/Release/net9.0-windows10.0.19041.0/DesktopIsland.exe'
+          $output=Join-Path $env:RUNNER_TEMP 'track-transition'
+          $process=Start-Process $exe -ArgumentList "--verify-ui --record-track-transition --output `"$output`"" -PassThru
+          if(!$process.WaitForExit(60000)){$process.Kill();throw 'Recording timed out'}
+          if($process.ExitCode -ne 0){throw 'Recording failed'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: track-transition
+          path: ${{ runner.temp }}/track-transition

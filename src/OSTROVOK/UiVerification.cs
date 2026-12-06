@@ -13,6 +13,7 @@ public partial class MainWindow
         void Check(string name, bool pass, string? detail = null) { checks.Add(new { name, pass, detail }); if (!pass) failures++; }
         var output = Environment.GetCommandLineArgs().SkipWhile(x => x != "--output").Skip(1).FirstOrDefault() ?? Path.Combine(store.Root, "verification");
         Directory.CreateDirectory(output);
+        if(Environment.GetCommandLineArgs().Contains("--record-track-transition")){await RecordTrackTransitionAsync(output);return;}
         if(Environment.GetCommandLineArgs().Contains("--verify-notice-input")){await VerifyNotificationInputAsync(output);return;}
         if(Environment.GetCommandLineArgs().Contains("--verify-preview")){await VerifyAppearanceMotionAsync(output);return;}
         if(Environment.GetCommandLineArgs().Contains("--verify-remote-timing")){await VerifyRemoteTimingAsync(output);return;}
