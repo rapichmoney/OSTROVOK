@@ -6,6 +6,7 @@ public partial class MainWindow
 {
     private bool titleOnlyVideo;
     private bool albumLayout;
+    private bool MusicCarousel=>media.Available&&!media.IsVideo&&!clipMode;
     private double artworkTargetWidth=-1,artworkTargetHeight=-1;
     private string nextArtworkShown="";
     private bool nextAlbumVisible;
@@ -21,6 +22,7 @@ public partial class MainWindow
         titleOnlyVideo=titleOnly;
         ArtworkFrame.Visibility=titleOnly?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
         bool album=AlbumLayoutWanted;
+        bool centered=MusicCarousel;
         bool layoutChanged=albumLayout!=album;
         bool moveDetails=layoutChanged&&TrackDetails.IsVisible&&Motion.Enabled;
         var oldDetails=moveDetails?TrackDetails.TranslatePoint(new System.Windows.Point(),TrackIdentity):new System.Windows.Point();
@@ -37,13 +39,15 @@ public partial class MainWindow
             }
         }
         ArtworkViewport.Clip=album?null:new System.Windows.Media.RectangleGeometry(new System.Windows.Rect(0,0,artWidth,artHeight),6,6);
-        ArtworkColumn.Width=new System.Windows.GridLength(titleOnly||album?0:video?160:112);
-        System.Windows.Controls.Grid.SetColumn(ArtworkFrame,album?1:0);
-        ArtworkFrame.HorizontalAlignment=album?System.Windows.HorizontalAlignment.Center:System.Windows.HorizontalAlignment.Left;
-        System.Windows.Controls.Grid.SetRow(TrackDetails,album?1:0);
-        TrackDetails.Margin=album?new System.Windows.Thickness(0,14,0,0):new System.Windows.Thickness(0);
-        TrackTitle.TextAlignment=TrackArtist.TextAlignment=album?System.Windows.TextAlignment.Center:System.Windows.TextAlignment.Left;
+        ArtworkColumn.Width=new System.Windows.GridLength(titleOnly||centered?0:video?160:112);
+        System.Windows.Controls.Grid.SetColumn(ArtworkFrame,centered?1:0);
+        ArtworkFrame.HorizontalAlignment=centered?System.Windows.HorizontalAlignment.Center:System.Windows.HorizontalAlignment.Left;
+        System.Windows.Controls.Grid.SetRow(TrackDetails,centered?1:0);
+        TrackDetails.Margin=centered?new System.Windows.Thickness(0,12,0,0):new System.Windows.Thickness(0);
+        TrackTitle.TextAlignment=TrackArtist.TextAlignment=centered?System.Windows.TextAlignment.Center:System.Windows.TextAlignment.Left;
         TrackDetails.HorizontalAlignment=System.Windows.HorizontalAlignment.Stretch;
+        ClipAvailableMark.HorizontalAlignment=centered?System.Windows.HorizontalAlignment.Center:System.Windows.HorizontalAlignment.Left;
+        RefreshCarouselNeighbors();
         if(moveDetails)
         {
             TrackIdentity.UpdateLayout();

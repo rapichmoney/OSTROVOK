@@ -11,8 +11,17 @@ public partial class MainWindow
         string selected=owner.Split('/').Last().Split('=').Last();
         if(changed&&expanded&&previouslyAvailable)
         {
-            if(newTrack)PolishedMotion.SlideTrack(TrackIdentity,commit,TrackSlideDirection(identityNext,identityPrevious,selected));
-            else if(PolishedMotion.IsTrackSliding(TrackIdentity))commit();
+            if(newTrack)
+            {
+                int direction=TrackSlideDirection(identityNext,identityPrevious,selected);
+                if(direction!=0&&MusicCarousel)
+                {
+                    PolishedMotion.SlideTrack(TrackDetails,commit,direction);
+                    RefreshCarouselNeighbors();RollCoverCarousel(direction);
+                }
+                else PolishedMotion.SlideTrack(TrackIdentity,commit,direction);
+            }
+            else if(PolishedMotion.IsTrackSliding(TrackIdentity)||PolishedMotion.IsTrackSliding(TrackDetails))commit();
             else PolishedMotion.Swap(TrackIdentity,commit,420,6);
         }
         else commit();

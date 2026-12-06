@@ -140,6 +140,8 @@
                       <ColumnDefinition x:Name="ArtworkColumn" Width="112"/>
                       <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
+                    <Button x:Name="PreviousCoverButton" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" Width="64" Height="64" Padding="0" Style="{StaticResource QuietButton}" Visibility="Collapsed" Click="Previous" Opacity="0.55" AutomationProperties.Name="Предыдущий трек"><Image x:Name="PreviousCoverImage" Stretch="UniformToFill"/></Button>
+                    <Button x:Name="NextCoverButton" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Width="64" Height="64" Padding="0" Style="{StaticResource QuietButton}" Visibility="Collapsed" Click="Next" Opacity="0.55" AutomationProperties.Name="Следующий трек"><Image x:Name="NextCoverImage" Stretch="UniformToFill"/></Button>
                     <Border x:Name="ArtworkFrame" Width="96" Height="96" Background="#252930" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center">
                       <Grid x:Name="ArtworkViewport" Width="96" Height="96" ClipToBounds="True">
                         <Grid.Clip>

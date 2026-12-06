@@ -338,7 +338,7 @@ public partial class MainWindow
                 var viewport = ArtworkViewport.TransformToAncestor(MediaPanel).TransformBounds(new Rect(ArtworkViewport.RenderSize));
                 var title = TrackTitle.TransformToAncestor(MediaPanel).TransformBounds(new Rect(TrackTitle.RenderSize));
                 Check("non-square artwork stays inside its slot: " + size.Width + "x" + size.Height,
-                    ArtworkViewport.ActualWidth == 96 && ArtworkViewport.ActualHeight == 96 && ArtworkViewport.ClipToBounds && ArtworkViewport.Clip?.Bounds == new Rect(0, 0, 96, 96) && viewport.Right < title.Left);
+                    ArtworkViewport.ActualWidth == 96 && ArtworkViewport.ActualHeight == 96 && ArtworkViewport.ClipToBounds && ArtworkViewport.Clip?.Bounds == new Rect(0, 0, 96, 96) && (MusicCarousel?viewport.Bottom<title.Top:viewport.Right<title.Left));
                 Capture(Path.Combine(output, "artwork-" + size.Width + "x" + size.Height + ".png"));
             }
             var longLyrics = new Services.LyricsResult("Проверка повторного раскрытия", Enumerable.Range(0, 40).Select(i => new Services.LyricLine(i * 5, i == 4 ? "Длинная проверочная строка, которая переносится и заполняется последовательно на нескольких строках" : "Тестовая строка " + i)).ToArray());
@@ -619,7 +619,20 @@ public partial class MainWindow
             }
             ShowLyrics(savedAlbumLyrics,savedAlbumLyrics?.Status??"");
             RefreshVideoPresentation();await AwaitShellAsync();
-            Check("music presentation returns after title-only video",ArtworkFrame.Visibility==Visibility.Visible&&ArtworkColumn.Width.Value==112&&Artwork.Width==96&&Artwork.Height==96&&VideoSourceBadge.Visibility==Visibility.Collapsed&&Timeline.Visibility==Visibility.Visible&&TransportButtons.Visibility==Visibility.Visible&&OpenYouTubeButton.Visibility==Visibility.Collapsed);
+            Check("music presentation returns centered after title-only video",ArtworkFrame.Visibility==Visibility.Visible&&ArtworkColumn.Width.Value==0&&Artwork.Width==96&&Artwork.Height==96&&TrackTitle.TextAlignment==TextAlignment.Center&&TrackArtist.TextAlignment==TextAlignment.Center&&System.Windows.Controls.Grid.GetRow(TrackDetails)==1&&VideoSourceBadge.Visibility==Visibility.Collapsed&&Timeline.Visibility==Visibility.Visible&&TransportButtons.Visibility==Visibility.Visible&&OpenYouTubeButton.Visibility==Visibility.Collapsed);
+            PreviousCoverImage.Source=NextCoverImage.Source=Artwork.Source;
+            PreviousCoverButton.Visibility=NextCoverButton.Visibility=Visibility.Visible;UpdateLayout();
+            RollCoverCarousel(-1);
+            var rolling=ArtworkFrame.RenderTransform as TransformGroup;
+            var rollingMove=rolling?.Children.OfType<TranslateTransform>().FirstOrDefault();
+            var rollingSize=rolling?.Children.OfType<ScaleTransform>().FirstOrDefault();
+            Check("lyric player rolls the next side cover towards its centered artwork",rollingMove?.X>0&&rollingSize?.ScaleX<1);
+            await Task.Delay(760);
+            Check("cover roll settles at full center size",rollingMove!=null&&Math.Abs(rollingMove.X)<.01&&rollingSize!=null&&Math.Abs(rollingSize.ScaleX-1)<.01);
+            RollCoverCarousel(1);
+            Check("previous cover rolls from the left",ArtworkFrame.RenderTransform is TransformGroup leftRoll&&leftRoll.Children.OfType<TranslateTransform>().First().X<0);
+            await Task.Delay(760);RefreshCarouselNeighbors();
+            Capture(Path.Combine(output,"centered-lyrics-player.png"));
             var beforeClipPin=settings.Pinned;
             var clipFixture=new Services.YandexClip("ui-fixture","200","Fixture clip",128,new Uri("https://strm.yandex.ru/fixture/master.m3u8"));
             EnterClipPresentation(clipFixture);
