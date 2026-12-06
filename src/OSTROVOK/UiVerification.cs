@@ -641,11 +641,15 @@ public partial class MainWindow
             neighborFetch=savedNeighborFetch;
             PreviousCoverImage.Source=NextCoverImage.Source=Artwork.Source;
             PreviousCoverButton.Visibility=NextCoverButton.Visibility=Visibility.Visible;UpdateLayout();
-            RollCoverCarousel(-1);
+            var nextOrigin=NextCoverImage.TranslatePoint(new Point(32,32),TrackIdentity);
+            var centerOrigin=ArtworkFrame.TranslatePoint(new Point(ArtworkFrame.ActualWidth/2,ArtworkFrame.ActualHeight/2),TrackIdentity);
+            NextCoverButton.Visibility=Visibility.Collapsed;
+            RollCoverCarousel(-1,sourceOrigin:nextOrigin);
             var rolling=ArtworkFrame.RenderTransform as TransformGroup;
             var rollingMove=rolling?.Children.OfType<TranslateTransform>().FirstOrDefault();
             var rollingSize=rolling?.Children.OfType<ScaleTransform>().FirstOrDefault();
             Check("lyric player rolls the next side cover towards its centered artwork",rollingMove?.X>0&&rollingSize?.ScaleX<1);
+            Check("new queue data cannot move the starting position of the rolling cover",rollingMove!=null&&Math.Abs(rollingMove.X-(nextOrigin.X-centerOrigin.X))<1&&Math.Abs(rollingMove.Y-(nextOrigin.Y-centerOrigin.Y))<1);
             await Task.Delay(180);
             double initialOffset=rollingMove?.X??0;
             ShowLyrics(null,"");

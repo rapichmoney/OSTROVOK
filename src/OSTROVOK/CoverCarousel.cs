@@ -63,7 +63,7 @@ public partial class MainWindow
         SetNeighborCover(PreviousCoverButton,PreviousCoverImage,valid?yandexLyrics.PreviousArtwork:"",yandexLyrics.PreviousTitle,ref previousCoverUrl,valid,yandexLyrics.PreviousArtist);
         SetNeighborCover(NextCoverButton,NextCoverImage,valid?yandexLyrics.NextArtwork:"",yandexLyrics.NextTitle,ref followingCoverUrl,valid,yandexLyrics.NextArtist);
     }
-    private void RollCoverCarousel(int direction,ImageSource? previousArtwork=null,string previousTitle="",string previousArtist="")
+    private void RollCoverCarousel(int direction,ImageSource? previousArtwork=null,string previousTitle="",string previousArtist="",Point? sourceOrigin=null)
     {
         if(direction==0||!MusicCarousel||!Motion.Enabled)return;
         coverRollUntil=Environment.TickCount64+660;
@@ -80,8 +80,8 @@ public partial class MainWindow
         var center=ArtworkFrame.TranslatePoint(new Point(ArtworkFrame.ActualWidth/2,ArtworkFrame.ActualHeight/2),TrackIdentity);
         var source=direction<0?NextCoverButton:PreviousCoverButton;
         var sourceImage=direction<0?NextCoverImage:PreviousCoverImage;
-        var side=sourceImage.TranslatePoint(new Point(32,32),TrackIdentity);
-        if(source.Visibility!=Visibility.Visible)side=new Point(center.X-direction*Math.Min(140,TrackIdentity.ActualWidth/3),center.Y);
+        var side=sourceOrigin??sourceImage.TranslatePoint(new Point(32,32),TrackIdentity);
+        if(sourceOrigin==null&&source.Visibility!=Visibility.Visible)side=new Point(direction<0?TrackIdentity.ActualWidth-52:52,center.Y);
         AnimateCover(ArtworkFrame,side.X-center.X,64/Math.Max(1,ArtworkFrame.ActualWidth),1,side.Y-center.Y);
         if(outgoing.Visibility==Visibility.Visible)
         {

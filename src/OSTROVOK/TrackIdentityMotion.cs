@@ -18,8 +18,11 @@ public partial class MainWindow
                 {
                     var previousArtwork=Artwork.Source;
                     string previousTitle=TrackTitle.Text,previousArtist=TrackArtist.Text;
+                    var sourceImage=direction<0?NextCoverImage:PreviousCoverImage;
+                    var sourceButton=direction<0?NextCoverButton:PreviousCoverButton;
+                    System.Windows.Point? sourceOrigin=sourceButton.IsVisible?sourceImage.TranslatePoint(new System.Windows.Point(32,32),TrackIdentity):null;
                     PolishedMotion.SlideTrack(TrackDetails,commit,direction);
-                    RefreshCarouselNeighbors();RollCoverCarousel(direction,previousArtwork,previousTitle,previousArtist);
+                    RefreshCarouselNeighbors();RollCoverCarousel(direction,previousArtwork,previousTitle,previousArtist,sourceOrigin);
                 }
                 else PolishedMotion.SlideTrack(TrackIdentity,commit,direction);
             }
