@@ -135,6 +135,8 @@ jobs:
             ${{ runner.temp }}/motion-verification/motion-report.json
             ${{ runner.temp }}/welcome-verification/welcome-report.json
             ${{ runner.temp }}/preview-verification/preview-report.json
+            ${{ runner.temp }}/ui-verification/*.png
+            ${{ runner.temp }}/motion-verification/*.png
           if-no-files-found: ignore
       - name: Publish release
         shell: pwsh

@@ -43,11 +43,12 @@ public partial class MainWindow
             Check("interrupted selection ends on requested tab", animatedTab == 0 && toolbar[0].Label.IsVisible && toolbar.Where(x => x.Key != 0).All(x => !x.Value.Label.IsVisible));
             media.UpdateNativePlayback(new YandexLyricsBridge.PlaybackState(0, .5, "motion-fixture", false, false, true, true, "Проверка анимаций", "OSTROVOK", 30, true));
             UpdateMedia();
-            settings.ReadAlong = true; settings.PlayerHeight = 620;
+            settings.ReadAlong = true; settings.PlayerHeight = 680;
             var fixture = new LyricsResult("Тест", [new(0, "Город за окном становится тише", Words: [new(0, 0, 5), new(.8, 6, 2), new(1.4, 9, 5), new(2, 15, 10), new(2.6, 26, 4)]), new(3, "Мы продолжаем путь без остановок"), new(6, "Свет остаётся рядом с нами")]);
             ShowLyrics(fixture, "Текст с таймкодами");
             currentLyricIndex = -1; UpdateLyricPosition(.3); AnimateExpansion(true); UpdateLayout(); await AwaitShellAsync();
-            Check("Read Along renders in the real player viewport", MediaPanel.IsVisible && LyricsScroll.ActualHeight >= 140 && lyricFills[0].ActualWidth > 0 && lyricFills[0].IsVisible);
+            Check("Read Along renders in the real player viewport", MediaPanel.IsVisible && LyricsScroll.ActualHeight >= 140 && lyricFills[0].ActualWidth > 0 && lyricFills[0].IsVisible,
+                $"panel={MediaPanel.IsVisible}, viewport={LyricsScroll.ActualHeight}, line={lyricFills[0].ActualWidth}/{lyricFills[0].IsVisible}");
             Check("Read Along is applied to active line", lyricFills[0].ReadAlong);
             Capture(Path.Combine(output, "read-along-word-before.png"));
             var markerBefore = lyricFills[0].MarkerBounds;
