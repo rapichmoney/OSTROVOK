@@ -250,6 +250,13 @@ class TrackProcessor:
         if self.aligner is None:
             if "aligner" not in self.resources:self.resources["aligner"]=Aligner(self.root/"models")
             self.aligner=self.resources["aligner"]
+            # Explicit opt-in until music accuracy and latency are measured.
+            import os
+            if os.environ.get('OSTROVOK_TINYASR') == '1':
+                from tinyasr_engine import OptionalFirstPass
+                if 'tinyasr_first_pass' not in self.resources:
+                    self.resources['tinyasr_first_pass'] = OptionalFirstPass(self.root/'models'/'tinyasr', self.aligner)
+                self.aligner = self.resources['tinyasr_first_pass']
 
     def warmup(self):
         if not self.source.authorized:return

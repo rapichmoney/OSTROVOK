@@ -1,0 +1,41 @@
+name: Build experimental tinyasr
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/tinyasr]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test timing adapter
+        working-directory: server/timings
+        run: python -m unittest test_tinyasr_engine -v
+      - name: Fetch pinned upstream source
+        shell: pwsh
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/dkaraush/tinyasr.git native-source
+          if ($LASTEXITCODE) { throw 'Clone failed' }
+          git -C native-source sparse-checkout set src include
+          git -C native-source checkout 4171b3adb0b5fbeb99864435910d21cc40057652
+          if ($LASTEXITCODE) { throw 'Checkout failed' }
+      - name: Build C ABI
+        working-directory: native-source
+        shell: pwsh
+        run: |
+          cargo rustc --release --features c-api --lib --crate-type cdylib
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          New-Item ../native-package -ItemType Directory -Force | Out-Null
+          Copy-Item target/release/tinyasr.dll ../native-package/
+          Copy-Item include/tinyasr.h ../native-package/
+          Copy-Item LICENSE* ../native-package/
+          git rev-parse HEAD | Set-Content ../native-package/upstream-commit.txt
+          Get-FileHash ../native-package/tinyasr.dll | Format-List | Out-File ../native-package/SHA256.txt
+          git archive --format=zip --output=../native-package/corresponding-source.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-windows-experimental
+          path: native-package
