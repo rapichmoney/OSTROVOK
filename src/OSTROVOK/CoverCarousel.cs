@@ -76,6 +76,7 @@ public partial class MainWindow
             outgoing.ToolTip=previousTitle+"\n"+previousArtist;
             outgoing.Visibility=Visibility.Visible;
         }
+        Motion.ClearContentMotion(ArtworkFrame);
         TrackIdentity.UpdateLayout();
         var center=ArtworkFrame.TranslatePoint(new Point(ArtworkFrame.ActualWidth/2,ArtworkFrame.ActualHeight/2),TrackIdentity);
         var source=direction<0?NextCoverButton:PreviousCoverButton;
