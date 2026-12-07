@@ -610,9 +610,9 @@ public partial class MainWindow
             foreach(var pair in videoSaved)typeof(Services.MediaService).GetProperty(pair.Key)!.SetValue(media,pair.Value);
             var savedAlbumLyrics=lyricsResult;
             ShowLyrics(new Services.LyricsResult("Текст не найден",[]),"Текст не найден");RefreshVideoPresentation();await Task.Delay(650);UpdateLayout();
-            Check("missing lyrics use centered album-first layout without an empty lyric region",albumLayout&&Artwork.Width==176&&System.Windows.Controls.Grid.GetRow(TrackDetails)==1&&TrackTitle.TextAlignment==TextAlignment.Center&&TrackArtist.TextAlignment==TextAlignment.Center&&PlayerLyricsArea.Visibility==Visibility.Collapsed&&AlbumActions.Visibility==Visibility.Visible);
+            Check("missing lyrics use centered album-first layout without an empty lyric region",albumLayout&&Artwork.Width==176&&System.Windows.Controls.Grid.GetRow(TrackDetails)==1&&TrackTitle.TextAlignment==TextAlignment.Center&&TrackArtist.TextAlignment==TextAlignment.Center&&PlayerLyricsArea.Visibility==Visibility.Collapsed);
             Check("notification cards do not add an outline around the player",ClipboardNotice.BorderThickness==new Thickness(0)&&TelegramNotice.BorderThickness==new Thickness(0)&&ContentTabs.FocusVisualStyle==null);
-            Check("unknown next track does not create an empty queue row",NextTrackRow.Visibility==Visibility.Collapsed);
+            Check("album view omits duplicate queue and manual lyric search",FindName("NextTrackRow")==null&&FindName("FindAlbumLyrics")==null);
             Capture(Path.Combine(output,"album-first-no-lyrics.png"));
             foreach(int direction in new[]{-1,1,0})
             {
@@ -644,6 +644,7 @@ public partial class MainWindow
                 Check("queue artwork cache restores a missing image without another request",NextCoverImage.Source!=null&&requests==1);
                 var pendingCover=new TaskCompletionSource<byte[]>();neighborFetch=_=>pendingCover.Task;
                 SetNeighborCover(NextCoverButton,NextCoverImage,url+"-late","Late",ref shown,true);
+                Check("queue metadata remains visible while artwork is loading",NextCoverButton.Visibility==Visibility.Visible&&NextCoverTitle.Text=="Late"&&NextCoverImage.Source==null);
                 SetNeighborCover(NextCoverButton,NextCoverImage,"","",ref shown,false);
                 pendingCover.SetResult(coverBytes);await Task.Delay(50);
                 Check("late queue artwork cannot restore a departed track",NextCoverImage.Source==null&&NextCoverButton.Visibility==Visibility.Collapsed);

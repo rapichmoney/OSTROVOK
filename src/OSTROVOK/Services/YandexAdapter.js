@@ -1,5 +1,5 @@
 (() => {
-  if (window.__islandYandex?.version === 16 && window.__islandYandex.refresh()) return true;
+  if (window.__islandYandex?.version === 17 && window.__islandYandex.refresh()) return true;
   function findModels() {
     const candidates = [...document.querySelectorAll('input[type="range"],button[data-test-id="LIKE_BUTTON"],button[data-test-id="PLAY_BUTTON"]'), ...document.querySelectorAll('button,main,section,[data-test-id]')].slice(0, 400);
     const seen = new Set();
@@ -21,7 +21,7 @@
   const pending = new Map(), delivered = new Map();
   const metadataOf = meta => meta?.id ? ({ id: String(meta.realId || meta.id).split(':')[0], title: meta.title || '', artist: (meta.artists || []).map(a => a.name).filter(Boolean).join(', '), duration: Number(meta.durationMs || 0) / 1000, hasLyrics: !!meta.hasLyrics, hasSyncLyrics: !!meta.hasSyncLyrics }) : null;
   const adapter = {
-    version: 16, get models() { return models; }, syncFactory: null, warmId: '', warmAt: 0, warmJob: null,
+    version: 17, get models() { return models; }, syncFactory: null, warmId: '', warmAt: 0, warmJob: null,
     refresh() { const fresh = findModels(); if (!fresh) return false; models = fresh; return true; },
     ratingButton(kind) {
       const buttons = Array.from(document.querySelectorAll('button[data-test-id="' + (kind === 'like' ? 'LIKE_BUTTON' : 'DISLIKE_BUTTON') + '"]'));
@@ -39,15 +39,33 @@
       return transport.find(e => !!e.getClientRects?.().length) || transport[0] || (buttons.length === 1 ? buttons[0] : null);
     },
     activePlayback() {
-      for (const element of document.querySelectorAll('input[type="range"]')) {
+      const seen = new Set(), candidates = [];
+      for (const element of [...document.querySelectorAll('input[type="range"]'), ...document.querySelectorAll('button,main,section,[data-test-id]')].slice(0, 400)) {
         let fiber = element[Object.keys(element).find(k => k.startsWith('__reactFiber'))];
-        for (let depth = 0; fiber && depth < 45; depth++, fiber = fiber.return)
+        for (let depth = 0; fiber && depth < 45 && !seen.has(fiber); depth++, fiber = fiber.return) {
+          seen.add(fiber);
           for (let context = fiber.dependencies?.firstContext; context; context = context.next) {
             const active = context.memoizedValue?.playbackController?.activePlayback?.value;
-            if (active?.playbackState) return active.playbackState;
+            const state = active?.playbackState ?? active?.state;
+            if (state?.queueState && !candidates.includes(state)) candidates.push(state);
           }
+        }
       }
-      return null;
+      const currentId = metadataOf(models.state.entityMeta)?.id;
+      return candidates.find(state => metadataOf(this.queueItem(state, 'current')?.entity?.data?.meta)?.id === currentId) ?? candidates[0] ?? null;
+    },
+    queueItem(active, direction) {
+      const queue = active?.queueState;
+      const field = direction === 'current' ? 'currentEntity' : direction === 'next' ? 'nextEntity' : 'prevEntity';
+      const value = queue?.[field];
+      const direct = value && 'value' in value ? value.value : value;
+      if (direct?.entity?.data?.meta) return direct;
+      const unbox = value => value && typeof value === 'object' && 'value' in value ? value.value : value;
+      const index = unbox(queue?.[direction === 'current' ? 'index' : direction === 'next' ? 'nextIndex' : 'prevIndex']);
+      const order = unbox(queue?.order), list = unbox(queue?.entityList);
+      if (!Number.isInteger(index) || index < 0 || !Array.isArray(order) || !Array.isArray(list)) return null;
+      const entityIndex = order[index];
+      return Number.isInteger(entityIndex) && entityIndex >= 0 ? list[entityIndex] ?? null : null;
     },
     playback() {
       this.refresh();
@@ -58,7 +76,7 @@
       const status = active?.playerState?.status?.value;
       return { position: Number(progress?.position ?? models.state.position ?? 0), volume: Number(models.state.volume ?? 1),
         title: meta?.title || '', artist: meta?.artist || '', duration: meta?.duration || 0, playing: status != null ? status === 'playing' : models.state.status === 'playing' || !!document.querySelector?.('[class*="PlayerBar"] button[data-test-id="PAUSE_BUTTON"]'),
-        artworkUrl: meta?.artworkUrl || '', nextTrack: this.nextTrack(), previousTrack: this.previousTrack(active), previousTrackId: this.previousTrack(active)?.id || '',
+        artworkUrl: meta?.artworkUrl || '', nextTrack: this.nextTrack(active), previousTrack: this.previousTrack(active), previousTrackId: this.previousTrack(active)?.id || '',
         trackId: meta?.id || '', liked: like?.getAttribute('aria-pressed') === 'true', disliked: dislike?.getAttribute('aria-pressed') === 'true',
         canLike: !!like && !like.disabled, canDislike: !!dislike && !dislike.disabled, audioSource: meta?.audioSource || null, audioPending: !!meta?.audioPending };
     },
@@ -119,7 +137,7 @@
       return true;
     },
     metadata(active = this.activePlayback()) {
-      const current = active?.queueState?.currentEntity?.value;
+      const current = this.queueItem(active, 'current');
       const meta = current?.entity?.data?.meta || models.state.entityMeta;
       if (!meta?.id) return null;
       let audioSource = null;
@@ -140,28 +158,18 @@
       return this.captureSync(findModels()?.sync) || this.captureSync(models.sync) || !!this.syncFactory;
     },
     previousTrack(active=this.activePlayback()) {
-      const item=active?.queueState?.prevEntity?.value??active?.queueState?.prevEntity;
+      const item=this.queueItem(active, 'previous');
       const raw=item?.entity?.data?.meta,meta=metadataOf(raw);
       if(!meta||meta.id===this.metadata(active)?.id)return null;
       const cover=raw.coverUri;
       return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','100x100'):''};
     },
-    nextTrack() {
-      for (const el of document.querySelectorAll('input[type="range"]')) {
-        let fiber = el[Object.keys(el).find(k => k.startsWith('__reactFiber'))];
-        for (let depth = 0; fiber && depth < 45; depth++, fiber = fiber.return)
-          for (let context = fiber.dependencies?.firstContext; context; context = context.next) {
-            const playback = context.memoizedValue?.playbackController?.activePlayback?.value;
-            const next = playback?.playbackState?.queueState?.nextEntity;
-            const item = next?.value ?? next;
-            const meta = metadataOf(item?.entity?.data?.meta);
-            if (meta && meta.id !== this.metadata()?.id) {
-              const cover=item?.entity?.data?.meta?.coverUri;
-              return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','100x100'):''};
-            }
-          }
-      }
-      return null;
+    nextTrack(active=this.activePlayback()) {
+      const item=this.queueItem(active, 'next');
+      const raw=item?.entity?.data?.meta,meta=metadataOf(raw);
+      if(!meta||meta.id===this.metadata(active)?.id)return null;
+      const cover=raw.coverUri;
+      return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','100x100'):''};
     },
     warmNext() {
       const next = this.nextTrack();

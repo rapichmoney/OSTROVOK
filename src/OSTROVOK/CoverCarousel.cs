@@ -32,7 +32,7 @@ public partial class MainWindow
         if(enabled&&image.Source==null&&neighborImages.TryGetValue(url,out var ready))image.Source=ready;
         if(enabled&&image.Source==null&&Uri.TryCreate(url,UriKind.Absolute,out var address)&&address.Scheme=="https"&&address.Host.EndsWith(".yandex.net",StringComparison.OrdinalIgnoreCase)
             &&!neighborPending.Contains(url)&&(!neighborRetry.TryGetValue(url,out long retry)||Environment.TickCount64>=retry))_ = LoadNeighborCoverAsync(button,image,address);
-        button.Visibility=enabled&&image.Source!=null?Visibility.Visible:Visibility.Collapsed;
+        button.Visibility=enabled&&!string.IsNullOrWhiteSpace(title)?Visibility.Visible:Visibility.Collapsed;
         button.ToolTip=string.IsNullOrEmpty(artist)?title:title+"\n"+artist;
     }
     private async Task LoadNeighborCoverAsync(Button button,Image image,Uri address)

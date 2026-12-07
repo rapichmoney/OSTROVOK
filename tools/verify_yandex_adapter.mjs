@@ -172,3 +172,21 @@ inputs[1].__reactPropsTest.onChange=e=>{raceOriginalChange(e);meta.id='changed-d
 const previousId=controlsWindow.__islandYandex.metadata().id;
 assert.equal((await controlsWindow.__islandYandex.control('seek',25,previousId)).success,false);
 console.log('Playback ownership: current engine metadata/position override stale UI state; seeks reject track changes before and during commit.');
+
+// Queue contexts can live on the fullscreen transport even when its range input is absent.
+const entity = (id, title) => ({entity:{data:{meta:{id,title,artists:[{name:'Queue artist'}],coverUri:'fixture.invalid/'+id+'/%%'}}}});
+const queueState = {currentEntity:{value:entity('200','Current')},nextEntity:{value:undefined},
+  nextIndex:{value:1},order:{value:[0,2,1]},entityList:{value:[entity('200','Current'),entity('201','Wrong list order'),entity('202','Shuffled next')]}};
+const queueController = {playbackController:{activePlayback:{value:{state:{queueState}}}}};
+const queueElement = {__reactFiberQueue:{dependencies:{firstContext:{memoizedValue:queueController}}}};
+const queueWindow = {};
+vm.runInNewContext(source,{window:queueWindow,document:{querySelectorAll: selector => selector === 'input[type="range"]' || selector.startsWith('button[data-test-id=') ? [] : [element,queueElement]}});
+assert.equal(queueWindow.__islandYandex.playback().nextTrack.id,'202');
+assert.equal(queueWindow.__islandYandex.playback().nextTrack.artist,'Queue artist');
+queueState.nextEntity.value=entity('203','Resolved next');
+assert.equal(queueWindow.__islandYandex.playback().nextTrack.id,'203');
+queueState.nextEntity.value=undefined;queueState.nextIndex.value=null;
+assert.equal(queueWindow.__islandYandex.playback().nextTrack,null);
+queueState.nextIndex.value=1;queueState.entityList.value[2]=entity('200','Repeat current');
+assert.equal(queueWindow.__islandYandex.playback().nextTrack,null);
+console.log('Queue recovery: fullscreen context without sliders, active state wrapper, explicit shuffled index, end of queue and current-track rejection passed.');
