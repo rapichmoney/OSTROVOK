@@ -11,6 +11,7 @@ public partial class MainWindow
     private async Task RecordTrackTransitionAsync(string output)
     {
         var frames=new List<(double Time,RenderTargetBitmap Bitmap,object State)>();
+        var titleGaps=new List<double>();var paletteColors=new HashSet<string>();
         var watch=new Stopwatch();
         try
         {
@@ -43,6 +44,10 @@ public partial class MainWindow
                 bitmap.Render(this);bitmap.Freeze();
                 var title=TrackTitle.TranslatePoint(new Point(),TrackIdentity);
                 var color=Shell.Background is SolidColorBrush solid?solid.Color.ToString():Shell.Background is LinearGradientBrush gradient?gradient.GradientStops[0].Color.ToString():"";
+                var artBounds=ArtworkFrame.TransformToAncestor(TrackIdentity).TransformBounds(new Rect(ArtworkFrame.RenderSize));
+                var titleBounds=TrackTitle.TransformToAncestor(TrackIdentity).TransformBounds(new Rect(TrackTitle.RenderSize));
+                if(CoverRollActive)titleGaps.Add(titleBounds.Top-artBounds.Bottom);
+                paletteColors.Add(color);
                 var art=ArtworkFrame.TranslatePoint(new Point(ArtworkFrame.ActualWidth/2,ArtworkFrame.ActualHeight/2),TrackIdentity);
                 frames.Add((watch.Elapsed.TotalMilliseconds,bitmap,new{title=TrackTitle.Text,artist=TrackArtist.Text,x=title.X,y=title.Y,artX=art.X,artY=art.Y,slides=PolishedMotion.SnapshotCount(TrackDetails),color,owner=identityOwner,albumLayout,artWidth=ArtworkFrame.ActualWidth}));
             }
@@ -65,7 +70,9 @@ public partial class MainWindow
                 using var file=File.Create(Path.Combine(output,"frames",$"{i:D4}.png"));encoder.Save(file);
             }
             File.WriteAllText(Path.Combine(output,"frames.json"),JsonSerializer.Serialize(frames.Select((f,i)=>new{frame=i,time=f.Time,state=f.State}),new JsonSerializerOptions{WriteIndented=true}));
-            Application.Current.Shutdown();
+            var checks=new[]{new{name="captured rendered intermediate frames",pass=frames.Count>=20},new{name="caption stays below its moving cover",pass=titleGaps.Count>5&&titleGaps.All(gap=>gap>=2)},new{name="palette changes through intermediate colors",pass=paletteColors.Count>=10}};
+            File.WriteAllText(Path.Combine(output,"capture-report.json"),JsonSerializer.Serialize(new{failures=checks.Count(c=>!c.pass),checks,frameCount=frames.Count,minimumTitleGap=titleGaps.DefaultIfEmpty(0).Min(),paletteColors=paletteColors.Count},new JsonSerializerOptions{WriteIndented=true}));
+            Application.Current.Shutdown(checks.All(c=>c.pass)?0:1);
         }
         catch(Exception error){File.WriteAllText(Path.Combine(output,"error.txt"),error.ToString());Application.Current.Shutdown(1);}
     }

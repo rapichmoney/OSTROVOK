@@ -124,6 +124,21 @@ jobs:
           }
           if ($process.ExitCode -ne 0 -or $report.failures -ne 0 -or $report.checks.Count -eq 0) { throw 'Welcome checks failed' }
           Write-Output "Passed $($report.checks.Count) welcome checks"
+      - name: Record carousel transition frames
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'track-transition'
+          $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
+          $process = Start-Process $exe -ArgumentList "--verify-ui --record-track-transition --output `"$output`"" -WindowStyle Hidden -PassThru
+          if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Transition recording timed out' }
+          if ($process.ExitCode -ne 0) { throw 'Transition frame checks failed' }
+      - name: Save transition recording
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: track-transition
+          path: ${{ runner.temp }}/track-transition
+          if-no-files-found: ignore
       - name: Save failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
