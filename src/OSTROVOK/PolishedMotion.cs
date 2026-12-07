@@ -47,7 +47,7 @@ internal static class PolishedMotion
         reveal.Completed += (_, _) => { if (ReferenceEquals(element.Clip, clip)) element.Clip = null; };
         clip.BeginAnimation(RectangleGeometry.RectProperty, reveal);
     }
-    internal static void SlideTrack(FrameworkElement element,Action change,int direction)
+    internal static void SlideTrack(FrameworkElement element,Action change,int direction,Point? incomingCaption=null,Point? outgoingCaption=null)
     {
         if(snapshots.TryGetValue(element,out var previous))previous.Dispose();
         var viewport=VisualTreeHelper.GetParent(element) as FrameworkElement??element;
@@ -55,11 +55,38 @@ internal static class PolishedMotion
         if(!Motion.Enabled||!element.IsVisible||layer==null||element.ActualWidth<1||element.ActualHeight<1){change();return;}
         var dpi=VisualTreeHelper.GetDpi(element);
         var bitmap=new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth*dpi.DpiScaleX),(int)Math.Ceiling(element.ActualHeight*dpi.DpiScaleY),dpi.PixelsPerInchX,dpi.PixelsPerInchY,PixelFormats.Pbgra32);
-        bitmap.Render(element);bitmap.Freeze();
+        var drawing=new DrawingVisual();
+        using(var context=drawing.RenderOpen())context.DrawRectangle(new VisualBrush(element){Stretch=Stretch.Fill},null,new Rect(element.RenderSize));
+        bitmap.Render(drawing);bitmap.Freeze();
         var offset=element.TranslatePoint(new Point(),viewport);
         var lease=new SnapshotLease(element,layer,bitmap,viewport,offset);snapshots.Add(element,lease);
         double x=direction==0?0:direction*(element.ActualWidth+20),y=direction==0?-(element.ActualHeight+20):0;
         change();
+        if(incomingCaption!=null)
+        {
+            Motion.ClearContentMotion(element);element.UpdateLayout();
+            var destination=element.TranslatePoint(new Point(element.ActualWidth/2,0),viewport);
+            var source=incomingCaption.Value;
+            var slide=new TranslateTransform(source.X-destination.X,source.Y-destination.Y);
+            var size=new ScaleTransform(.68,.68);
+            var transforms=new TransformGroup();transforms.Children.Add(size);transforms.Children.Add(slide);
+            element.RenderTransformOrigin=new Point(.5,0);element.RenderTransform=transforms;
+            var curve=new SineEase{EasingMode=EasingMode.EaseInOut};
+            var oldCenter=new Point(offset.X+bitmap.Width/2,offset.Y);
+            var exit=outgoingCaption??new Point(oldCenter.X+x,oldCenter.Y);
+            lease.Snapshot.Zoom.CenterX=oldCenter.X;lease.Snapshot.Zoom.CenterY=oldCenter.Y;
+            Motion.Tween(lease.Snapshot.Shift,TranslateTransform.XProperty,exit.X-oldCenter.X,660,easingOverride:curve);
+            Motion.Tween(lease.Snapshot.Shift,TranslateTransform.YProperty,exit.Y-oldCenter.Y,660,easingOverride:curve);
+            Motion.Tween(lease.Snapshot.Zoom,ScaleTransform.ScaleXProperty,.68,660,easingOverride:curve);
+            Motion.Tween(lease.Snapshot.Zoom,ScaleTransform.ScaleYProperty,.68,660,easingOverride:curve);
+            Motion.Tween(lease.Snapshot,UIElement.OpacityProperty,0,500,completed:lease.Dispose);
+            Motion.Tween(slide,TranslateTransform.XProperty,0,660,easingOverride:curve);
+            Motion.Tween(slide,TranslateTransform.YProperty,0,660,easingOverride:curve);
+            Motion.Tween(size,ScaleTransform.ScaleXProperty,1,660,easingOverride:curve);
+            Motion.Tween(size,ScaleTransform.ScaleYProperty,1,660,easingOverride:curve);
+            Motion.Tween(element,UIElement.OpacityProperty,1,200);
+            return;
+        }
         Motion.Tween(element,UIElement.OpacityProperty,1,120);
         var incoming=new TranslateTransform(-x,-y);element.RenderTransform=incoming;
         var easing=new SineEase{EasingMode=EasingMode.EaseInOut};
@@ -104,15 +131,16 @@ internal static class PolishedMotion
     private sealed class Snapshot : Adorner
     {
         internal readonly TranslateTransform Shift=new();
+        internal readonly ScaleTransform Zoom=new();
         private readonly ImageSource bitmap;
         private readonly Size capturedSize;
         private readonly Point offset;
         internal Snapshot(UIElement element,ImageSource bitmap,Size size,Point offset) : base(element)
-        {this.bitmap=bitmap;capturedSize=size;this.offset=offset;IsHitTestVisible=false;Shift.Changed+=(_,_)=>InvalidateVisual();}
+        {this.bitmap=bitmap;capturedSize=size;this.offset=offset;IsHitTestVisible=false;Shift.Changed+=(_,_)=>InvalidateVisual();Zoom.Changed+=(_,_)=>InvalidateVisual();}
         protected override void OnRender(DrawingContext drawing)
         {
             drawing.PushClip(new RectangleGeometry(new Rect(AdornedElement.RenderSize)));
-            drawing.PushTransform(Shift);drawing.DrawImage(bitmap,new Rect(offset,capturedSize));drawing.Pop();drawing.Pop();
+            drawing.PushTransform(Shift);drawing.PushTransform(Zoom);drawing.DrawImage(bitmap,new Rect(offset,capturedSize));drawing.Pop();drawing.Pop();drawing.Pop();
         }
     }
 

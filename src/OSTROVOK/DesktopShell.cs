@@ -170,10 +170,7 @@ public partial class MainWindow
         if (!expanded)
         {
             var colors = CompactMaterialColors();
-            Shell.Background = new LinearGradientBrush(new GradientStopCollection
-            {
-                new(colors.Top, 0), new(colors.Middle, .12), new(colors.Bottom, 1)
-            }, new Point(0, 0), new Point(0, 1));
+            ApplyShellMaterial(colors.Top,colors.Middle,colors.Bottom,.12);
             Shell.BorderBrush = new LinearGradientBrush(new GradientStopCollection{new(Color.FromArgb(155,colors.Rim.R,colors.Rim.G,colors.Rim.B),0),new(Color.FromArgb(70,colors.Rim.R,colors.Rim.G,colors.Rim.B),.2),new(Color.FromArgb(45,54,56,61),1)},new Point(0,0),new Point(0,1));
             Shell.BorderThickness = new Thickness(0);
             Shell.CornerRadius = new CornerRadius(22);
@@ -184,7 +181,7 @@ public partial class MainWindow
             bool colored = paletteActive && settings.ArtworkTint && artworkColor != null;
             Color top = colored ? tint.Top : Color.FromRgb(33, 36, 40);
             Color middle = colored ? Color.FromRgb((byte)((tint.Middle.R + 24) / 2), (byte)((tint.Middle.G + 26) / 2), (byte)((tint.Middle.B + 29) / 2)) : Color.FromRgb(24, 26, 29);
-            Shell.Background = new LinearGradientBrush(new GradientStopCollection { new(top, 0), new(middle, .58), new(colored ? tint.Bottom : Color.FromRgb(21, 23, 26), 1) }, new Point(0, 0), new Point(0, 1));
+            ApplyShellMaterial(top,middle,colored?tint.Bottom:Color.FromRgb(21,23,26),.58);
             Shell.BorderBrush = new SolidColorBrush(Color.FromRgb(54, 59, 67));
         }
         ApplyControlPalette();

@@ -9,18 +9,39 @@ public partial class MainWindow
     private ImageSource? paletteArtwork;
     private Color? artworkColor;
     private bool paletteActive, paletteEnabled;
+    private Color[]? shellMaterialTargets;
+
+    private void ApplyShellMaterial(Color top,Color middle,Color bottom,double middleOffset)
+    {
+        Color[] targets=[top,middle,bottom];
+        if(Shell.Background is not LinearGradientBrush brush||brush.IsFrozen||brush.GradientStops.Count!=3)
+        {
+            Shell.Background=new LinearGradientBrush(new GradientStopCollection{new(top,0),new(middle,middleOffset),new(bottom,1)},new Point(0,0),new Point(0,1));
+            shellMaterialTargets=targets;return;
+        }
+        var oldTargets=shellMaterialTargets;shellMaterialTargets=targets;
+        brush.GradientStops[1].Offset=middleOffset;
+        for(int i=0;i<3;i++)
+        {
+            if(oldTargets!=null&&oldTargets[i]==targets[i])continue;
+            var stop=brush.GradientStops[i];var from=stop.Color;var target=targets[i];
+            stop.BeginAnimation(GradientStop.ColorProperty,null);stop.Color=from;
+            if(!Motion.Enabled){stop.Color=target;continue;}
+            int index=i;
+            var animation=new ColorAnimation(from,target,TimeSpan.FromMilliseconds(720)){FillBehavior=FillBehavior.HoldEnd,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}};
+            animation.Completed+=(_,_)=>{if(ReferenceEquals(Shell.Background,brush)&&shellMaterialTargets?[index]==target){stop.Color=target;stop.BeginAnimation(GradientStop.ColorProperty,null);}};
+            stop.BeginAnimation(GradientStop.ColorProperty,animation);
+        }
+    }
 
     private void UpdateArtworkMaterial(bool active, ImageSource? artwork)
     {
+        if(artwork==null&&media.Available&&!media.ArtworkReady&&paletteArtwork!=null)return;
         if (ReferenceEquals(paletteArtwork, artwork) && paletteActive == active && paletteEnabled == settings.ArtworkTint) return;
         paletteArtwork = artwork; paletteActive = active; paletteEnabled = settings.ArtworkTint;
         artworkColor = active ? SampleArtworkColor(artwork as BitmapSource) : null;
         if (handle == IntPtr.Zero) return;
-        var previous = (Shell.Background as LinearGradientBrush)?.GradientStops.Select(x => x.Color).ToArray();
         ApplyShellAppearance();
-        if (Motion.Enabled && previous?.Length == 3 && Shell.Background is LinearGradientBrush next)
-            for (int i = 0; i < 3; i++) next.GradientStops[i].BeginAnimation(GradientStop.ColorProperty,
-                new ColorAnimation(previous[i], next.GradientStops[i].Color, TimeSpan.FromMilliseconds(320)) { FillBehavior = FillBehavior.Stop });
     }
 
     private (Color Top, Color Middle, Color Bottom, Color Rim) CompactMaterialColors()

@@ -21,7 +21,13 @@ public partial class MainWindow
                     var sourceImage=direction<0?NextCoverImage:PreviousCoverImage;
                     var sourceButton=direction<0?NextCoverButton:PreviousCoverButton;
                     System.Windows.Point? sourceOrigin=sourceButton.IsVisible?sourceImage.TranslatePoint(new System.Windows.Point(32,32),TrackIdentity):null;
-                    PolishedMotion.SlideTrack(TrackDetails,commit,direction);
+                    var sourceCaption=direction<0?NextCoverTitle:PreviousCoverTitle;
+                    var exitCaption=direction<0?PreviousCoverTitle:NextCoverTitle;
+                    var incoming=sourceCaption.TranslatePoint(new System.Windows.Point(sourceCaption.ActualWidth/2,0),TrackIdentity);
+                    var outgoing=exitCaption.TranslatePoint(new System.Windows.Point(exitCaption.ActualWidth/2,0),TrackIdentity);
+                    if(!sourceButton.IsVisible)incoming=new System.Windows.Point(direction<0?TrackIdentity.ActualWidth-52:52,TrackDetails.TranslatePoint(new System.Windows.Point(),TrackIdentity).Y);
+                    if(!(direction<0?PreviousCoverButton:NextCoverButton).IsVisible)outgoing=new System.Windows.Point(direction<0?52:TrackIdentity.ActualWidth-52,incoming.Y);
+                    PolishedMotion.SlideTrack(TrackDetails,commit,direction,incoming,outgoing);
                     RefreshCarouselNeighbors();RollCoverCarousel(direction,previousArtwork,previousTitle,previousArtist,sourceOrigin);
                 }
                 else PolishedMotion.SlideTrack(TrackIdentity,commit,direction);
