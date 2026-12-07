@@ -97,7 +97,7 @@ public partial class MainWindow
             var destination=outgoingImage.TranslatePoint(new Point(32,32),TrackIdentity);
             AnimateCover(outgoingImage,center.X-destination.X,ArtworkFrame.ActualWidth/64,1,center.Y-destination.Y);
             foreach(var label in new[]{direction<0?PreviousCoverTitle:NextCoverTitle,direction<0?PreviousCoverArtist:NextCoverArtist})
-            {label.Opacity=0;Motion.Tween(label,OpacityProperty,1,400,200);}
+            {label.Opacity=0;Motion.Tween(label,OpacityProperty,1,160,500);}
         }
     }
     private static void AnimateCover(FrameworkElement element,double from,double scale,double opacity,double fromY=0)
