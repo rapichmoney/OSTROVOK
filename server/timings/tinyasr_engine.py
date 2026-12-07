@@ -15,12 +15,15 @@ class TinyAsr:
         api.tinyasr_load.argtypes = [C.c_void_p, C.c_size_t, C.c_void_p, C.c_size_t, C.c_char_p, C.c_size_t]
         api.tinyasr_load.restype = C.c_void_p
         api.tinyasr_set_threads.argtypes = [C.c_void_p, C.c_uint32]
+        api.tinyasr_set_threads.restype = None
         api.tinyasr_file_new.argtypes = [C.c_void_p, C.POINTER(C.c_float), C.c_size_t, C.c_char_p, C.c_uint32]
         api.tinyasr_file_new.restype = C.c_void_p
         api.tinyasr_file_next.argtypes = [C.c_void_p]
         api.tinyasr_file_next.restype = C.c_char_p
         api.tinyasr_file_free.argtypes = [C.c_void_p]
+        api.tinyasr_file_free.restype = None
         api.tinyasr_free.argtypes = [C.c_void_p]
+        api.tinyasr_free.restype = None
         model, vad = (folder / 'model.tzf').read_bytes(), (folder / 'silero_vad.onnx').read_bytes()
         a, v, error = C.create_string_buffer(model), C.create_string_buffer(vad), C.create_string_buffer(1024)
         self.handle = api.tinyasr_load(a, len(model), v, len(vad), error, len(error))

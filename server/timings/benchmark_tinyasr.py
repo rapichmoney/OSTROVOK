@@ -20,13 +20,24 @@ def main():
         ctypes.windll.kernel32.GetCurrentProcess.restype = ctypes.c_void_p
         ctypes.windll.kernel32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
         ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
-    import soundfile as sf
     import numpy as np
+    from scipy.io import wavfile
     from tinyasr_engine import TinyAsr
-    samples, rate = sf.read(args.audio, dtype='float32', always_2d=True)
+    rate, samples = wavfile.read(args.audio)
+    if np.issubdtype(samples.dtype, np.integer):
+        info = np.iinfo(samples.dtype)
+        midpoint = (info.max + 1)/2 if info.min == 0 else 0
+        samples = (samples.astype(np.float32) - midpoint) / max(abs(info.min), info.max + 1 - midpoint)
+    samples = samples[:12*rate]
+    if samples.ndim > 1:
+        samples = samples.mean(axis=1)
+    samples = np.ascontiguousarray(samples, dtype=np.float32)
     if rate != 16000:
-        raise ValueError('benchmark fixture must be 16 kHz')
-    samples = np.ascontiguousarray(samples[:12*rate].mean(axis=1))
+        import math
+        from scipy.signal import resample_poly
+        divisor = math.gcd(rate, 16000)
+        samples = np.ascontiguousarray(resample_poly(samples, 16000//divisor, rate//divisor), dtype=np.float32)
+        rate = 16000
     started = time.monotonic()
     engine = TinyAsr(args.models)
     loaded = time.monotonic() - started
