@@ -251,6 +251,21 @@ public partial class MainWindow
                 Check("lyrics actions are available only in music settings", actions.Contains("Искать текст текущей песни заново") && actions.Contains("Открыть файл LRC для текущей песни"));
                 CaptureVisual(musicSettings, Path.Combine(output, "music-settings.png"));
             }
+            foreach(var destination in new[]{
+                (Id:8,Present:"Показывать OSTROVOK в Discord",Absent:"Запускать при входе в Windows"),
+                (Id:4,Present:"Запускать при входе в Windows",Absent:"Показывать OSTROVOK в Discord"),
+                (Id:3,Present:"Вставлять перевод после двойного Ctrl+C",Absent:"Отслеживать новые файлы в папке"),
+                (Id:9,Present:"Отслеживать новые файлы в папке",Absent:"Вставлять перевод после двойного Ctrl+C"),
+                (Id:7,Present:"Удерживать уведомление при наведении",Absent:"Вставлять перевод после двойного Ctrl+C")})
+            {
+                preferences?.SelectPage(destination.Id);await Task.Delay(380);
+                if(preferences?.Content is FrameworkElement settingsPage)
+                {
+                    var options=VisualDescendants<System.Windows.Controls.CheckBox>(settingsPage).Select(x=>x.Content?.ToString()).ToArray();
+                    Check("settings destinations retain their controls after navigation reorder: "+destination.Id,options.Contains(destination.Present)&&!options.Contains(destination.Absent));
+                }
+                else Check("settings destination remains available: "+destination.Id,false);
+            }
             preferences?.Close();
             TogglePreferences();
             Check("settings button opens preferences", preferences?.IsVisible == true);

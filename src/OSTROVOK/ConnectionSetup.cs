@@ -37,12 +37,12 @@ public partial class MainWindow
             if (settings.SetupVersion < 1 || manual)
             {
                 AddActivity("Подключения проверены", connectionSummary);
-                ShowClipboardNotice(new ClipboardEntry(), "Подключения OSTROVOK", audio.Available ? "Звук подключён. Состояние остальных подключений — в настройках системы." : "Проверьте подключения в настройках системы.", 7);
+                ShowClipboardNotice(new ClipboardEntry(), "Подключения OSTROVOK", audio.Available ? "Звук подключён. Остальные подключения: Настройки → Приложение." : "Проверьте подключения: Настройки → Приложение.", 7);
             }
             settings.SetupVersion = 1; SaveSettings();
         }
         catch (Exception ex) when (YandexLaunchSetup.IsRecoverable(ex))
-        { App.Diagnostics?.Error(DiagnosticArea.Connections, ex); connectionSummary = "Не все подключения доступны. Проверьте разделы «Музыка» и «Данные»."; AddActivity("Проверка подключений", connectionSummary); }
+        { App.Diagnostics?.Error(DiagnosticArea.Connections, ex); connectionSummary = "Не все подключения доступны. Проверьте разделы «Музыка и текст» и «Уведомления»."; AddActivity("Проверка подключений", connectionSummary); }
         finally { settingUp = false; }
     }
     private void RefreshGamepad()

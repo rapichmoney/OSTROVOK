@@ -202,7 +202,7 @@ internal sealed class WelcomeWindow : Window
                 System.Windows.Automation.AutomationProperties.SetName(fonts, "Шрифт острова"); fonts.SelectionChanged += (_, _) => { if (fonts.SelectedItem is string name) { island.WelcomeSetFont(name); scene.SetFont(name); } }; panel.Children.Add(fonts);
                 Toggle(panel, "Запускать вместе с Windows", island.AutostartEnabled, island.SetAutostart);
                 Action(panel, "Добавить город для погоды", () => island.WelcomeOpenSettings(2), "WelcomeWeather");
-                Hint(panel, "После завершения гайд доступен в настройках системы и меню значка в трее.");
+                Hint(panel, "Знакомство можно открыть снова: Настройки → Приложение или меню значка в трее.");
                 break;
         }
         panel.Children.Add(status);

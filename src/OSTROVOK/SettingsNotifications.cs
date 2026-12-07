@@ -8,8 +8,11 @@ internal sealed partial class SettingsWindow
 {
     private void NotificationPage(StackPanel content)
     {
-        Section(content,"Подключения");
+        Section(content,"Показ уведомлений");
+        Toggle(content,"Удерживать уведомление при наведении",settings.HoldNoticesOnHover,x=>settings.HoldNoticesOnHover=x);
+        Toggle(content,"Уведомлять о копировании в острове",settings.ClipboardNotifications,x=>settings.ClipboardNotifications=x);
         Toggle(content,"Уведомлять о подключении VPN",settings.VpnNotifications,x=>settings.VpnNotifications=x);
+        Section(content,"Приём уведомлений Windows");
         Hint(content, "Приём через Windows. Пароли и токены соцсетей не нужны. В самих приложениях должны быть включены системные уведомления.");
         var status = new TextBlock { Text = island.TelegramNotificationStatus, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) };
         status.SetResourceReference(TextBlock.ForegroundProperty, "Secondary"); content.Children.Add(status);
