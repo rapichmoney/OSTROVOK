@@ -3,6 +3,7 @@ namespace DesktopIsland;
 public partial class MainWindow
 {
     private string identityOwner="",identityNext="",identityPrevious="",lastIdentityOwner="";
+    private bool WaitingForTrackIdentity=>media.Available&&!media.ArtworkReady&&identityOwner.Length>0&&identityOwner!=media.TrackPageUrl;
     internal static int TrackSlideDirection(string next,string previous,string selected)=>selected.Length>0&&selected==next?-1:selected.Length>0&&selected==previous?1:0;
     private void PresentTrackIdentity(Action commit,bool changed,bool previouslyAvailable)
     {

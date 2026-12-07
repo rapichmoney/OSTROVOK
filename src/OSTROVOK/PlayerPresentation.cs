@@ -21,7 +21,7 @@ public partial class MainWindow
         bool changed=titleOnlyVideo!=titleOnly;
         titleOnlyVideo=titleOnly;
         ArtworkFrame.Visibility=titleOnly?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
-        bool album=MusicCarousel&&CoverRollActive?albumLayout:AlbumLayoutWanted;
+        bool album=MusicCarousel&&(CoverRollActive||WaitingForTrackIdentity)?albumLayout:AlbumLayoutWanted;
         bool centered=MusicCarousel;
         bool layoutChanged=albumLayout!=album;
         bool moveDetails=layoutChanged&&TrackDetails.IsVisible&&Motion.Enabled;

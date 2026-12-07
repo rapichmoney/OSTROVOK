@@ -58,7 +58,7 @@ public partial class MainWindow
     }
     private void RefreshCarouselNeighbors()
     {
-        if(MusicCarousel&&CoverRollActive)return;
+        if(MusicCarousel&&(CoverRollActive||WaitingForTrackIdentity))return;
         bool valid=MusicCarousel&&IsYandexSelected&&yandexPlayback?.TrackId==yandexLyrics.NextOwner&&Environment.TickCount64-yandexStateAt<8000;
         SetNeighborCover(PreviousCoverButton,PreviousCoverImage,valid?yandexLyrics.PreviousArtwork:"",yandexLyrics.PreviousTitle,ref previousCoverUrl,valid,yandexLyrics.PreviousArtist);
         SetNeighborCover(NextCoverButton,NextCoverImage,valid?yandexLyrics.NextArtwork:"",yandexLyrics.NextTitle,ref followingCoverUrl,valid,yandexLyrics.NextArtist);
