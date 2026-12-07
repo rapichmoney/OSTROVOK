@@ -14,4 +14,8 @@ foreach($folder in @([Environment]::GetFolderPath('DesktopDirectory'),[Environme
  $link.TargetPath=$exe;$link.WorkingDirectory=$target;$link.IconLocation=$exe+',0'
  $link.Description='OSTROVOK - music, lyrics, notifications and translation';$link.Save()
 }
+$packageScript=Join-Path $target 'Package\Register.ps1'
+if(Test-Path -LiteralPath $packageScript){
+ try {& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $packageScript -AppFolder $target}catch {Write-Warning 'Windows notification registration is available in OSTROVOK settings.'}
+}
 Start-Process -FilePath $exe -WorkingDirectory $target -WindowStyle Hidden

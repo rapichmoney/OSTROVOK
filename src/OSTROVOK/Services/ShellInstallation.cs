@@ -28,6 +28,17 @@ internal static class ShellInstallation
                 }
             }
             if(!File.Exists(target)||Path.GetFullPath(executable).Equals(target,StringComparison.OrdinalIgnoreCase))return false;
+            string packageScript=Path.Combine(Path.GetDirectoryName(target)!,"Package","Register.ps1");
+            if(File.Exists(packageScript))
+            {
+                try
+                {
+                    var registration=new ProcessStartInfo("powershell.exe"){UseShellExecute=false,CreateNoWindow=true};
+                    foreach(string value in new[]{"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",packageScript,"-AppFolder",Path.GetDirectoryName(target)!})registration.ArgumentList.Add(value);
+                    using var process=Process.Start(registration);process?.WaitForExit(20000);
+                }
+                catch(System.ComponentModel.Win32Exception error){App.Diagnostics?.Error(DiagnosticArea.Connections,error);}
+            }
             var start=new ProcessStartInfo(target){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(target)!};
             foreach(string argument in args)start.ArgumentList.Add(argument);
             Process.Start(start);return true;
