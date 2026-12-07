@@ -40,7 +40,7 @@ public partial class MainWindow
             void Frame(object? sender,EventArgs args)
             {
                 var bitmap=new RenderTargetBitmap((int)Math.Ceiling(Shell.ActualWidth),Math.Min(380,(int)Math.Ceiling(Shell.ActualHeight)),96,96,PixelFormats.Pbgra32);
-                bitmap.Render(Shell);bitmap.Freeze();
+                bitmap.Render(this);bitmap.Freeze();
                 var title=TrackTitle.TranslatePoint(new Point(),TrackIdentity);
                 var color=Shell.Background is SolidColorBrush solid?solid.Color.ToString():Shell.Background is LinearGradientBrush gradient?gradient.GradientStops[0].Color.ToString():"";
                 frames.Add((watch.Elapsed.TotalMilliseconds,bitmap,new{title=TrackTitle.Text,artist=TrackArtist.Text,x=title.X,y=title.Y,slides=PolishedMotion.SnapshotCount(TrackDetails),color,owner=identityOwner,albumLayout,artWidth=ArtworkFrame.ActualWidth}));
