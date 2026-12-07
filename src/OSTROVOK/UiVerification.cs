@@ -397,8 +397,17 @@ public partial class MainWindow
             UpdateCompactLyricProgress(128.05, 25);
             Check("sub-tick playback advances cached lyric clip smoothly", ReferenceEquals(existingClip, CompactLyricFill.Clip) && CompactLyricFill.Clip.Bounds.Width > laterFill);
             var tintedMaterial = CompactMaterialColors();
+            await Task.Delay(760);
+            var paletteBrush=Shell.Background as LinearGradientBrush;
+            var paletteStart=paletteBrush!.GradientStops[0].Color;
             Check("compact material follows warm artwork while keeping white text readable", tintedMaterial.Top.R > tintedMaterial.Top.B && ContrastRatio(tintedMaterial.Top, Color.FromRgb(240, 241, 243)) >= 4.5);
             settings.ArtworkTint = false; UpdateArtworkMaterial(true, Artwork.Source);
+            Check("palette transition retains the existing brush and its first visible color",ReferenceEquals(Shell.Background,paletteBrush)&&paletteBrush.GradientStops[0].Color==paletteStart);
+            await Task.Delay(240);var paletteMiddle=paletteBrush.GradientStops[0].Color;
+            ApplyShellAppearance();
+            Check("appearance refresh preserves an intermediate palette color",ReferenceEquals(Shell.Background,paletteBrush)&&paletteMiddle!=paletteStart&&paletteBrush.GradientStops[0].Color==paletteMiddle&&paletteMiddle!=CompactMaterialColors().Top);
+            await Task.Delay(560);
+            Check("palette settles at the new material without a final jump",paletteBrush.GradientStops[0].Color==CompactMaterialColors().Top);
             Check("artwork tint can be disabled without changing player state", CompactMaterialColors().Top == Color.FromRgb(39, 40, 42) && CompactArtworkFrame.IsVisible);
             settings.ArtworkTint = true; UpdateArtworkMaterial(true, Artwork.Source); await Task.Delay(350);
             Capture(Path.Combine(output, "compact-karaoke.png"));
