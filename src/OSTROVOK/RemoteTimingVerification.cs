@@ -1,7 +1,7 @@
 using System.Text.Json;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 public partial class MainWindow
 {
     private async Task VerifyRemoteTimingAsync(string output)

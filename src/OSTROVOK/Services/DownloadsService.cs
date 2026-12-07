@@ -1,4 +1,4 @@
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // Reads metadata only. Existing files are not enumerated and contents are never opened.
 public sealed class DownloadsService : IDisposable

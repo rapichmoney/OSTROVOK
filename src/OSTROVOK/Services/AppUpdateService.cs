@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed record AppRelease(Version Version, Uri Archive, long Size, string Digest, Uri Checksum);
 internal sealed class AppUpdateService

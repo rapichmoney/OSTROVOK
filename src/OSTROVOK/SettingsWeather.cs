@@ -1,9 +1,9 @@
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed partial class SettingsWindow
 {

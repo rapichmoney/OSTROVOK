@@ -6,7 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class PopupMotion
 {

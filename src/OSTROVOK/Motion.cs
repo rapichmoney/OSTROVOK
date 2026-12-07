@@ -4,7 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Runtime.CompilerServices;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 // Small, cancellable transitions. No idle loops and no clocks kept after completion.
 public static class Motion

@@ -1,4 +1,4 @@
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // Keep rendering continuous while the player supplies periodically quantized samples.
 public sealed class SynchronizedPlaybackClock

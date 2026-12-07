@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed class WindowBrand : IDisposable
 {
@@ -17,7 +17,7 @@ internal sealed class WindowBrand : IDisposable
     internal static IntPtr LargeIconHandle=>processLarge.Value.Handle;
     private static System.Drawing.Icon ReadIcon(int size)
     {
-        using var stream=typeof(App).Assembly.GetManifestResourceStream("DesktopIsland.Assets.Brand.ostrovok.ico")!;
+        using var stream=typeof(App).Assembly.GetManifestResourceStream("OSTROVOK.Assets.Brand.ostrovok.ico")!;
         using var icon=new System.Drawing.Icon(stream);return new System.Drawing.Icon(icon,size,size);
     }
     private readonly Window window;
@@ -28,7 +28,7 @@ internal sealed class WindowBrand : IDisposable
         get
         {
             if (taskbarIcon != null) return taskbarIcon;
-            using var resource = typeof(App).Assembly.GetManifestResourceStream("DesktopIsland.Assets.Brand.ostrovok.ico")!;
+            using var resource = typeof(App).Assembly.GetManifestResourceStream("OSTROVOK.Assets.Brand.ostrovok.ico")!;
             using var memory = new MemoryStream(); resource.CopyTo(memory); byte[] bytes = memory.ToArray();
             string name = "ostrovok-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..16] + ".ico";
             string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DesktopIsland", "Brand");

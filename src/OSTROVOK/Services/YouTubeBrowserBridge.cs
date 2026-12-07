@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed class YouTubeBrowserBridge
 {
@@ -21,7 +21,7 @@ internal sealed class YouTubeBrowserBridge
     private long sampledAt;
     private static readonly Lazy<string> controls = new(() =>
     {
-        using var stream = typeof(YouTubeBrowserBridge).Assembly.GetManifestResourceStream("DesktopIsland.Services.YouTubeControls.js")!;
+        using var stream = typeof(YouTubeBrowserBridge).Assembly.GetManifestResourceStream("OSTROVOK.Services.YouTubeControls.js")!;
         using var reader = new StreamReader(stream); return reader.ReadToEnd();
     });
     internal string Status { get; private set; } = "YouTube: подключите через меню плеера";

@@ -1,6 +1,6 @@
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 internal static class YouTubeWindowProbeTests
 {
     internal static async Task RunAsync(Action<string,bool,string> check)

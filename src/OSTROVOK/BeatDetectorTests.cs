@@ -1,5 +1,5 @@
-using DesktopIsland.Services;
-namespace DesktopIsland;
+using OSTROVOK.Services;
+namespace OSTROVOK;
 
 internal static class BeatDetectorTests
 {

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed class DoubleCopyHook : IDisposable
 {

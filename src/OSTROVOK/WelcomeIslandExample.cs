@@ -1,9 +1,9 @@
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed record WelcomeTrack(string Title, string Artist, double Duration, double Position, BitmapImage? Artwork, LyricsResult? Lyrics, AppSettings Presentation, bool Custom = true, bool Playing = true, double Volume = .64, bool Liked = false, bool Disliked = false);
 

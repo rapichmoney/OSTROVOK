@@ -1,9 +1,9 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Text.Json;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow
 {

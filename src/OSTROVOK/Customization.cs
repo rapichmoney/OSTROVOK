@@ -1,6 +1,6 @@
 using System.Windows.Controls;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow
 {

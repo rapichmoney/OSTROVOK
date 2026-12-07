@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed record WindowsNotificationApp(string Id, string Name)
 {

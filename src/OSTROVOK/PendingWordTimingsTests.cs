@@ -1,5 +1,5 @@
-using DesktopIsland.Services;
-namespace DesktopIsland;
+using OSTROVOK.Services;
+namespace OSTROVOK;
 internal static class PendingWordTimingsTests
 {
     internal static void Run(Action<string,bool,string> check)

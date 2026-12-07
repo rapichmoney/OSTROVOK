@@ -1,7 +1,7 @@
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed record VpnConnection(string Id,string Name);
 internal sealed record VpnTransition(bool Connected,string Name);

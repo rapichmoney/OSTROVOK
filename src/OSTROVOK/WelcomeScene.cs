@@ -4,7 +4,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed class WelcomeScene : FrameworkElement, IDisposable
 {

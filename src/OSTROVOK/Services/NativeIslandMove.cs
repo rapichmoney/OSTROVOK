@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // A single uploaded, premultiplied image is moved by User32 on its own message
 // thread. The transparent WPF window never has to repaint at pointer frequency.

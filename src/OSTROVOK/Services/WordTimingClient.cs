@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed record WordTimingConnection(string Endpoint="",bool Enabled=false);
 internal sealed record WordTimingPlayback(double Position,bool Playing);

@@ -1,6 +1,6 @@
 using System.Windows.Media;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed class WelcomePointerOverlay : FrameworkElement
 {

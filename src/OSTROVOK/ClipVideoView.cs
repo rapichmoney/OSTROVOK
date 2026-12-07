@@ -2,9 +2,9 @@ using System.Text.Json;
 using System.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed class ClipVideoView : WebView2CompositionControl,IDisposable
 {

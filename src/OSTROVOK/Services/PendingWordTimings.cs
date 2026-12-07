@@ -1,4 +1,4 @@
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // A completed background result is committed at a future lyric boundary.
 // Until then the renderer keeps both its current line and its animation state.

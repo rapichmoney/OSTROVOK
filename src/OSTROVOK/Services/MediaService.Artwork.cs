@@ -2,7 +2,7 @@ using System.Net.Http;
 using System.Windows.Media.Imaging;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed partial class MediaService
 {

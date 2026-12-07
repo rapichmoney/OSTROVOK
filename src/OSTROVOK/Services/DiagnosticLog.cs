@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal enum DiagnosticEvent { AppStarted, AppStopped, Error, Crash, UnexpectedExit, LyricsRequested, LyricsReady, LyricsMissing, UpdateCheckStarted, UpdateInstallStarted, YandexShortcutSkipped, UsbConnectionCount, UsbNoticeShown, IslandMoveSnapshot, IslandMoveSurfaceReady, IslandMoveFrames, DiscordBrandConfirmed }
 internal enum DiagnosticArea { Application, Dispatcher, BackgroundThread, UnobservedTask, Storage, UiTick, Lyrics, Updates, Connections, Devices }

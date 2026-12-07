@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal static class YandexLaunchSetup
 {

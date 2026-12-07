@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed record AudioOutput(string Id,string Name,bool Selected);
 

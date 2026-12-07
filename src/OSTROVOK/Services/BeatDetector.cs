@@ -1,4 +1,4 @@
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // Streaming filters and an adaptive energy threshold; no audio is retained.
 internal sealed class BeatDetector

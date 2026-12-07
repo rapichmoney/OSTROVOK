@@ -3,7 +3,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow
 {

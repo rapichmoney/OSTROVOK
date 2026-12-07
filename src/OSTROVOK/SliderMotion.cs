@@ -2,7 +2,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class SliderMotion
 {

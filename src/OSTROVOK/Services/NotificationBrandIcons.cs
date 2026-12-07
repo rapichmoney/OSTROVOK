@@ -1,7 +1,7 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal static class NotificationBrandIcons
 {

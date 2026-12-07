@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Windows.Media;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow
 {

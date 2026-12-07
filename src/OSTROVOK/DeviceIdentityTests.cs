@@ -2,9 +2,9 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 internal static class DeviceIdentityTests
 {
     internal static void Run(string root,Action<string,bool,string> check,string[] args)

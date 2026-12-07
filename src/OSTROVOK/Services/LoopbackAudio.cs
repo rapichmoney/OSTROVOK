@@ -3,7 +3,7 @@ using System.Threading;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed class LoopbackAudio : IDisposable
 {

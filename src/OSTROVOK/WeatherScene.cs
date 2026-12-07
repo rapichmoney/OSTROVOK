@@ -1,7 +1,7 @@
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public enum WeatherSceneKind { Unknown, Sun, PartlyCloudy, Clouds, Fog, Rain, Snow, Storm }
 

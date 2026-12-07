@@ -2,7 +2,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class SkeletonLoading
 {

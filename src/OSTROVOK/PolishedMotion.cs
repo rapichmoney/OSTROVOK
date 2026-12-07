@@ -5,7 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class PolishedMotion
 {

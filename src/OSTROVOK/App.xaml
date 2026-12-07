@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Application xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:DesktopIsland" x:Class="DesktopIsland.App" ShutdownMode="OnMainWindowClose">
+<Application xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:OSTROVOK" x:Class="OSTROVOK.App" ShutdownMode="OnMainWindowClose">
 
 
   <Application.Resources>

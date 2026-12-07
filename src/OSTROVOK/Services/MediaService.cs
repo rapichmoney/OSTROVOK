@@ -3,7 +3,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed partial class MediaService : IDisposable
 {

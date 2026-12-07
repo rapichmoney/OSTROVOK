@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // Uses only the documented default render endpoint; no global input simulation.
 public sealed class AudioService

@@ -1,5 +1,5 @@
 using System.Threading;
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class App : System.Windows.Application
 {

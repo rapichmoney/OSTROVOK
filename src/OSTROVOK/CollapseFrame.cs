@@ -1,7 +1,7 @@
 using System.Windows.Media;
 using System.Diagnostics;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow
 {

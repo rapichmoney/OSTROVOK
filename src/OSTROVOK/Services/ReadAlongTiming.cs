@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed record ReadAlongFrame(int Start, int Length, int ReadThrough, double Duration, bool FromSource)
 {

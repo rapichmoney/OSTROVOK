@@ -1,7 +1,7 @@
-﻿using DiscordRPC;
+using DiscordRPC;
 using System.Text;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed class DiscordPresenceService : IDisposable
 {

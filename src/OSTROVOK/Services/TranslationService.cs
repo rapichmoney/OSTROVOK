@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Net;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed record TranslationResult(string Text, string Language, string Provider = "Google Translate");
 public sealed class TranslationUnavailableException(string message) : Exception(message);

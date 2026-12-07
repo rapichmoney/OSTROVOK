@@ -1,9 +1,9 @@
 using System.Net.Http;
 using System.Threading;
 using System.Windows.Controls;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow
 {

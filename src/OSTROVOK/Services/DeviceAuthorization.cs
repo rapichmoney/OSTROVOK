@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 internal sealed class DeviceAuthorization
 {
     private static readonly ConcurrentDictionary<string,Lazy<DeviceIdentity>> identities=new();

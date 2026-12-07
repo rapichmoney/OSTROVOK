@@ -3,7 +3,7 @@ using System.Threading;
 using System.Windows.Automation;
 using System.Windows.Automation.Text;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed class ClipboardPasteTarget
 {

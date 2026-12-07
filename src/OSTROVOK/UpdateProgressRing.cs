@@ -1,7 +1,7 @@
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public sealed class UpdateProgressRing : FrameworkElement
 {

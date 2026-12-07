@@ -2,9 +2,9 @@ using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows.Media;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow
 {
@@ -82,7 +82,7 @@ public partial class MainWindow
             string stage = await appUpdates.DownloadAsync(availableRelease, progress);
             string folder = Directory.GetParent(stage)!.FullName;
             string script = Path.Combine(folder, "apply-update.ps1"), plan = Path.Combine(folder, "plan.json");
-            using (var resource = typeof(App).Assembly.GetManifestResourceStream("DesktopIsland.tools.apply-update.ps1")!)
+            using (var resource = typeof(App).Assembly.GetManifestResourceStream("OSTROVOK.tools.apply-update.ps1")!)
             using (var file = File.Create(script)) resource.CopyTo(file);
             using var own = Process.GetCurrentProcess();
             File.WriteAllText(plan, JsonSerializer.Serialize(new { stage, target, pid = own.Id, started = own.StartTime.ToUniversalTime().ToString("O"), version = availableRelease.Version.ToString(), restart = true }));

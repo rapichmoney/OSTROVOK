@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed record ExternalAudioSource(string Provider, string Id, string Sha256)
 {

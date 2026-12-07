@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // Use the Unicode shell interface directly, without Script Host's dispatch layer.
 internal sealed class NativeShellShortcut : YandexLaunchSetup.IShortcut

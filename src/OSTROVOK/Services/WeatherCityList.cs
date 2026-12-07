@@ -1,4 +1,4 @@
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal static class WeatherCityList
 {

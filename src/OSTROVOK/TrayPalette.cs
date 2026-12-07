@@ -1,7 +1,7 @@
 using Forms=System.Windows.Forms;
 using Color=System.Drawing.Color;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed class TrayPalette:Forms.ProfessionalColorTable
 {

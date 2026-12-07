@@ -5,9 +5,9 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class UpdateTests
 {
@@ -39,7 +39,7 @@ internal static class UpdateTests
         try { await updater.DownloadAsync(release with { Digest = "sha256:" + new string('0',64) }, new Progress<int>()); } catch (InvalidDataException) { invalid = true; }
         check("checksum mismatch blocks installation", invalid);
         string helper = Path.Combine(root,"apply-update.ps1");
-        using (var resource = typeof(App).Assembly.GetManifestResourceStream("DesktopIsland.tools.apply-update.ps1")!)
+        using (var resource = typeof(App).Assembly.GetManifestResourceStream("OSTROVOK.tools.apply-update.ps1")!)
         using (var file = File.Create(helper)) resource.CopyTo(file);
         string fixtureRoot = Path.Combine(root,"update-fixture"); Directory.CreateDirectory(fixtureRoot);
         string source = Path.Combine(fixtureRoot,"stage"), target = Path.Combine(fixtureRoot,"installed");

@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http;
 using System.Threading;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class LyricsFallbackTests
 {

@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace DesktopIsland.Services
+namespace OSTROVOK.Services
 {
     // Window-level shell properties are separate from WM_SETICON and package logos.
     internal static class TaskbarIdentity

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal static class DefaultNotificationBrowser
 {

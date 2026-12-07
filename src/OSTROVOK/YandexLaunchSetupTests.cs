@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
-using DesktopIsland.Services;
-using Step = DesktopIsland.Services.YandexLaunchSetup.Step;
+using OSTROVOK.Services;
+using Step = OSTROVOK.Services.YandexLaunchSetup.Step;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class YandexLaunchSetupTests
 {

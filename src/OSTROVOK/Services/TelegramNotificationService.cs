@@ -5,7 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed record TelegramMessage(uint Id, string Title, string Body, DateTimeOffset Created, string SourceId = "telegram", string AppId = "", string AppName = "")
 {

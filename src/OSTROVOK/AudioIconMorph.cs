@@ -2,7 +2,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Path=System.Windows.Shapes.Path;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class AudioIconMorph
 {

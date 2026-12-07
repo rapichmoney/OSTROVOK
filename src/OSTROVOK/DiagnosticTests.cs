@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class DiagnosticTests
 {

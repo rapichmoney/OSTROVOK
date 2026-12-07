@@ -6,7 +6,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // Read the visible YouTube window and its address bar. No browsing history or other tabs.
 internal sealed class YouTubeWindowProbe

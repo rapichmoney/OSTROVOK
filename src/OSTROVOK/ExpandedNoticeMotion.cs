@@ -1,7 +1,7 @@
 using System.Windows.Controls;
 using System.Windows.Media.Animation;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow
 {

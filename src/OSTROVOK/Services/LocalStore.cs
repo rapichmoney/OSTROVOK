@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed class LocalStore
 {

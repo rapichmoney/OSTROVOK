@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal static class KaraokeDrawingTests
 {

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal sealed record YandexClip(string TrackId,string ClipId,string Title,double Duration,Uri Stream);
 
@@ -10,7 +10,7 @@ public sealed partial class YandexLyricsBridge
     private static readonly string clipBootstrap=ReadClipResource("YandexClips.js");
     internal static string ReadClipResource(string name)
     {
-        using var stream=typeof(YandexLyricsBridge).Assembly.GetManifestResourceStream("DesktopIsland.Services."+name)!;
+        using var stream=typeof(YandexLyricsBridge).Assembly.GetManifestResourceStream("OSTROVOK.Services."+name)!;
         using var reader=new StreamReader(stream);return reader.ReadToEnd();
     }
     internal static bool ValidClipStream(Uri uri)=>ClipMediaResource.Allowed(uri)&&uri.AbsolutePath.EndsWith(".m3u8",StringComparison.Ordinal);

@@ -1,4 +1,4 @@
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow
 {
@@ -40,14 +40,14 @@ public partial class MainWindow
         ApplyUsbSnapshot([]); await AwaitShellAsync(); UpdateLayout();
         check("unplugging clears both status icon and stale connection notice", usbConnections.Count == 0 && UsbPhoneStatus.Visibility == Visibility.Collapsed && !deviceNoticeActive && Header.IsVisible, "");
         ApplyVpnSnapshot([]);
-        ApplyVpnSnapshot([new DesktopIsland.Services.VpnConnection("test-vpn","Test tunnel")]);await AwaitShellAsync();UpdateLayout();
+        ApplyVpnSnapshot([new OSTROVOK.Services.VpnConnection("test-vpn","Test tunnel")]);await AwaitShellAsync();UpdateLayout();
         check("VPN connection appears as a compact lock status with its connection name",DeviceNoticeVisible&&deviceNoticeVpn&&CompactCardTitle.Text.Contains("VPN подключён")&&CompactCardTitle.Text.Contains("Test tunnel")&&Height<=CompactHeight+.1&&CompactCardText.Visibility==Visibility.Collapsed,"");
-        DismissDeviceNotice(this,EventArgs.Empty);ApplyVpnSnapshot([new DesktopIsland.Services.VpnConnection("test-vpn","Test tunnel")]);
+        DismissDeviceNotice(this,EventArgs.Empty);ApplyVpnSnapshot([new OSTROVOK.Services.VpnConnection("test-vpn","Test tunnel")]);
         check("a repeated VPN snapshot does not repeat the banner",!deviceNoticeActive,"");
         ApplyVpnSnapshot([]);UpdateLayout();
         check("VPN disconnect restores a matching status banner",DeviceNoticeVisible&&CompactCardTitle.Text.Contains("VPN отключён"),"");
         Capture(Path.Combine(output,"vpn-disconnected.png"));DismissDeviceNotice(this,EventArgs.Empty);
-        ApplyVpnSnapshot([new DesktopIsland.Services.VpnConnection("test-vpn","Test tunnel")]);
+        ApplyVpnSnapshot([new OSTROVOK.Services.VpnConnection("test-vpn","Test tunnel")]);
         SetExpanded(true);await AwaitShellAsync();PauseCompactNotificationTimers();
         check("hover and expanded playback cannot pause the five-second VPN notification",deviceNoticeTimer.IsEnabled,"");
         watch.Restart();while(deviceNoticeActive&&watch.Elapsed<TimeSpan.FromSeconds(6))await Task.Delay(50);

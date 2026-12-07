@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 internal static class WordTimingHistory
 {

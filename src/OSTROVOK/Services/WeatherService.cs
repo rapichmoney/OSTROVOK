@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed record WeatherPoint(string Label, double Temperature, string Description, double? Low = null, int Code = -1)
 {

@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed partial class YandexLyricsBridge
 {
@@ -42,7 +42,7 @@ public sealed partial class YandexLyricsBridge
     private static readonly string bootstrap = ReadBootstrap();
     private static string ReadBootstrap()
     {
-        using var stream = typeof(YandexLyricsBridge).Assembly.GetManifestResourceStream("DesktopIsland.Services.YandexAdapter.js")!;
+        using var stream = typeof(YandexLyricsBridge).Assembly.GetManifestResourceStream("OSTROVOK.Services.YandexAdapter.js")!;
         using var reader = new StreamReader(stream); return reader.ReadToEnd();
     }
     public async Task<LyricsResult?> FindAsync(LyricTrack track, CancellationToken cancellation, string? diagnosticTrackId = null, bool plainOnly = false, bool bypassCache = false)

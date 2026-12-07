@@ -1,7 +1,7 @@
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 // Navigation is provided by separate, labelled buttons. Expose the selected page
 // as a content pane rather than a tab strip whose containers are not displayed.

@@ -4,7 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 // One stable popup for the lyric viewport; pointer pixels never restart it.
 internal sealed class LyricSeekHint : IDisposable

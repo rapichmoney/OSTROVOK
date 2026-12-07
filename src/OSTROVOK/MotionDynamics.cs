@@ -1,6 +1,6 @@
 using System.Windows.Media.Animation;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed record MotionAxis(double Duration, double Delay, IEasingFunction Easing)
 {

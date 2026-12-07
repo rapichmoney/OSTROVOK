@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // Identities remain in memory and are never written to the activity or crash logs.
 internal sealed class UsbIphoneConnections

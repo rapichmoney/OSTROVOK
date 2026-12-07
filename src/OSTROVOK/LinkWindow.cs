@@ -1,6 +1,6 @@
 using System.Windows.Controls;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed class LinkWindow : Window
 {

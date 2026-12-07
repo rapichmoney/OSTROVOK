@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 public sealed record LyricWord(double Seconds, int Start, int Length, double? EndSeconds = null, bool Estimated = false);
 public sealed record LyricLine(double Seconds, string Text, double? EndSeconds = null, LyricWord[]? Words = null);
@@ -29,7 +29,7 @@ public sealed class LyricsService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("DesktopIsland/0.6 (personal-local-build)"); return client;
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("OSTROVOK/1.0"); return client;
     }
     public async Task<LyricsResult> FindAsync(LyricTrack track, CancellationToken cancellation = default, bool force = false)
     {

@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public abstract class Observable : INotifyPropertyChanged
 {
@@ -63,8 +63,8 @@ public sealed class AppSettings
     public double SpringStrength { get; set; } = 60;
     public string HideStyle { get; set; } = "Капля вверх";
     public string WeatherCity { get; set; } = "";
-    public DesktopIsland.Services.WeatherLocation? WeatherLocation { get; set; }
-    public List<DesktopIsland.Services.WeatherLocation> WeatherLocations { get; set; } = [];
+    public OSTROVOK.Services.WeatherLocation? WeatherLocation { get; set; }
+    public List<OSTROVOK.Services.WeatherLocation> WeatherLocations { get; set; } = [];
     public int LastTab { get; set; }
     public string CalendarView { get; set; } = "День";
     public bool LyricsEnabled { get; set; } = true;

@@ -1,4 +1,4 @@
-namespace DesktopIsland.Services;
+namespace OSTROVOK.Services;
 
 // The Windows session supplies a position sample, not a continuously ticking clock.
 public sealed class PlaybackClock

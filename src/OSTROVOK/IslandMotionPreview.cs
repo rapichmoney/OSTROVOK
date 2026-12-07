@@ -1,8 +1,8 @@
-﻿using System.Windows.Input;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 internal sealed class IslandMotionPreview : FrameworkElement,IDisposable
 {

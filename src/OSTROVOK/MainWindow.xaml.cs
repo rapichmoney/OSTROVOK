@@ -8,11 +8,11 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-using DesktopIsland.Services;
+using OSTROVOK.Services;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 
-namespace DesktopIsland;
+namespace OSTROVOK;
 
 public partial class MainWindow : Window
 {
