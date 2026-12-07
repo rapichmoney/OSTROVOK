@@ -28,12 +28,14 @@ public partial class MainWindow
                     if(!sourceButton.IsVisible)incoming=new System.Windows.Point(direction<0?TrackIdentity.ActualWidth-52:52,TrackDetails.TranslatePoint(new System.Windows.Point(),TrackIdentity).Y);
                     if(!(direction<0?PreviousCoverButton:NextCoverButton).IsVisible)outgoing=new System.Windows.Point(direction<0?52:TrackIdentity.ActualWidth-52,incoming.Y);
                     PolishedMotion.SlideTrack(TrackDetails,commit,direction,incoming,outgoing);
-                    RefreshCarouselNeighbors();RollCoverCarousel(direction,previousArtwork,previousTitle,previousArtist,sourceOrigin);
+                    RollCoverCarousel(direction,previousArtwork,previousTitle,previousArtist,sourceOrigin);
                 }
                 else PolishedMotion.SlideTrack(TrackIdentity,commit,direction);
             }
             else if(PolishedMotion.IsTrackSliding(TrackIdentity)||PolishedMotion.IsTrackSliding(TrackDetails))commit();
-            else PolishedMotion.Swap(TrackIdentity,commit,420,6);
+            else if(TrackTitle.Text==media.Title&&TrackArtist.Text==media.Artist)
+                PolishedMotion.Swap(ArtworkViewport,commit,240,0);
+            else PolishedMotion.Swap(TrackDetails,commit,300,0);
         }
         else commit();
         if(newTrack){lastIdentityOwner=identityOwner.Split('/').Last().Split('=').Last();identityNext=identityPrevious="";}

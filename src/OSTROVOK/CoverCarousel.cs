@@ -82,6 +82,12 @@ public partial class MainWindow
         var sourceImage=direction<0?NextCoverImage:PreviousCoverImage;
         var side=sourceOrigin??sourceImage.TranslatePoint(new Point(32,32),TrackIdentity);
         if(sourceOrigin==null&&source.Visibility!=Visibility.Visible)side=new Point(direction<0?TrackIdentity.ActualWidth-52:52,center.Y);
+        if(previousArtwork!=null)
+        {
+            source.Visibility=Visibility.Collapsed;sourceImage.Tag=null;sourceImage.Source=null;
+            if(direction<0)followingCoverUrl="";else previousCoverUrl="";
+            (direction<0?PreviousCoverImage:NextCoverImage).Tag=null;
+        }
         AnimateCover(ArtworkFrame,side.X-center.X,64/Math.Max(1,ArtworkFrame.ActualWidth),1,side.Y-center.Y);
         if(outgoing.Visibility==Visibility.Visible)
         {
