@@ -28,6 +28,11 @@ internal sealed class NativeShellShortcut : YandexLaunchSetup.IShortcut
         get { var buffer = new StringBuilder(32768); link.GetArguments(buffer, buffer.Capacity); return buffer.ToString(); }
         set => link.SetArguments(value);
     }
+    internal string Description
+    {
+        get {var text=new StringBuilder(1024);link.GetDescription(text,text.Capacity);return text.ToString();}
+        set=>link.SetDescription(value);
+    }
     public string WorkingDirectory { set => link.SetWorkingDirectory(YandexLaunchSetup.ShellPath(value)); }
     public string IconLocation
     {

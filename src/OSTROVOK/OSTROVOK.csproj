@@ -9,8 +9,11 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <Version>1.0.80</Version>
+    <Version>1.0.81</Version>
     <Product>OSTROVOK</Product>
+    <AssemblyName>OSTROVOK</AssemblyName>
+    <RootNamespace>DesktopIsland</RootNamespace>
+    <Description>Музыка, тексты песен и уведомления на рабочем столе Windows</Description>
     <Title>OSTROVOK</Title>
     <ApplicationIcon>Assets\Brand\ostrovok.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

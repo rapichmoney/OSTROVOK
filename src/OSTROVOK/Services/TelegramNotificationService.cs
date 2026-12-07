@@ -57,7 +57,7 @@ public sealed class TelegramNotificationService : IDisposable
             var access = requestAccess ? await listener.RequestAccessAsync() : listener.GetAccessStatus();
             if (disposed || revision != generation) return Status;
             if (access != UserNotificationListenerAccessStatus.Allowed)
-                return Status = access == UserNotificationListenerAccessStatus.Denied ? "Доступ запрещён. Разрешите Desktop Island доступ к уведомлениям в параметрах Windows." : "Нужно разрешить доступ к уведомлениям Windows.";
+                return Status = access == UserNotificationListenerAccessStatus.Denied ? "Доступ запрещён. Разрешите OSTROVOK доступ к уведомлениям в параметрах Windows." : "Нужно разрешить доступ к уведомлениям Windows.";
             ReceivedCount = 0; Connected = true;
             if (!subscribed)
             {

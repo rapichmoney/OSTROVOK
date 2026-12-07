@@ -16,7 +16,7 @@ function Copy-UpdateFile([string]$source,[string]$destination) {
     }
 }
 try {
-    if ($stage -eq $target -or !(Test-Path -LiteralPath (Join-Path $stage 'DesktopIsland.exe')) -or !(Test-Path -LiteralPath (Join-Path $target 'DesktopIsland.exe'))) { throw 'Invalid update folders' }
+    if ($stage -eq $target -or !(Test-Path -LiteralPath (Join-Path $stage 'OSTROVOK.exe')) -or (!(Test-Path -LiteralPath (Join-Path $target 'OSTROVOK.exe')) -and !(Test-Path -LiteralPath (Join-Path $target 'DesktopIsland.exe')))) { throw 'Invalid update folders' }
     if ($plan.pid -gt 0) {
         $old = Get-Process -Id $plan.pid -ErrorAction SilentlyContinue
         if ($old -and [Math]::Abs(($old.StartTime.ToUniversalTime() - [DateTime]::Parse($plan.started).ToUniversalTime()).TotalSeconds) -gt 2) { throw 'Application process changed' }
@@ -50,7 +50,7 @@ public static class OstrovokShellRefresh {
         }
     } catch { }
     @{success=$true;version=$plan.version} | ConvertTo-Json | Set-Content -LiteralPath $resultPath -Encoding UTF8
-    if ($plan.restart) { Start-Process -FilePath (Join-Path $target 'DesktopIsland.exe') -ArgumentList '--updated', $plan.version -WindowStyle Hidden }
+    if ($plan.restart) { Start-Process -FilePath (Join-Path $target 'OSTROVOK.exe') -ArgumentList '--updated', $plan.version -WindowStyle Hidden }
 } catch {
     $failure = $_.Exception.Message
     for ($i=$installed.Count-1; $i -ge 0; $i--) {
@@ -58,6 +58,6 @@ public static class OstrovokShellRefresh {
         try { if ($file.existed) { Copy-UpdateFile $file.backup $file.path } else { Remove-Item -LiteralPath $file.path -Force } } catch { }
     }
     @{success=$false;error=$failure} | ConvertTo-Json | Set-Content -LiteralPath $resultPath -Encoding UTF8
-    if ($plan.restart) { Start-Process -FilePath (Join-Path $target 'DesktopIsland.exe') -ArgumentList '--update-failed' -WindowStyle Hidden }
+    if ($plan.restart) { Start-Process -FilePath (Join-Path $target 'OSTROVOK.exe') -ArgumentList '--update-failed' -WindowStyle Hidden }
     exit 1
 }

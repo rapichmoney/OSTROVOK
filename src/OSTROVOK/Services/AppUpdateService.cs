@@ -93,7 +93,7 @@ internal sealed class AppUpdateService
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!); entry.ExtractToFile(destination, false);
             }
         }, token);
-        string exe = Path.Combine(stage, "DesktopIsland.exe");
+        string exe = Path.Combine(stage, "OSTROVOK.exe");
         var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(exe);
         if (new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart) != release.Version) throw new InvalidDataException("Версия EXE не совпадает с релизом");
         return stage;

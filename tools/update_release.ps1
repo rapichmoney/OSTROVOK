@@ -1,14 +1,14 @@
 param([switch]$ConnectTelegram, [ValidateSet('Segoe UI', 'Aminahs Schoolbook Sans Serif Bd')][string]$InterfaceFont, [string]$DiscordApplicationId)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
-$target = [IO.Path]::GetFullPath((Join-Path $projectRoot 'release\DesktopIsland.exe'))
+$target = [IO.Path]::GetFullPath((Join-Path $projectRoot 'release\OSTROVOK.exe'))
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type 'using System; using System.Runtime.InteropServices; public static class IslandReleaseUpdate { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l); }'
 foreach ($appProcess in (Get-Process DesktopIsland -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target })) {
     $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $appProcess.Id)
     $windows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $condition)
-    $window = @($windows | Where-Object { $_.Current.Name -eq 'Desktop Island' }) | Select-Object -First 1
+    $window = @($windows | Where-Object { $_.Current.Name -eq 'OSTROVOK' }) | Select-Object -First 1
     if ($window) { [IslandReleaseUpdate]::PostMessage([IntPtr]$window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
     if (!$appProcess.WaitForExit(8000)) { throw 'Island has not finished saving and closing' }
 }
@@ -19,7 +19,7 @@ if (Test-Path -LiteralPath $target) {
         if (!(Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $target -Destination $backup }
     }
 }
-Copy-Item -LiteralPath (Join-Path $projectRoot 'artifacts\portable\DesktopIsland.exe') -Destination $target -Force
+Copy-Item -LiteralPath (Join-Path $projectRoot 'artifacts\portable\OSTROVOK.exe') -Destination $target -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot 'README.md') -Destination (Join-Path $projectRoot 'release\README.md') -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD-PARTY-NOTICES.md') -Destination (Join-Path $projectRoot 'release\THIRD-PARTY-NOTICES.md') -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot 'Licenses') -Destination (Join-Path $projectRoot 'release') -Recurse -Force

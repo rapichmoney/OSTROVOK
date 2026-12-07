@@ -27,14 +27,14 @@ internal static class UpdateTests
         }
         using var buffer = new MemoryStream();
         using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, true))
-        { var entry = archive.CreateEntry("DesktopIsland.exe"); using var writer = entry.Open(); await using var exe = File.OpenRead(Environment.ProcessPath!); await exe.CopyToAsync(writer); }
+        { var entry = archive.CreateEntry("OSTROVOK.exe"); using var writer = entry.Open(); await using var exe = File.OpenRead(Environment.ProcessPath!); await exe.CopyToAsync(writer); }
         byte[] zip = buffer.ToArray(); string digest = Convert.ToHexString(SHA256.HashData(zip)).ToLowerInvariant();
         var current = AppUpdateService.CurrentVersion; var version = new Version(current.Major, current.Minor, current.Build);
         var release = new AppRelease(version, new Uri("https://example.test/archive"), zip.Length, "sha256:"+digest, new Uri("https://example.test/checksum"));
         using var client = new HttpClient(new Fixture(zip, digest, version));
         var updater = new AppUpdateService(client);
         string stage = await updater.DownloadAsync(release, new Progress<int>());
-        check("verified archive extracts expected application version", File.Exists(Path.Combine(stage,"DesktopIsland.exe")));
+        check("verified archive extracts expected application version", File.Exists(Path.Combine(stage,"OSTROVOK.exe")));
         bool invalid = false;
         try { await updater.DownloadAsync(release with { Digest = "sha256:" + new string('0',64) }, new Progress<int>()); } catch (InvalidDataException) { invalid = true; }
         check("checksum mismatch blocks installation", invalid);
@@ -44,8 +44,8 @@ internal static class UpdateTests
         string fixtureRoot = Path.Combine(root,"update-fixture"); Directory.CreateDirectory(fixtureRoot);
         string source = Path.Combine(fixtureRoot,"stage"), target = Path.Combine(fixtureRoot,"installed");
         Directory.CreateDirectory(source); Directory.CreateDirectory(target);
-        File.WriteAllText(Path.Combine(source,"DesktopIsland.exe"),"new binary fixture");
-        File.WriteAllText(Path.Combine(target,"DesktopIsland.exe"),"old binary fixture");
+        File.WriteAllText(Path.Combine(source,"OSTROVOK.exe"),"new binary fixture");
+        File.WriteAllText(Path.Combine(target,"OSTROVOK.exe"),"old binary fixture");
         File.WriteAllText(Path.Combine(target,"settings.json"),"user settings fixture");
         string plan = Path.Combine(fixtureRoot,"plan.json");
         File.WriteAllText(plan,JsonSerializer.Serialize(new { stage=source,target,pid=0,started=DateTime.UtcNow.ToString("O"),version="99.1.2",restart=false }));
@@ -54,21 +54,21 @@ internal static class UpdateTests
         using (var process = Process.Start(start)!)
         {
             if (!process.WaitForExit(15000)) { process.Kill(); throw new TimeoutException("Update fixture timed out"); }
-            check("update helper installs without launching fixture binaries",process.ExitCode==0 && File.ReadAllText(Path.Combine(target,"DesktopIsland.exe"))=="new binary fixture");
+            check("update helper installs without launching fixture binaries",process.ExitCode==0 && File.ReadAllText(Path.Combine(target,"OSTROVOK.exe"))=="new binary fixture");
         }
-        check("update keeps user files and backup",File.ReadAllText(Path.Combine(target,"settings.json"))=="user settings fixture" && File.ReadAllText(Path.Combine(fixtureRoot,"backup","DesktopIsland.exe"))=="old binary fixture");
+        check("update keeps user files and backup",File.ReadAllText(Path.Combine(target,"settings.json"))=="user settings fixture" && File.ReadAllText(Path.Combine(fixtureRoot,"backup","OSTROVOK.exe"))=="old binary fixture");
         // A locked destination must fail without stopping or killing its owner.
-        using (var locked=File.Open(Path.Combine(target,"DesktopIsland.exe"),FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+        using (var locked=File.Open(Path.Combine(target,"OSTROVOK.exe"),FileMode.Open,FileAccess.ReadWrite,FileShare.None))
         using (var process=Process.Start(start)!)
         { if(!process.WaitForExit(15000)){process.Kill();throw new TimeoutException();} check("locked installation reports failure",process.ExitCode!=0); }
-        check("failed replacement keeps the previous working file",File.ReadAllText(Path.Combine(target,"DesktopIsland.exe"))=="new binary fixture");
-        File.WriteAllText(Path.Combine(source,"DesktopIsland.exe"),"next binary fixture");
+        check("failed replacement keeps the previous working file",File.ReadAllText(Path.Combine(target,"OSTROVOK.exe"))=="new binary fixture");
+        File.WriteAllText(Path.Combine(source,"OSTROVOK.exe"),"next binary fixture");
         File.WriteAllText(Path.Combine(source,"zz-locked.txt"),"new secondary fixture");
         File.WriteAllText(Path.Combine(target,"zz-locked.txt"),"old secondary fixture");
         using (var locked=File.Open(Path.Combine(target,"zz-locked.txt"),FileMode.Open,FileAccess.ReadWrite,FileShare.None))
         using (var process=Process.Start(start)!)
         { if(!process.WaitForExit(15000)){process.Kill();throw new TimeoutException();} check("partial update reports failure",process.ExitCode!=0); }
-        check("partial update rolls back replaced application",File.ReadAllText(Path.Combine(target,"DesktopIsland.exe"))=="new binary fixture");
+        check("partial update rolls back replaced application",File.ReadAllText(Path.Combine(target,"OSTROVOK.exe"))=="new binary fixture");
     }
     private sealed class Fixture(byte[] zip,string digest,Version version):HttpMessageHandler
     {

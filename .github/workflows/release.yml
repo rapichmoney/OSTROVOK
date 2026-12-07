@@ -5,7 +5,7 @@ on:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['src/OSTROVOK/DesktopIsland.csproj', '.github/workflows/release.yml']
+    paths: ['src/OSTROVOK/OSTROVOK.csproj', '.github/workflows/release.yml']
 
 concurrency:
   group: public-release
@@ -46,7 +46,7 @@ jobs:
         run: |
           $reportPath = Join-Path $env:RUNNER_TEMP 'core-report.json'
           $deviceFixture = Join-Path $env:RUNNER_TEMP 'device-auth-fixture.json'
-          $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
+          $exe = Join-Path $PWD 'artifacts/portable/OSTROVOK.exe'
           $process = Start-Process -FilePath $exe -ArgumentList "--self-test --allow-missing-audio --report `"$reportPath`" --device-auth-fixture `"$deviceFixture`"" -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'Self-test timed out' }
           if (Test-Path -LiteralPath $reportPath) {
@@ -73,7 +73,7 @@ jobs:
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'ui-verification'
-          $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
+          $exe = Join-Path $PWD 'artifacts/portable/OSTROVOK.exe'
           $process = Start-Process -FilePath $exe -ArgumentList "--verify-ui --output `"$output`"" -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(180000)) { $process.Kill(); throw 'UI checks timed out' }
           $report = Get-Content -LiteralPath (Join-Path $output 'ui-report.json') -Raw | ConvertFrom-Json
@@ -86,7 +86,7 @@ jobs:
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'motion-verification'
-          $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
+          $exe = Join-Path $PWD 'artifacts/portable/OSTROVOK.exe'
           $process = Start-Process -FilePath $exe -ArgumentList "--verify-motion --output `"$output`"" -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(90000)) { $process.Kill(); throw 'Motion checks timed out' }
           $report = Get-Content -LiteralPath (Join-Path $output 'motion-report.json') -Raw | ConvertFrom-Json
@@ -102,7 +102,7 @@ jobs:
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'preview-verification'
-          $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
+          $exe = Join-Path $PWD 'artifacts/portable/OSTROVOK.exe'
           $process = Start-Process -FilePath $exe -ArgumentList "--verify-ui --verify-preview --output `"$output`"" -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Preview checks timed out' }
           $report = Get-Content -LiteralPath (Join-Path $output 'preview-report.json') -Raw | ConvertFrom-Json
@@ -115,7 +115,7 @@ jobs:
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'welcome-verification'
-          $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
+          $exe = Join-Path $PWD 'artifacts/portable/OSTROVOK.exe'
           $process = Start-Process -FilePath $exe -ArgumentList "--verify-welcome --output `"$output`"" -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'Welcome checks timed out' }
           $report = Get-Content -LiteralPath (Join-Path $output 'welcome-report.json') -Raw | ConvertFrom-Json
@@ -128,7 +128,7 @@ jobs:
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'track-transition'
-          $exe = Join-Path $PWD 'artifacts/portable/DesktopIsland.exe'
+          $exe = Join-Path $PWD 'artifacts/portable/OSTROVOK.exe'
           $process = Start-Process $exe -ArgumentList "--verify-ui --record-track-transition --output `"$output`"" -WindowStyle Hidden -PassThru
           if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Transition recording timed out' }
           if ($process.ExitCode -ne 0) { throw 'Transition frame checks failed' }
@@ -158,7 +158,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [xml]$project = Get-Content src/OSTROVOK/DesktopIsland.csproj
+          [xml]$project = Get-Content src/OSTROVOK/OSTROVOK.csproj
           $version = $project.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           $tag = "v$version"
           $archive = Get-Item "artifacts/OSTROVOK-$version-win-x64.zip"
@@ -168,7 +168,8 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw 'This version already has a release. Bump the version before publishing again.' }
           $previous = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName 2>$null
           if ($LASTEXITCODE -ne 0) { $previous = $null }
-          gh release create $tag $archive.FullName ($archive.FullName + '.sha256') --repo $env:GITHUB_REPOSITORY --title 'OSTROVOK' --notes-file RELEASE_NOTES.md --target $env:GITHUB_SHA --latest
+          ./tools/release_notes.ps1 -OutputFile "$env:RUNNER_TEMP/release-notes.md"
+          gh release create $tag $archive.FullName ($archive.FullName + '.sha256') --repo $env:GITHUB_REPOSITORY --title 'OSTROVOK' --notes-file "$env:RUNNER_TEMP/release-notes.md" --target $env:GITHUB_SHA --latest
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
           if ($previous -and $previous -ne $tag) {
             $previousVersion = $previous.Trim() -replace '^v', ''

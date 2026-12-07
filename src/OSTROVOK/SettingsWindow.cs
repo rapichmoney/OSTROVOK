@@ -33,7 +33,7 @@ internal sealed partial class SettingsWindow : Window
         Icon = MainWindow.BrandIcon;
         nativeBrand = new WindowBrand(this);
         preview = new IslandMotionPreview(island);
-        Title = "Настройки Desktop Island"; Width = 860; Height = 680; MinWidth = 720; MinHeight = 520;
+        Title = "Настройки OSTROVOK"; Width = 860; Height = 680; MinWidth = 720; MinHeight = 520;
         var work = Services.WindowInterop.WorkArea(new System.Windows.Interop.WindowInteropHelper(island).Handle);
         Width = Math.Min(Width, work.Width); Height = Math.Min(Height, work.Height); MinWidth = Math.Min(MinWidth, work.Width); MinHeight = Math.Min(MinHeight, work.Height);
         WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = new SolidColorBrush(Color.FromRgb(20, 22, 25));
@@ -51,7 +51,7 @@ internal sealed partial class SettingsWindow : Window
         var root = new Grid(); root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) }); root.ColumnDefinitions.Add(new ColumnDefinition());
         sidebar = new DockPanel { Margin = new Thickness(0, 0, 1, 0) };
         var brand = new StackPanel { Margin = new Thickness(20, 24, 10, 24) };
-        brand.Children.Add(new TextBlock { Text = "Desktop Island", FontSize = 19, FontWeight = FontWeights.SemiBold });
+        brand.Children.Add(new TextBlock { Text = "OSTROVOK", FontSize = 19, FontWeight = FontWeights.SemiBold });
         brand.Children.Add(new TextBlock { Text = "Настройки · " + typeof(App).Assembly.GetName().Version!.ToString(3), Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 4, 0, 0) });
         ((TextBlock)brand.Children[1]).SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         DockPanel.SetDock(brand, Dock.Top); sidebar.Children.Add(brand);

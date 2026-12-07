@@ -180,7 +180,7 @@ public partial class MainWindow
             files.Add(new ShelfItem { Path = "https://example.com/reference" }); SaveShelfReferences();
             Check("shelf persists links separately from legacy file list", store.Load("links.json", () => Array.Empty<string>()).Single() == "https://example.com/reference" && store.Load("files.json", () => Array.Empty<string>()).Length == 0);
             OpenPreferences(1); await Task.Delay(300);
-            Check("settings open in their own window", preferences?.IsVisible == true && preferences.Title == "Настройки Desktop Island");
+            Check("settings open in their own window", preferences?.IsVisible == true && preferences.Title == "Настройки OSTROVOK");
             if (preferences?.Content is FrameworkElement settingsVisual)
             {
                 CaptureVisual(settingsVisual, Path.Combine(output, "settings-window.png"));

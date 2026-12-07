@@ -26,6 +26,7 @@ internal static class SelfTests
             Motion.Reduced=savedMotion;
             Check("queue navigation slides left and right while unrelated selections leave upward",MainWindow.TrackSlideDirection("next","previous","next")==-1&&MainWindow.TrackSlideDirection("next","previous","previous")==1&&MainWindow.TrackSlideDirection("next","previous","manual")==0);
             var store = new LocalStore(root);
+            ShellInstallationTests.Run(root,Check);
             Check("lyric integrity fingerprints ignore spacing and punctuation",LyricsIntegrity.Fingerprint("One, two!")==LyricsIntegrity.Fingerprint("one\ntwo")&&LyricsIntegrity.Accepted(new LyricsResult("fixture",[new(0,"A corrected edition")])));
             NotificationTests.Run(Check);
             ClipTests.Run(Check);
@@ -432,7 +433,7 @@ internal static class SelfTests
             Check("native end timestamps clear highlight during silence", LyricsService.LineAt(nativeGaps, 1.5) == 0 && LyricsService.LineAt(nativeGaps, 2) == -1 && LyricsService.LineAt(nativeGaps, 3) == -1 && LyricsService.LineAt(nativeGaps, 4.5) == 1 && LyricsService.LineAt(nativeGaps, 5) == -1);
             await LyricsFallbackTests.RunAsync(Check);
             Check("Telegram filter accepts native Telegram identifiers", TelegramNotificationService.IsTelegram("TelegramDesktop.TDesktop", "Telegram") && TelegramNotificationService.IsTelegram("Win32.SomeId", "Telegram Desktop"));
-            Check("Telegram filter excludes other applications", !TelegramNotificationService.IsTelegram("DesktopIsland.Desktop", "Desktop Island") && !TelegramNotificationService.IsTelegram("Microsoft.Outlook", "Outlook"));
+            Check("Telegram filter excludes other applications", !TelegramNotificationService.IsTelegram("DesktopIsland.Desktop", "OSTROVOK") && !TelegramNotificationService.IsTelegram("Microsoft.Outlook", "Outlook"));
             if (args.Contains("--notifications-live"))
             {
                 Check("Windows notification package identity available", TelegramNotificationService.HasIdentity);

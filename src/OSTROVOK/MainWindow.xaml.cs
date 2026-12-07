@@ -89,7 +89,7 @@ public partial class MainWindow : Window
         if (!IsolatedMode)
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-            Autostart.IsChecked = key?.GetValue("DesktopIsland") is string;
+            Autostart.IsChecked = key?.GetValue("OSTROVOK") is string || key?.GetValue("DesktopIsland") is string;
         }
         ready = true;
         media.Updated += UpdateMedia;
@@ -599,7 +599,8 @@ public partial class MainWindow : Window
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (Autostart.IsChecked == true) key.SetValue("DesktopIsland", "\"" + Environment.ProcessPath + "\""); else key.DeleteValue("DesktopIsland", false);
+            if (Autostart.IsChecked == true) key.SetValue("OSTROVOK", "\"" + Environment.ProcessPath + "\""); else key.DeleteValue("OSTROVOK", false);
+            key.DeleteValue("DesktopIsland", false);
             settings.StartWithWindows = Autostart.IsChecked == true; SaveSettings();
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException) { Autostart.IsChecked = false; Status.Text = "Не удалось изменить автозапуск: " + ex.Message; }
