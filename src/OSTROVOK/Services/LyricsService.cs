@@ -58,7 +58,7 @@ public sealed class LyricsService
         return result;
     }
     internal static LyricsResult ForRecording(LyricTrack track, LyricsResult result) => track.AudioSource != null && result.Synced
-        ? result with { Status = "UNCENSORED · текст без таймкодов", Lines = [], PlainText = string.IsNullOrWhiteSpace(result.PlainText) ? string.Join("\n", result.Lines.Select(line => line.Text)) : result.PlainText }
+        ? result with { Status = "НЕЗАПРЕЩАЙ · текст без таймкодов", Lines = [], PlainText = string.IsNullOrWhiteSpace(result.PlainText) ? string.Join("\n", result.Lines.Select(line => line.Text)) : result.PlainText }
         : result;
     private async Task<LyricsResult?> FindPrimaryAsync(LyricTrack track, CancellationToken cancellation)
     {

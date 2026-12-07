@@ -4,9 +4,9 @@ dotnet publish "$PSScriptRoot\src\OSTROVOK\OSTROVOK.csproj" -c Release -r win-x6
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 # Keep one compatibility entry point for updaters released before the rename.
 Copy-Item -LiteralPath "$OutputFolder\OSTROVOK.exe" -Destination "$OutputFolder\DesktopIsland.exe" -Force
-Copy-Item -LiteralPath "$PSScriptRoot\README.md" -Destination $OutputFolder
+Copy-Item -LiteralPath "$PSScriptRoot\README.rst" -Destination $OutputFolder
 Copy-Item -LiteralPath "$PSScriptRoot\LICENSE" -Destination $OutputFolder
-Copy-Item -LiteralPath "$PSScriptRoot\THIRD-PARTY-NOTICES.md" -Destination $OutputFolder
+Copy-Item -LiteralPath "$PSScriptRoot\THIRD-PARTY-NOTICES.txt" -Destination $OutputFolder
 Copy-Item -LiteralPath "$PSScriptRoot\Licenses" -Destination $OutputFolder -Recurse -Force
 New-Item -ItemType Directory -Path "$OutputFolder\tools" -Force | Out-Null
 Copy-Item -LiteralPath "$PSScriptRoot\tools\repair_yandex_connection.ps1" -Destination "$OutputFolder\tools\repair_yandex_connection.ps1" -Force

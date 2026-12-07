@@ -20,8 +20,8 @@ if (Test-Path -LiteralPath $target) {
     }
 }
 Copy-Item -LiteralPath (Join-Path $projectRoot 'artifacts\portable\OSTROVOK.exe') -Destination $target -Force
-Copy-Item -LiteralPath (Join-Path $projectRoot 'README.md') -Destination (Join-Path $projectRoot 'release\README.md') -Force
-Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD-PARTY-NOTICES.md') -Destination (Join-Path $projectRoot 'release\THIRD-PARTY-NOTICES.md') -Force
+Copy-Item -LiteralPath (Join-Path $projectRoot 'README.rst') -Destination (Join-Path $projectRoot 'release\README.rst') -Force
+Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD-PARTY-NOTICES.txt') -Destination (Join-Path $projectRoot 'release\THIRD-PARTY-NOTICES.txt') -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot 'Licenses') -Destination (Join-Path $projectRoot 'release') -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot 'src\OSTROVOK\Assets\Fonts\OFL-Aminahs.txt') -Destination (Join-Path $projectRoot 'release\OFL-Aminahs.txt') -Force
 New-Item -ItemType Directory -Path (Join-Path $projectRoot 'release\tools') -Force | Out-Null
