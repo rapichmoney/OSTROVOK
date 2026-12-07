@@ -34,7 +34,7 @@ jobs:
           Copy-Item LICENSE* ../native-package/
           git rev-parse HEAD | Set-Content ../native-package/upstream-commit.txt
           Get-FileHash ../native-package/tinyasr.dll | Format-List | Out-File ../native-package/SHA256.txt
-          git archive --format=zip --output=../native-package/corresponding-source.zip HEAD src include Cargo.toml Cargo.lock README.md LICENSE
+          git archive --format=zip --output=../native-package/corresponding-source.zip HEAD src include Cargo.toml README.md LICENSE
       - uses: actions/upload-artifact@v4
         with:
           name: tinyasr-windows-experimental

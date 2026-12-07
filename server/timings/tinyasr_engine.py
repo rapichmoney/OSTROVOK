@@ -34,6 +34,9 @@ class TinyAsr:
             self.handle = None
 
     def align(self, samples, lines, offset, language):
+        return match_lines(lines, self.transcribe(samples, language), offset)
+
+    def transcribe(self, samples, language):
         if language not in ('ru', 'en', 'uk') or len(samples) > 30 * 16000:
             return []
         import numpy as np
@@ -53,7 +56,7 @@ class TinyAsr:
                 words.extend(batch)
         finally:
             self.api.tinyasr_file_free(session)
-        return match_lines(lines, words, offset)
+        return words
 
 
 def match_lines(lines, words, offset):
