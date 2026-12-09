@@ -189,6 +189,10 @@ jobs:
           ./tools/release_notes.ps1 -OutputFile "$env:RUNNER_TEMP/release-notes.md"
           gh release create $tag $archive.FullName ($archive.FullName + '.sha256') --repo $env:GITHUB_REPOSITORY --title 'OSTROVOK' --notes-file "$env:RUNNER_TEMP/release-notes.md" --target $env:GITHUB_SHA --latest
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+          gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$tag" > "$env:RUNNER_TEMP/update.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Release metadata fetch failed' }
+          gh release upload $tag "$env:RUNNER_TEMP/update.json" --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw 'Fallback update metadata publication failed' }
           if ($previous -and $previous -ne $tag) {
             $previousVersion = $previous.Trim() -replace '^v', ''
             gh release edit $previous.Trim() --repo $env:GITHUB_REPOSITORY --title "OSTROVOK $previousVersion"

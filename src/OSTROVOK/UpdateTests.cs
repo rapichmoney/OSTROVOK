@@ -20,6 +20,23 @@ internal static class UpdateTests
         check("update rejects assets from a different repository", AppUpdateService.ParseRelease(foreign.RootElement, new Version(1,0,0)) == null);
         using var preview = JsonDocument.Parse(json.RootElement.GetRawText().Replace("\"prerelease\":false", "\"prerelease\":true"));
         check("automatic updates exclude prereleases", AppUpdateService.ParseRelease(preview.RootElement, new Version(1,0,0)) == null);
+        using(var fallbackHandler=new ReleaseFixture(json.RootElement.GetRawText()))
+        using(var fallbackHttp=new HttpClient(fallbackHandler))
+        {
+            var fallbackRelease=await new AppUpdateService(fallbackHttp).CheckAsync();
+            check("GitHub API quota does not prevent update discovery",fallbackRelease?.Version==new Version(99,1,2)&&fallbackHandler.Paths.Count==2&&fallbackHandler.Paths[1].EndsWith("/releases/latest/download/update.json"));
+        }
+        using(var forgedHandler=new ReleaseFixture(foreign.RootElement.GetRawText()))
+        using(var forgedHttp=new HttpClient(forgedHandler))
+            check("fallback metadata retains repository download validation",await new AppUpdateService(forgedHttp).CheckAsync()==null);
+        using(var cancellation=new System.Threading.CancellationTokenSource())
+        using(var canceledHandler=new ReleaseFixture(json.RootElement.GetRawText()))
+        using(var canceledHttp=new HttpClient(canceledHandler))
+        {
+            cancellation.Cancel();bool canceled=false;
+            try{await new AppUpdateService(canceledHttp).CheckAsync(cancellation.Token);}catch(OperationCanceledException){canceled=true;}
+            check("canceled checks do not start a fallback request",canceled&&canceledHandler.Paths.Count==0);
+        }
         foreach (string path in new[] { "../outside.txt", @"..\outside.txt", @"C:\outside.txt", "file:stream" })
         {
             bool rejected = false; try { AppUpdateService.SafeEntry(root, path); } catch (InvalidDataException) { rejected = true; }
@@ -74,5 +91,14 @@ internal static class UpdateTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,System.Threading.CancellationToken token)
             => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content=request.RequestUri!.AbsolutePath.Contains("checksum") ? new StringContent(digest+"  OSTROVOK-"+version+"-win-x64.zip\n",Encoding.UTF8) : new ByteArrayContent(zip) });
+    }
+    private sealed class ReleaseFixture(string payload):HttpMessageHandler
+    {
+        internal readonly List<string> Paths=[];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,System.Threading.CancellationToken token)
+        {
+            Paths.Add(request.RequestUri!.AbsoluteUri);
+            return Task.FromResult(new HttpResponseMessage(request.RequestUri.Host=="api.github.com"?HttpStatusCode.Forbidden:HttpStatusCode.OK){Content=new StringContent(payload)});
+        }
     }
 }

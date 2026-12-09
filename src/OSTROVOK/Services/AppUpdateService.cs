@@ -42,11 +42,23 @@ internal sealed class AppUpdateService
     }
     internal async Task<AppRelease?> CheckAsync(CancellationToken cancellation = default)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation); deadline.CancelAfter(TimeSpan.FromSeconds(20));
-        using var response = await http.GetAsync("https://api.github.com/repos/rapichmoney/OSTROVOK/releases/latest", deadline.Token);
-        response.EnsureSuccessStatusCode();
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(deadline.Token));
-        return ParseRelease(json.RootElement, CurrentVersion);
+        string[] sources=["https://api.github.com/repos/rapichmoney/OSTROVOK/releases/latest",
+            "https://github.com/rapichmoney/OSTROVOK/releases/latest/download/update.json"];
+        for(int i=0;i<sources.Length;i++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);deadline.CancelAfter(TimeSpan.FromSeconds(12));
+            try
+            {
+                using var response=await http.GetAsync(sources[i],deadline.Token);
+                response.EnsureSuccessStatusCode();
+                using var json=JsonDocument.Parse(await response.Content.ReadAsStringAsync(deadline.Token));
+                return ParseRelease(json.RootElement,CurrentVersion);
+            }
+            catch(Exception ex) when(i==0&&!cancellation.IsCancellationRequested&&ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException or KeyNotFoundException)
+            { /* Published release metadata is independent of anonymous API quota. */ }
+        }
+        throw new HttpRequestException("Источники обновлений недоступны");
     }
     internal static string SafeEntry(string root, string relative)
     {
