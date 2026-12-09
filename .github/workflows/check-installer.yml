@@ -1,0 +1,17 @@
+name: Check installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/install-files.ps1', 'tools/verify_install_lock.ps1', '.github/workflows/check-installer.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check installer replacement and rollback
+        shell: powershell
+        run: ./tools/verify_install_lock.ps1

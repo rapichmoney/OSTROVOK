@@ -23,7 +23,7 @@ try{
  $process=Start-InstallTest
  Start-Sleep -Milliseconds 1800
  $lock.Dispose();$lock=$null
- if(!$process.WaitForExit(30000)-or $process.ExitCode -ne 0){throw 'Installer did not recover temporary executable lock'}
+ if(!$process.WaitForExit(30000)-or $process.ExitCode -ne 0){Get-ChildItem $root -Filter '*.err'|ForEach-Object{Get-Content $_.FullName};throw 'Installer did not recover temporary executable lock'}
  if((Get-Content (Join-Path $target 'OSTROVOK.exe') -Raw).Trim() -ne 'new executable'){throw 'Executable not replaced'}
  if((Get-Content (Join-Path $target 'settings.json') -Raw).Trim() -ne 'preserved settings'){throw 'User settings changed'}
  Set-Content (Join-Path $target 'OSTROVOK.exe') 'old executable'
