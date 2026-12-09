@@ -31,6 +31,10 @@ async function browser(...args){
  const result=await exec(binary,quoted,{timeout:45000,shell:process.platform==='win32'});
  return result.stdout.trim();
 }
+function parseBox(text){
+ const box=Object.fromEntries([...text.matchAll(/(x|y|width|height):\s*(-?\d+(?:\.\d+)?)/g)].map(match=>[match[1],Number(match[2])]));
+ assert.ok(Number.isFinite(box.x)&&Number.isFinite(box.width),'Missing browser geometry');return box;
+}
 try{
  await browser('open',`http://127.0.0.1:${server.address().port}/`);
  await new Promise(r=>setTimeout(r,1400));
@@ -42,7 +46,7 @@ try{
  await browser('click','#play');await new Promise(r=>setTimeout(r,400));assert.equal(playing,true);
  await browser('click','#play');await new Promise(r=>setTimeout(r,1000));assert.equal(playing,false);
  await browser('screenshot',path.join(out,'full.png'));
- const box=JSON.parse(await browser('get','box','main'));
+ const box=parseBox(await browser('get','box','main'));
  assert.ok(box.width<=441&&box.x>=0);
  await browser('click','#mode');assert.match(await browser('get','attr','body','class'),/compact/);
  await browser('screenshot',path.join(out,'compact.png'));
@@ -50,7 +54,7 @@ try{
  assert.equal(await browser('get','count','#title img'),'0');assert.match(await browser('get','text','#title'),/onerror=alert/);
  position=4.5;await new Promise(r=>setTimeout(r,1200));assert.equal(await browser('get','count','mark'),'0');
  await browser('click','#mode');await browser('set','viewport','320','600');await browser('screenshot',path.join(out,'narrow.png'));
- const narrow=JSON.parse(await browser('get','box','main'));assert.ok(narrow.x>=0&&narrow.width<=320);
+ const narrow=parseBox(await browser('get','box','main'));assert.ok(narrow.x>=0&&narrow.width<=320);
  assert.ok(commandCount>=2);
  console.log('Browser passed: live rendering, word highlight, pause/resume, compact layout, lyric gaps and literal untrusted text.');
 }finally{await browser('close').catch(()=>{});server.closeAllConnections();server.close();}
