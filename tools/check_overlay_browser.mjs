@@ -54,7 +54,10 @@ try{
  title='<img src=x onerror=alert(1)> & text';revision++;await new Promise(r=>setTimeout(r,1200));
  assert.equal(await browser('get','count','#title img'),'0');assert.match(await browser('get','text','#title'),/onerror=alert/);
  position=4.5;await new Promise(r=>setTimeout(r,1200));assert.equal(await browser('get','count','mark'),'0');
- await browser('click','#mode');await browser('set','viewport','320','600');await browser('screenshot',path.join(out,'narrow.png'));
+ title='Проверка локального плеера';position=2.2;revision++;await new Promise(r=>setTimeout(r,800));
+ await browser('click','#compactCard');assert.doesNotMatch(await browser('get','attr','body','class'),/compact/);
+ await browser('set','viewport','320','600');assert.doesNotMatch(await browser('get','attr','body','class'),/compact/);
+ await browser('screenshot',path.join(out,'narrow.png'));
  const narrow=parseBox(await browser('get','box','main'));assert.ok(narrow.x>=0&&narrow.width<=320);
  assert.ok(commandCount>=2);
  console.log('Browser passed: live rendering, word highlight, pause/resume, compact layout, lyric gaps and literal untrusted text.');

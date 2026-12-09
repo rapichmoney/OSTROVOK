@@ -1,0 +1,31 @@
+name: Check browser overlay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/check_overlay_browser.mjs', '.github/workflows/check-browser-overlay.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check browser geometry and rendering
+        shell: pwsh
+        run: |
+          npm install -g agent-browser@0.27.0
+          if ($LASTEXITCODE) { throw 'Browser tool installation failed' }
+          agent-browser install
+          if ($LASTEXITCODE) { throw 'Chromium installation failed' }
+          node tools/check_overlay_browser.mjs
+          if ($LASTEXITCODE) { throw 'Browser check failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-overlay
+          path: ${{ runner.temp }}/browser-overlay
