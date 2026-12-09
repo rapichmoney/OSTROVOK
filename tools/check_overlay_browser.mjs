@@ -30,8 +30,11 @@ async function browser(...args){
 try{
  await browser('open',`http://127.0.0.1:${server.address().port}/`);
  await new Promise(r=>setTimeout(r,1400));
+ assert.match(await browser('get','attr','body','class'),/compact/);
+ await browser('screenshot',path.join(out,'compact-initial.png'));
+ await browser('click','#compactCard');
  assert.match(await browser('get','text','#title'),/Проверка локального плеера/);
- assert.match(await browser('get','text','mark'),/Слова/);
+ assert.match(await browser('get','text','#lyrics mark'),/Слова/);
  await browser('click','#play');await new Promise(r=>setTimeout(r,400));assert.equal(playing,true);
  await browser('click','#play');await new Promise(r=>setTimeout(r,1000));assert.equal(playing,false);
  await browser('screenshot',path.join(out,'full.png'));

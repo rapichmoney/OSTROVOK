@@ -75,7 +75,7 @@ internal sealed class BrowserOverlayServer(Func<string,Task<OverlayResponse>> re
                 if(first[0]=="GET")
                 {
                     if(headers.TryGetValue("Sec-Fetch-Site",out var site)&&site is "cross-site")response=new([],Status:403);
-                    else if(path is "/" or "/overlay.js" or "/api/state" or "/api/lyrics" or "/artwork") response=await read(path).WaitAsync(token);
+                    else if(path is "/" or "/overlay.js" or "/font.ttf" or "/api/state" or "/api/lyrics" or "/artwork") response=await read(path).WaitAsync(token);
                     else response=new([],Status:404);
                 }
                 else if(first[0]=="POST"&&path=="/api/control")
@@ -95,7 +95,7 @@ internal sealed class BrowserOverlayServer(Func<string,Task<OverlayResponse>> re
                             using var json=JsonDocument.Parse(body);var root=json.RootElement;
                             string command=root.GetProperty("command").GetString()??"",owner=root.GetProperty("owner").GetString()??"";
                             double value=root.TryGetProperty("value",out var number)?number.GetDouble():0;
-                            if(command is not ("toggle" or "next" or "previous" or "seek")||!double.IsFinite(value)||owner.Length>2000)response=new([],Status:400);
+                            if(command is not ("toggle" or "next" or "previous" or "seek" or "volume" or "like" or "dislike")||!double.IsFinite(value)||owner.Length>2000)response=new([],Status:400);
                             else response=new([],Status:await control(new(command,value,owner))?204:409);
                         }
                         finally{commands.Release();}

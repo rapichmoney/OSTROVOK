@@ -22,6 +22,7 @@
 
   <ItemGroup><EmbeddedResource Include="Services\YandexAdapter.js" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="Services\BrowserOverlay.html" /><EmbeddedResource Include="Services\BrowserOverlay.js" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Assets\Fonts\AminahsSchoolbookSansSerif-Bold.ttf" LogicalName="OSTROVOK.Services.OverlayFont.ttf" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="Services\YandexClips.js" /><EmbeddedResource Include="Services\ClipPlayer.html" /><EmbeddedResource Include="Services\hls.min.js" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="Services\YouTubeControls.js" /><EmbeddedResource Include="..\..\tools\apply-update.ps1" Link="tools\apply-update.ps1" /></ItemGroup>
   <ItemGroup>
