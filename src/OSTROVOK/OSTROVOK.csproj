@@ -9,7 +9,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <Version>1.0.83</Version>
+    <Version>1.0.84</Version>
     <Product>OSTROVOK</Product>
     <AssemblyName>OSTROVOK</AssemblyName>
     <RootNamespace>OSTROVOK</RootNamespace>
@@ -21,6 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup><EmbeddedResource Include="Services\YandexAdapter.js" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Services\BrowserOverlay.html" /><EmbeddedResource Include="Services\BrowserOverlay.js" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="Services\YandexClips.js" /><EmbeddedResource Include="Services\ClipPlayer.html" /><EmbeddedResource Include="Services\hls.min.js" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="Services\YouTubeControls.js" /><EmbeddedResource Include="..\..\tools\apply-update.ps1" Link="tools\apply-update.ps1" /></ItemGroup>
   <ItemGroup>

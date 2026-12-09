@@ -175,6 +175,7 @@ public partial class MainWindow : Window
         await media.InitializeAsync(); UpdateMedia();
         await audio.RefreshDeviceNameAsync(); AudioDeviceText.Text = audio.DeviceName;
         _ = LoadWeatherAsync();
+        ConfigureBrowserOverlay();
         await AutoConnectAsync(false);
         if (Environment.GetCommandLineArgs().Contains("--updated"))
         {
@@ -641,7 +642,7 @@ public partial class MainWindow : Window
         }
         SetClipFullscreen(false);
         FinishClipLayoutMotion();
-        closing = true;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
+        closing = true;browserOverlay?.Dispose();browserOverlay=null;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
         StopDeviceNotices();
         StopShellMotion(true);
         StopLyrics();

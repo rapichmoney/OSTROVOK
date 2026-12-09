@@ -28,6 +28,7 @@ internal static class ReadAlongTiming
     }
     private static readonly ConditionalWeakTable<LyricLine, Plan> plans = new();
     private static readonly Regex tokens = new(@"\S+", RegexOptions.Compiled);
+    internal static LyricWord[] ExportWords(LyricLine line,double end)=>Build(line,Math.Max(line.Seconds,end)).Words;
     internal static ReadAlongFrame At(LyricLine line, double end, double time)
     {
         end = Math.Max(line.Seconds, end);

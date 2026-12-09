@@ -30,7 +30,7 @@ internal sealed partial class SettingsWindow : Window
     internal static readonly (int Id, string Title)[] SettingsPages =
     [
         (0, "Остров"), (1, "Внешний вид"), (6, "Вкладки"), (5, "Музыка и текст"),
-        (7, "Уведомления"), (3, "Буфер и перевод"), (9, "Файлы и загрузки"),
+        (10, "Steam и браузер"), (7, "Уведомления"), (3, "Буфер и перевод"), (9, "Файлы и загрузки"),
         (2, "Погода"), (8, "Discord"), (4, "Приложение")
     ];
     private int SelectedPageId => navigation.SelectedIndex >= 0 ? SettingsPages[navigation.SelectedIndex].Id : 0;
@@ -226,6 +226,16 @@ internal sealed partial class SettingsWindow : Window
                     { settings.HiddenTabs = Services.DisplayLayout.NormalizeHidden(enabled ? settings.HiddenTabs.Where(x => x != id) : settings.HiddenTabs.Append(id)); });
                 }
                 Action(content, "Показать все вкладки", () => { settings.HiddenTabs = []; Changed(); BuildPage(); });
+                break;
+            case 10:
+                Section(content,"Локальная страница плеера");
+                Toggle(content,"Показывать плеер в браузере",settings.BrowserOverlayEnabled,x=>settings.BrowserOverlayEnabled=x);
+                Hint(content,island.BrowserOverlayStatus);
+                Action(content,"Открыть страницу плеера",()=>{island.OpenBrowserOverlay(false);BuildPage();});
+                Action(content,"Скопировать ссылку для Steam",()=>{island.OpenBrowserOverlay(true);BuildPage();});
+                Section(content,"Оверлей Steam");
+                Hint(content,"В браузере оверлея Steam откройте "+island.BrowserOverlayAddress+" и закрепите окно. OSTROVOK должен оставаться запущенным. Звук воспроизводится в исходном плеере.");
+                Hint(content,"Страница доступна только на этом ПК. На неё передаются сведения о песне, обложка и текст; буфер обмена, сообщения и заметки недоступны.");
                 break;
             case 2: WeatherPage(content); break;
             case 7: NotificationPage(content); break;

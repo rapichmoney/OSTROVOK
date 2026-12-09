@@ -1,0 +1,90 @@
+using System.Net.Sockets;
+using System.Text.Json;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using OSTROVOK.Services;
+
+namespace OSTROVOK;
+
+public partial class MainWindow
+{
+    private BrowserOverlayServer? browserOverlay;
+    private string browserOverlayError="";
+    private LyricsResult? browserLyricsSource;
+    private string browserLyricsOwner="";
+    private int browserLyricsRevision;
+    private byte[] browserLyricsJson="{}"u8.ToArray();
+    private ImageSource? browserArtworkSource;
+    private byte[] browserArtwork=[];
+    private int browserArtworkRevision;
+    internal string BrowserOverlayAddress=>"http://127.0.0.1:"+BrowserOverlayServer.DefaultPort+"/";
+    internal string BrowserOverlayStatus=>browserOverlay!=null?"Доступен на этом ПК: "+BrowserOverlayAddress:browserOverlayError.Length>0?browserOverlayError:"Локальная страница выключена";
+    private string BrowserMediaOwner=>media.Source+"\n"+media.TrackPageUrl+"\n"+media.Title+"\n"+media.Artist;
+    private void ConfigureBrowserOverlay()
+    {
+        if(IsolatedMode||closing)return;
+        if(!settings.BrowserOverlayEnabled){browserOverlay?.Dispose();browserOverlay=null;return;}
+        if(browserOverlay!=null)return;
+        var server=new BrowserOverlayServer(ReadBrowserOverlayAsync,ControlBrowserOverlayAsync);
+        try{server.Start();browserOverlay=server;browserOverlayError="";}
+        catch(SocketException){server.Dispose();browserOverlayError="Не удалось открыть порт 17843. Возможно, он занят другим приложением.";}
+    }
+    internal void OpenBrowserOverlay(bool copy)
+    {
+        settings.BrowserOverlayEnabled=true;ConfigureBrowserOverlay();SaveSettings();
+        if(browserOverlay==null)return;
+        if(copy)System.Windows.Clipboard.SetText(BrowserOverlayAddress);else Open(BrowserOverlayAddress);
+    }
+    private async Task<OverlayResponse> ReadBrowserOverlayAsync(string path)
+    {
+        if(path=="/")return new(BrowserOverlayServer.Asset("BrowserOverlay.html"),"text/html; charset=utf-8");
+        if(path=="/overlay.js")return new(BrowserOverlayServer.Asset("BrowserOverlay.js"),"text/javascript; charset=utf-8");
+        return await Dispatcher.InvokeAsync(()=>ReadBrowserOverlay(path));
+    }
+    private OverlayResponse ReadBrowserOverlay(string path)
+    {
+        bool available=media.Available&&!media.IsVideo&&!clipMode;
+        string owner=available?BrowserMediaOwner:"";
+        var result=available&&!lyricsLoading?lyricsResult:null;
+        if(!ReferenceEquals(browserLyricsSource,result)||browserLyricsOwner!=owner)
+        {
+            browserLyricsSource=result;browserLyricsOwner=owner;++browserLyricsRevision;
+            var lines=result?.Lines??[];
+            browserLyricsJson=JsonSerializer.SerializeToUtf8Bytes(new{owner,revision=browserLyricsRevision,plain=result?.PlainText??"",lines=lines.Select((line,index)=>
+            {
+                double end=LyricOutro.End(lines,index,media.Duration);
+                return new{seconds=line.Seconds,endSeconds=end,text=line.Text,words=ReadAlongTiming.ExportWords(line,end).Select(w=>new{seconds=w.Seconds,endSeconds=w.EndSeconds,start=w.Start,length=w.Length})};
+            })});
+        }
+        ImageSource? art=available?media.Artwork:null;
+        if(!ReferenceEquals(browserArtworkSource,art))
+        {
+            browserArtworkSource=art;browserArtwork=[];++browserArtworkRevision;
+            if(art is BitmapSource bitmap)
+            {
+                var scaled=new TransformedBitmap(bitmap,new ScaleTransform(Math.Min(1,192d/bitmap.PixelWidth),Math.Min(1,192d/bitmap.PixelWidth)));
+                var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(scaled));using var bytes=new MemoryStream();encoder.Save(bytes);browserArtwork=bytes.ToArray();
+            }
+        }
+        if(path=="/api/lyrics")return new(browserLyricsJson);
+        if(path=="/artwork")return new(browserArtwork,"image/png",browserArtwork.Length>0?200:204);
+        return new(JsonSerializer.SerializeToUtf8Bytes(new{
+            available,owner,title=available?media.Title:"",artist=available?media.Artist:"",position=available?media.Position:0,duration=available?media.Duration:0,
+            playing=available&&media.Playing,canPlay=available&&media.CanPlay,canSeek=available&&CanSeekSelectedPlayer,
+            canNext=available&&media.CanNext,canPrevious=available&&media.CanPrevious,
+            readAlong=settings.ReadAlong,reducedMotion=settings.ReducedMotion,adjustment=LyricPositionAdjustment,
+            verified=result?.ServerWordsComplete==true,lyricsRevision=browserLyricsRevision,artworkRevision=browserArtworkRevision,hasArtwork=browserArtwork.Length>0,
+            key=browserOverlay?.Key??"",accent=artworkColor is Color color?$"#{color.R:X2}{color.G:X2}{color.B:X2}":"#b7c8d1"
+        }));
+    }
+    private async Task<bool> ControlBrowserOverlayAsync(OverlayControl request)
+    {
+        return await(await Dispatcher.InvokeAsync(async()=>
+        {
+            if(closing||clipMode||!media.Available||media.IsVideo||request.Owner!=BrowserMediaOwner)return false;
+            if(request.Command=="seek")return CanSeekSelectedPlayer&&request.Value>=0&&request.Value<=media.Duration&&await SeekSelectedPlayerAsync(request.Value);
+            if(request.Command=="next"&&!media.CanNext||request.Command=="previous"&&!media.CanPrevious||request.Command=="toggle"&&!media.CanPlay)return false;
+            return await CommandSelectedPlayerAsync(request.Command);
+        }));
+    }
+}

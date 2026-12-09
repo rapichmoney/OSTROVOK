@@ -26,6 +26,7 @@ public sealed class AppSettings
     public string[] NotificationSources { get; set; } = ["telegram", "vk", "discord"];
     public string[] AdditionalNotificationApps { get; set; } = [];
     public bool DiscordPresenceEnabled { get; set; }
+    public bool BrowserOverlayEnabled { get; set; }
     public string DiscordApplicationId { get; set; } = Services.DiscordPresenceService.DefaultApplicationId;
     public bool DiscordShowTrack { get; set; } = true;
     public bool DiscordApplicationActivity { get; set; } = true;

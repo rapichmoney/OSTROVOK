@@ -18,6 +18,7 @@ internal static class SelfTests
         void Check(string name, bool pass, string detail = "") { report.Add(new { name, pass, detail }); if (!pass) failures++; }
         try
         {
+            await BrowserOverlayTests.RunAsync(Check);
             bool savedMotion=Motion.Reduced;
             Motion.Reduced=false;
             Check("app transitions honor the app preference without a verification override",Motion.Enabled);

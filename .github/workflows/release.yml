@@ -28,11 +28,29 @@ jobs:
           node-version: '22'
       - name: Check Yandex adapter
         run: node tools/verify_yandex_adapter.mjs
+      - name: Check browser overlay timing
+        run: node tools/verify_browser_overlay.mjs
       - name: Build portable archive
         shell: pwsh
         run: ./build.ps1
       - name: Check YouTube controls
         run: node tools/verify_youtube_controls.mjs
+      - name: Check browser overlay in Chromium
+        shell: pwsh
+        run: |
+          npm install -g agent-browser@0.27.0
+          if ($LASTEXITCODE) { throw 'Browser tool installation failed' }
+          agent-browser install
+          if ($LASTEXITCODE) { throw 'Chromium installation failed' }
+          node tools/check_overlay_browser.mjs
+          if ($LASTEXITCODE) { throw 'Browser overlay check failed' }
+      - name: Save browser overlay screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-overlay
+          path: ${{ runner.temp }}/browser-overlay
+          if-no-files-found: ignore
       - name: Check metadata-only timing service
         working-directory: server/timings
         run: |
@@ -175,4 +193,10 @@ jobs:
             $previousVersion = $previous.Trim() -replace '^v', ''
             gh release edit $previous.Trim() --repo $env:GITHUB_REPOSITORY --title "OSTROVOK $previousVersion"
             if ($LASTEXITCODE -ne 0) { throw 'Previous release title was not archived' }
+          }
+          $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,isPrerelease | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Release retention listing failed' }
+          foreach ($old in @($releases | Where-Object { !$_.isDraft -and !$_.isPrerelease } | Select-Object -Skip 3)) {
+            gh release delete $old.tagName --repo $env:GITHUB_REPOSITORY --yes
+            if ($LASTEXITCODE -ne 0) { throw 'Release retention failed' }
           }
