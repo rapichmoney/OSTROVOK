@@ -25,7 +25,7 @@ public static class OstrovokInstallClose {
    if(!$process){continue}
    try{
     # Recheck executable ownership immediately before requesting a graceful exit.
-    if(!$paths.Contains($process.Path)){throw 'Installed process changed'}
+    if($paths -notcontains $process.Path){throw 'Installed process changed'}
     [OstrovokInstallClose]::Request([uint32]$process.Id)
     if(!$process.WaitForExit(20000)){throw 'OSTROVOK did not close. Save open notes and exit OSTROVOK from its tray menu, then run the installer again.'}
    }finally{$process.Dispose()}

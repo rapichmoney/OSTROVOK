@@ -16,7 +16,10 @@ $ErrorActionPreference='Stop'
 Install-OstrovokFiles -Source $Source -Target $Target
 '@|Set-Content $invoke
 function Start-InstallTest{
- Start-Process powershell.exe -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $root ([guid]::NewGuid().ToString('N')+'.err')) -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$invoke+'"'),'-Helper',('"'+[IO.Path]::GetFullPath($Helper)+'"'),'-Source',('"'+$source+'"'),'-Target',('"'+$target+'"'))
+ $child=Start-Process powershell.exe -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $root ([guid]::NewGuid().ToString('N')+'.err')) -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$invoke+'"'),'-Helper',('"'+[IO.Path]::GetFullPath($Helper)+'"'),'-Source',('"'+$source+'"'),'-Target',('"'+$target+'"'))
+ # Cache the handle before a short-lived child exits; otherwise PowerShell can report a null exit code.
+ $null=$child.Handle
+ return $child
 }
 $lock=[IO.File]::Open((Join-Path $target 'OSTROVOK.exe'),[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
 try{
