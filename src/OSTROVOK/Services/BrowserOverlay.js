@@ -71,10 +71,10 @@ if (typeof document !== 'undefined') (()=>{
       $('volume').disabled=!next.canVolume;if(!volumeDragging){$('volume').value=next.volume||0;$('volumeText').textContent=Math.round((next.volume||0)*100)+'%';}
       $('bars').hidden=!next.playing;[...$('bars').children].forEach((bar,i)=>bar.style.transform='scaleY('+Math.max(.15,Math.min(1,next.levels?.[i]||0))+')');
       $('play').disabled=!next.canPlay;$('next').disabled=!next.canNext;$('previous').disabled=!next.canPrevious;$('timeline').disabled=!next.canSeek;
-      $('play').setAttribute('aria-label',next.playing?'Пауза':'Воспроизвести');$('playIcon').setAttribute('d',next.playing?'M8 4v16M16 4v16':'M7 4l13 8-13 8z');
+      $('play').setAttribute('aria-label',next.playing?'Пауза':'Воспроизвести');$('playIcon').setAttribute('d',next.playing?'M2 2H8V22H2Z M14 2H20V22H14Z':'M5 2L19 12L5 22Z');
       $('timeline').max=Math.max(1,next.duration);$('duration').textContent=fmt(next.duration);
       if(artworkRevision!==next.artworkRevision){artworkRevision=next.artworkRevision;for(const id of ['art','compactArt']){$(id).hidden=!next.hasArtwork;if(next.hasArtwork)$(id).src='/artwork?v='+artworkRevision;else $(id).removeAttribute('src');}}
-      $('artFallback').hidden=next.hasArtwork;
+      $('artFallback').toggleAttribute('hidden',!!next.hasArtwork);
       if(lyricsRevision!==next.lyricsRevision){
         const lyrics=await(await request('/api/lyrics')).json();
         // A track may change between the two requests; never paint another song's text.

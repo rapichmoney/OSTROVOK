@@ -41,6 +41,7 @@ try{
  assert.match(await browser('get','attr','body','class'),/compact/);
  await browser('screenshot',path.join(out,'compact-initial.png'));
  await browser('click','#compactCard');
+ assert.equal(await browser('get','count','#artFallback:not([hidden])'),'0');
  assert.match(await browser('get','text','#title'),/Проверка локального плеера/);
  assert.match(await browser('get','text','#lyrics mark'),/Слова/);
  await browser('click','#play');await new Promise(r=>setTimeout(r,400));assert.equal(playing,true);
