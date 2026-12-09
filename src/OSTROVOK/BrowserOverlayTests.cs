@@ -34,7 +34,7 @@ internal static class BrowserOverlayTests
         using var crossSite=new HttpRequestMessage(HttpMethod.Get,"api/state");crossSite.Headers.Add("Sec-Fetch-Site","cross-site");
         using var crossResponse=await client.SendAsync(crossSite);
         check("cross-site fetches cannot read media state",crossResponse.StatusCode==HttpStatusCode.Forbidden,"");
-        check("overlay resources are embedded in the portable application",BrowserOverlayServer.Asset("BrowserOverlay.html").Length>1000&&BrowserOverlayServer.Asset("BrowserOverlay.js").Length>1000,"");
+        check("overlay resources and the shared native font are embedded in the portable application",BrowserOverlayServer.Asset("BrowserOverlay.html").Length>1000&&BrowserOverlayServer.Asset("BrowserOverlay.js").Length>1000&&BrowserOverlayServer.Asset("OverlayFont.ttf").Length>10000,"");
         server.Dispose();
         using var restarted=new BrowserOverlayServer(_=>Task.FromResult(new OverlayResponse([])),_=>Task.FromResult(true));restarted.Start(server.Port);
         check("disabling overlay releases its port for restart",restarted.Port==server.Port,"");

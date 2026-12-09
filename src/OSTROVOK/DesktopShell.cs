@@ -177,12 +177,9 @@ public partial class MainWindow
         }
         else
         {
-            var tint = CompactMaterialColors();
-            bool colored = paletteActive && settings.ArtworkTint && artworkColor != null;
-            Color top = colored ? tint.Top : Color.FromRgb(33, 36, 40);
-            Color middle = colored ? Color.FromRgb((byte)((tint.Middle.R + 24) / 2), (byte)((tint.Middle.G + 26) / 2), (byte)((tint.Middle.B + 29) / 2)) : Color.FromRgb(24, 26, 29);
-            ApplyShellMaterial(top,middle,colored?tint.Bottom:Color.FromRgb(21,23,26),.58);
-            Shell.BorderBrush = new SolidColorBrush(Color.FromRgb(54, 59, 67));
+            var colors=ExpandedMaterialColors();
+            ApplyShellMaterial(colors.Top,colors.Middle,colors.Bottom,.58);
+            Shell.BorderBrush = new SolidColorBrush(colors.Rim);
         }
         ApplyControlPalette();
         UpdateControlContrast();
@@ -190,6 +187,13 @@ public partial class MainWindow
         preferences?.ApplyIslandPalette();
     }
     internal (Color Top, Color Middle, Color Bottom, Color Rim) SettingsPalette => CompactMaterialColors();
+    private (Color Top,Color Middle,Color Bottom,Color Rim) ExpandedMaterialColors()
+    {
+        var tint=CompactMaterialColors();bool colored=paletteActive&&settings.ArtworkTint&&artworkColor!=null;
+        return (colored?tint.Top:Color.FromRgb(33,36,40),
+            colored?Color.FromRgb((byte)((tint.Middle.R+24)/2),(byte)((tint.Middle.G+26)/2),(byte)((tint.Middle.B+29)/2)):Color.FromRgb(24,26,29),
+            colored?tint.Bottom:Color.FromRgb(21,23,26),Color.FromRgb(54,59,67));
+    }
     private void UpdateControlContrast()
     {
         if (Shell.Background is not LinearGradientBrush gradient) return;

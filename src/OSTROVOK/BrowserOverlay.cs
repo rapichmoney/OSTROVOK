@@ -70,14 +70,15 @@ public partial class MainWindow
         if(path=="/api/lyrics")return new(browserLyricsJson);
         if(path=="/artwork")return new(browserArtwork,"image/png",browserArtwork.Length>0?200:204);
         static string Hex(Color color)=>$"#{color.R:X2}{color.G:X2}{color.B:X2}";
-        var palette=SettingsPalette;
+        var palette=ExpandedMaterialColors();var compactPalette=CompactMaterialColors();
         return new(JsonSerializer.SerializeToUtf8Bytes(new{
             available,owner,title=available?media.Title:"",artist=available?media.Artist:"",position=available?media.Position:0,duration=available?media.Duration:0,
             playing=available&&media.Playing,canPlay=available&&media.CanPlay,canSeek=available&&CanSeekSelectedPlayer,
             canNext=available&&media.CanNext,canPrevious=available&&media.CanPrevious,
             readAlong=settings.ReadAlong,reducedMotion=settings.ReducedMotion,adjustment=LyricPositionAdjustment,
             verified=result?.ServerWordsComplete==true,lyricsRevision=browserLyricsRevision,artworkRevision=browserArtworkRevision,hasArtwork=browserArtwork.Length>0,
-            key=browserOverlay?.Key??"",accent=Hex(playbackAccent.Color),top=Hex(palette.Top),bottom=Hex(palette.Bottom),rim=Hex(palette.Rim),
+            key=browserOverlay?.Key??"",accent=Hex(playbackAccent.Color),top=Hex(palette.Top),middle=Hex(palette.Middle),bottom=Hex(palette.Bottom),rim=Hex(palette.Rim),
+            compactTop=Hex(compactPalette.Top),compactMiddle=Hex(compactPalette.Middle),compactBottom=Hex(compactPalette.Bottom),radius=settings.Radius,
             font=settings.InterfaceFont,playerHeight=PlayerHasLyrics?(settings.PlayerHeight>0?Math.Clamp(settings.PlayerHeight,480,1600):480):550,
             albumLayout=!PlayerHasLyrics,volume=HasYandexVolume?yandexPlayback!.Volume:audio.Volume,canVolume=HasYandexVolume||audio.Available,
             canLike=HasYandexVolume&&yandexPlayback?.CanLike==true,canDislike=HasYandexVolume&&yandexPlayback?.CanDislike==true,liked=yandexPlayback?.Liked==true,

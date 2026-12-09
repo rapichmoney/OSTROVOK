@@ -62,7 +62,8 @@ if (typeof document !== 'undefined') (()=>{
       $('title').textContent=next.available?next.title:'OSTROVOK';$('artist').textContent=next.available?next.artist:'Включите песню в плеере';
       $('verified').hidden=!next.verified;document.body.classList.toggle('reduced',next.reducedMotion);
       if(/^#[0-9a-f]{6}$/i.test(next.accent))document.documentElement.style.setProperty('--accent',next.accent);
-      for(const field of ['top','bottom','rim'])if(/^#[0-9a-f]{6}$/i.test(next[field]))document.documentElement.style.setProperty('--'+field,next[field]);
+      for(const field of ['top','middle','bottom','rim','compactTop','compactMiddle','compactBottom'])if(/^#[0-9a-f]{6}$/i.test(next[field]))document.documentElement.style.setProperty('--'+field,next[field]);
+      document.documentElement.style.setProperty('--radius',Math.max(0,Math.min(40,next.radius??28))+'px');
       document.documentElement.style.setProperty('--family',next.font?.startsWith('Aminahs')?'Ostrovok, "Segoe UI", sans-serif':'"Segoe UI", sans-serif');
       if(Number.isFinite(next.playerHeight))document.documentElement.style.setProperty('--height',Math.max(400,Math.min(1600,next.playerHeight))+'px');
       document.body.classList.toggle('album',!!next.albumLayout);
@@ -73,6 +74,7 @@ if (typeof document !== 'undefined') (()=>{
       $('play').setAttribute('aria-label',next.playing?'Пауза':'Воспроизвести');$('playIcon').setAttribute('d',next.playing?'M8 4v16M16 4v16':'M7 4l13 8-13 8z');
       $('timeline').max=Math.max(1,next.duration);$('duration').textContent=fmt(next.duration);
       if(artworkRevision!==next.artworkRevision){artworkRevision=next.artworkRevision;for(const id of ['art','compactArt']){$(id).hidden=!next.hasArtwork;if(next.hasArtwork)$(id).src='/artwork?v='+artworkRevision;else $(id).removeAttribute('src');}}
+      $('artFallback').hidden=next.hasArtwork;
       if(lyricsRevision!==next.lyricsRevision){
         const lyrics=await(await request('/api/lyrics')).json();
         // A track may change between the two requests; never paint another song's text.
