@@ -59,6 +59,9 @@ jobs:
       - name: Check update during a temporary file lock
         shell: powershell
         run: ./tools/verify_update_lock.ps1
+      - name: Check installer locks and rollback
+        shell: powershell
+        run: ./tools/verify_install_lock.ps1
       - name: Check packaged application
         shell: pwsh
         run: |

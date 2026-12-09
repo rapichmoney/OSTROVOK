@@ -11,6 +11,7 @@ Copy-Item -LiteralPath "$PSScriptRoot\Licenses" -Destination $OutputFolder -Recu
 New-Item -ItemType Directory -Path "$OutputFolder\tools" -Force | Out-Null
 Copy-Item -LiteralPath "$PSScriptRoot\tools\repair_yandex_connection.ps1" -Destination "$OutputFolder\tools\repair_yandex_connection.ps1" -Force
 Copy-Item -LiteralPath "$PSScriptRoot\tools\install.ps1" -Destination "$OutputFolder\tools\install.ps1" -Force
+Copy-Item -LiteralPath "$PSScriptRoot\tools\install-files.ps1" -Destination "$OutputFolder\tools\install-files.ps1" -Force
 Copy-Item -LiteralPath "$PSScriptRoot\tools\install.cmd" -Destination "$OutputFolder\Установить.cmd" -Force
 Copy-Item -LiteralPath "$PSScriptRoot\src\OSTROVOK\Package" -Destination $OutputFolder -Recurse -Force
 [xml]$project = Get-Content -LiteralPath "$PSScriptRoot\src\OSTROVOK\OSTROVOK.csproj"

@@ -5,7 +5,8 @@ $target=[IO.Path]::GetFullPath($Destination)
 if(!(Test-Path -LiteralPath (Join-Path $source 'OSTROVOK.exe'))){throw 'OSTROVOK.exe not found'}
 New-Item -ItemType Directory -Path $target -Force | Out-Null
 if(![IO.Path]::GetFullPath($source).Equals($target,[StringComparison]::OrdinalIgnoreCase)){
- Get-ChildItem -LiteralPath $source|ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force}
+ . (Join-Path $PSScriptRoot 'install-files.ps1')
+ Install-OstrovokFiles -Source $source -Target $target
 }
 $exe=Join-Path $target 'OSTROVOK.exe'
 $shell=New-Object -ComObject WScript.Shell
@@ -16,6 +17,12 @@ foreach($folder in @([Environment]::GetFolderPath('DesktopDirectory'),[Environme
 }
 $packageScript=Join-Path $target 'Package\Register.ps1'
 if(Test-Path -LiteralPath $packageScript){
- try {& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $packageScript -AppFolder $target}catch {Write-Warning 'Windows notification registration is available in OSTROVOK settings.'}
+ # Preserve an existing identity and its notification grants, including older external locations.
+ try {
+  if(!(Get-AppxPackage -Name DesktopIsland.Desktop -ErrorAction SilentlyContinue)){
+   & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $packageScript -AppFolder $target
+   if($LASTEXITCODE){Write-Warning 'Windows notification registration is available in OSTROVOK settings.'}
+  }
+ }catch {Write-Warning 'Windows notification registration is available in OSTROVOK settings.'}
 }
 Start-Process -FilePath $exe -WorkingDirectory $target -WindowStyle Hidden

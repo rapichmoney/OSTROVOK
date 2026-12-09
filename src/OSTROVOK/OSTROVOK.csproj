@@ -9,7 +9,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <Version>1.0.85</Version>
+    <Version>1.0.86</Version>
     <Product>OSTROVOK</Product>
     <AssemblyName>OSTROVOK</AssemblyName>
     <RootNamespace>OSTROVOK</RootNamespace>
