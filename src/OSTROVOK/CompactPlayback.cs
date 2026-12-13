@@ -88,12 +88,16 @@ public partial class MainWindow
     private void UpdateMeasuredEqualizer(Services.LoopbackAudio source,double dt)
     {
         int index=0;
-        foreach(var bar in CompactPlaybackBars.Children.OfType<System.Windows.Shapes.Rectangle>())
+        double blend=1-Math.Exp(-dt*18);
+        var bars=CompactPlaybackBars.Children;
+        for(int i=0;i<bars.Count;i++)
         {
+            if(bars[i] is not System.Windows.Shapes.Rectangle bar)continue;
             var transform=(ScaleTransform)bar.RenderTransform;
             if(!equalizerMeasured){double current=transform.ScaleY;transform.BeginAnimation(ScaleTransform.ScaleYProperty,null);transform.ScaleY=current;}
             double target=.13+source.Band(index++)*.87;
-            transform.ScaleY+=(target-transform.ScaleY)*(1-Math.Exp(-dt*18));
+            double currentScale=transform.ScaleY;
+            if(Math.Abs(target-currentScale)>.001)transform.ScaleY=currentScale+(target-currentScale)*blend;
         }
         equalizerMeasured=true;equalizerAnimating=false;
     }
@@ -138,11 +142,14 @@ public partial class MainWindow
         if (settings.ReadAlong && compactReadAlong != null && !expanded)
         {
             double time = position + settings.LyricsAdjustment + settings.ReadAlongAdjustment;
-            CompactLyricFill.Visibility = Visibility.Collapsed; CompactTrack.Opacity = 0;
+            if(CompactLyricFill.Visibility!=Visibility.Collapsed)CompactLyricFill.Visibility=Visibility.Collapsed;
+            if(CompactTrack.Opacity!=0)CompactTrack.Opacity=0;
             var frame = Services.ReadAlongTiming.At(line, end, time);
             compactReadAlong.ReadAlong = true; compactReadAlong.TimingFrame = frame; compactReadAlong.WordPosition = frame.Position;
-            compactReadAlong.ToolTip = line.Words?.Length > 0 ? "Read Along: метки слов из источника" : "Read Along: приблизительно по таймкодам строки";
-            compactReadAlong.Visibility = Visibility.Visible; return;
+            string hint = line.Words?.Length > 0 ? "Read Along: метки слов из источника" : "Read Along: приблизительно по таймкодам строки";
+            if(!ReferenceEquals(compactReadAlong.ToolTip,hint))compactReadAlong.ToolTip=hint;
+            if(compactReadAlong.Visibility!=Visibility.Visible)compactReadAlong.Visibility=Visibility.Visible;
+            return;
         }
         HideCompactReadAlong();
         CompactTrack.Foreground = (Brush)FindResource("Muted");

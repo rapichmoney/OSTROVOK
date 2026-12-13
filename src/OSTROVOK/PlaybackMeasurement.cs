@@ -33,7 +33,16 @@ public partial class MainWindow
             UpdateLyricPosition(track.Position);
             var work=PlaybackWork(!hidden,!paused,compact,!compact,true,true);
             int frames=0,ticks=0;
-            void Frame(object? s,EventArgs e){frames++;RenderCompactLyrics(s,e);}
+            long renderBytes=0,renderTicks=0;
+            process.Refresh();
+            void Frame(object? s,EventArgs e)
+            {
+                long before=GC.GetAllocatedBytesForCurrentThread(),start=Stopwatch.GetTimestamp();
+                RenderCompactLyrics(s,e);
+                renderTicks+=Stopwatch.GetTimestamp()-start;
+                renderBytes+=GC.GetAllocatedBytesForCurrentThread()-before;
+                frames++;
+            }
             void Tick(object? s,EventArgs e){ticks++;UpdateLyricPosition(media.Position);}
             var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};
             timer.Tick+=Tick;
@@ -48,6 +57,7 @@ public partial class MainWindow
             process.Refresh();
             results.Add(new{mode,continuous,frames,ticks,elapsedMs=watch.Elapsed.TotalMilliseconds,
                 cpuMs=(process.TotalProcessorTime-cpu).TotalMilliseconds,allocatedBytes=GC.GetTotalAllocatedBytes()-bytes,
+                renderBytes,renderMs=renderTicks*1000d/Stopwatch.Frequency,
                 workingSet=process.WorkingSet64});
             Opacity=1;
         }

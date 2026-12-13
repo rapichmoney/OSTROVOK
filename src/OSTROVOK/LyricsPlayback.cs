@@ -219,6 +219,8 @@ public partial class MainWindow
         UpdateCompactEqualizer();
     }
 
+    private int elapsedSecond=-1;
+    private string? elapsedText;
     private void UpdateLyricPosition(double position)
     {
         if(clipMode)return;
@@ -227,8 +229,13 @@ public partial class MainWindow
         if (closing) return;
         if (media.Available && !seeking && (Timeline.IsVisible || IsolatedMode))
         {
-            Timeline.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
-            Timeline.Value = Math.Min(Timeline.Maximum, position); Elapsed.Text = FormatTime(position);
+            if(Timeline.HasAnimatedProperties)Timeline.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
+            Timeline.Value = Math.Min(Timeline.Maximum, position);
+            if(elapsedSecond!=(int)position || !ReferenceEquals(Elapsed.Text,elapsedText))
+            {
+                elapsedSecond=(int)position;
+                Elapsed.Text=elapsedText=FormatTime(position);
+            }
         }
         if (lyricsResult?.Synced != true) return;
         int index = LyricsService.DisplayLineAt(lyricsResult.Lines, position, LyricPositionAdjustment);
@@ -261,6 +268,8 @@ public partial class MainWindow
         UpdateCompactLyricProgress(position, index);
         UpdateExpandedLyricProgress(position);
     }
+    private string? tooltipStatus,tooltipText;
+    private bool tooltipWords;
     private void UpdateExpandedLyricProgress(double position)
     {
         if (!expanded || Navigation.SelectedIndex != 0 || lyricsResult?.Synced != true || currentLyricIndex < 0 || currentLyricIndex >= lyricFills.Count) return;
@@ -272,7 +281,14 @@ public partial class MainWindow
         lyricFills[currentLyricIndex].TimingFrame = frame;
         lyricFills[currentLyricIndex].WordPosition = frame.Position;
         if(!settings.ReadAlong)lyricFills[currentLyricIndex].Progress = end > line.Seconds ? (time - line.Seconds) / (end - line.Seconds) : 1;
-        if (settings.ReadAlong) LyricsStatus.ToolTip = lyricsResult.Status + (line.Words?.Length > 0 ? "\nRead Along: метки слов из источника" : "\nRead Along: приблизительно по таймкодам строки");
+        bool hasWords=line.Words?.Length>0;
+        if(settings.ReadAlong && (tooltipStatus!=lyricsResult.Status || tooltipWords!=hasWords || !ReferenceEquals(LyricsStatus.ToolTip,tooltipText)))
+        {
+            tooltipStatus=lyricsResult.Status;
+            tooltipWords=hasWords;
+            tooltipText=tooltipStatus+(hasWords?"\nRead Along: метки слов из источника":"\nRead Along: приблизительно по таймкодам строки");
+            LyricsStatus.ToolTip=tooltipText;
+        }
     }
     private void QueueCurrentLyricScroll(bool immediate = false)
     {

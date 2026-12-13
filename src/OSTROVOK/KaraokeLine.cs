@@ -57,7 +57,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
     private static readonly DependencyProperty MarkerProperty = DependencyProperty.Register("Marker", typeof(Rect), typeof(KaraokeLine), new FrameworkPropertyMetadata(Rect.Empty, FrameworkPropertyMetadataOptions.AffectsRender));
     private static readonly DependencyProperty PanProperty = DependencyProperty.Register("Pan", typeof(double), typeof(KaraokeLine), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty WordPositionProperty = DependencyProperty.Register(nameof(WordPosition), typeof(double?), typeof(KaraokeLine), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
-    public double? WordPosition { get => (double?)GetValue(WordPositionProperty); set => SetValue(WordPositionProperty, value); }
+    public double? WordPosition { get => (double?)GetValue(WordPositionProperty); set { if(WordPosition!=value)SetValue(WordPositionProperty,value); } }
     public bool ReadAlong
     {
         get => readAlong;

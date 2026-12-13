@@ -53,24 +53,31 @@ internal sealed class LoopbackAudio : IDisposable
                     var format=source.WaveFormat;
                     bool floating=format.Encoding==WaveFormatEncoding.IeeeFloat||format is WaveFormatExtensible extensible&&extensible.SubFormat==new Guid("00000003-0000-0010-8000-00AA00389B71");
                     if(!floating&&format.BitsPerSample is not (16 or 24 or 32))throw new NotSupportedException("Unsupported output format");
+                    int bytes=format.BitsPerSample/8, channels=format.Channels, frame=bytes*channels;
+                    if(frame<=0 || (floating && bytes!=4))throw new NotSupportedException("Invalid audio frame size");
                     var detector=new BeatDetector(format.SampleRate);
                     source.DataAvailable+=(_,e)=>
                     {
                         if(Volatile.Read(ref desired)==0||!ReferenceEquals(capture,source))return;
-                        int bytes=format.BitsPerSample/8,frame=bytes*format.Channels;
-                        Span<float> peaks=stackalloc float[4];double maximum=0;int previousFrame=detector.Frames;
+                        int initialFrames=detector.Frames;
+                        Span<float> peaks=stackalloc float[4];peaks.Clear();double maximum=0;int previousFrame=detector.Frames;
                         for(int offset=0;offset+frame<=e.BytesRecorded;offset+=frame)
                         {
                             double mono=0;
-                            for(int channel=0;channel<format.Channels;channel++)
+                            for(int channel=0;channel<channels;channel++)
                             {
                                 var span=e.Buffer.AsSpan(offset+channel*bytes,bytes);
                                 mono+=floating?BitConverter.ToSingle(span):bytes==2?BitConverter.ToInt16(span)/32768d:bytes==4?BitConverter.ToInt32(span)/2147483648d:((span[0]|span[1]<<8|span[2]<<16)<<8)/2147483648d;
                             }
-                            if(detector.Push((float)(mono/format.Channels))){Interlocked.Exchange(ref lastBeat,Environment.TickCount64);Interlocked.Increment(ref beats);}
+                            if(detector.Push((float)(mono/channels))){Interlocked.Exchange(ref lastBeat,Environment.TickCount64);Interlocked.Increment(ref beats);}
                             if(detector.Frames!=previousFrame){previousFrame=detector.Frames;maximum=Math.Max(maximum,detector.Level);for(int i=0;i<4;i++)peaks[i]=Math.Max(peaks[i],detector.Bands[i]);}
                         }
-                        Volatile.Write(ref level,maximum);for(int i=0;i<4;i++)Volatile.Write(ref bands[i],peaks[i]);
+                        // Short WASAPI packets can end before a full analysis window.
+                        if(detector.Frames!=initialFrames)
+                        {
+                            Volatile.Write(ref level,maximum);
+                            for(int i=0;i<4;i++)Volatile.Write(ref bands[i],peaks[i]);
+                        }
                         Interlocked.Add(ref samples,e.BytesRecorded/frame);
                     };
                     source.RecordingStopped+=(_,e)=>{if(ReferenceEquals(capture,source)){Volatile.Write(ref running,0);Volatile.Write(ref level,0);if(e.Exception!=null){Error=e.Exception.GetType().Name;Interlocked.Exchange(ref retryAt,Environment.TickCount64+5000);}}};

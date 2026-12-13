@@ -51,7 +51,18 @@ public sealed partial class MediaService : IDisposable
     public ExternalAudioSource? AudioSource => Source == "ru.yandex.desktop.music" && lastNativeState is { } native && native.TrackId == nativeTrackId && native.Title == Title ? native.AudioSource : null;
     public bool AudioPending => Source == "ru.yandex.desktop.music" && lastNativeState?.AudioPending == true;
     public bool Playing { get; private set; }
-    internal string TrackKey => Source + "\n" + TrackPageUrl + "\n" + Title + "\n" + Artist;
+    private (string Source,string NativeId,string VideoId,string Title,string Artist) keyParts;
+    private string? cachedTrackKey;
+    internal string TrackKey
+    {
+        get
+        {
+            var parts=(Source,nativeTrackId,youtubeId,Title,Artist);
+            if(cachedTrackKey!=null && keyParts==parts)return cachedTrackKey;
+            keyParts=parts;
+            return cachedTrackKey=string.Concat(Source,"\n",TrackPageUrl,"\n",Title,"\n",Artist);
+        }
+    }
     internal readonly record struct Presentation(string Key,string Title,string Artist,BitmapImage? Cover,bool Ready);
     internal Presentation Snapshot() => new(TrackKey,Title,Artist,Artwork,ArtworkReady);
     public bool Available => session != null || nativeAvailable || windowVideoAvailable;
