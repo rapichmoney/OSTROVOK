@@ -28,7 +28,7 @@ public partial class MainWindow
                 yandexStateAt = Environment.TickCount64;
                 if (media.UpdateNativePlayback(state)) UpdateMedia();
             }
-            if (IsYandexSelected) media.UpdateExternalPosition(state?.Position, isPlaying: state?.Playing);
+            // MediaService commits playback and position together, including stalled samples.
             if (state?.Volume > .001) lastYandexVolume = state.Volume;
             Timeline.IsEnabled = media.Duration > 0 && CanSeekSelectedPlayer;
             RefreshVolume(); UpdateYandexRating();RefreshTrackClip();RefreshClipPresentation();RefreshVideoPresentation();

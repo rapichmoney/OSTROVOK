@@ -188,7 +188,9 @@ public partial class MainWindow : Window
 
     private async void Tick(object? sender, EventArgs e)
     {
-        if (closing || ticking || draggingWindow) return;
+        if(closing)return;
+        if(!IsolatedMode)media.CheckPlaybackHealth(Environment.TickCount64);
+        if (ticking || draggingWindow) return;
         ticking = true;
         try
         {

@@ -12,6 +12,16 @@ internal static class YouTubeWindowProbeTests
         double frozen=sample.Position;
         await Task.Delay(60);
         check("lost source stops lyric clock",!sample.Playing && Math.Abs(sample.Position-frozen)<.01,"");
+        var track=new YandexLyricsBridge.PlaybackState(15,.5,"crash",false,false,true,true,"Song","Artist",90,true);
+        sample.ApplyNativePlayback(track,10000,true);
+        sample.CheckPlaybackHealth(13201);
+        check("watchdog stops a missing player without a session event",!sample.Playing && sample.Position==15,"");
+        sample.ApplyNativePlayback(track,14000,true);
+        check("stale playing flag cannot restart lyrics",!sample.Playing && sample.Position==15,"");
+        sample.ApplyNativePlayback(track with {Position=16},15000,true);
+        check("progress restores the same song",sample.Playing,"");
+        sample.ApplyNativePlayback(track with {Position=16},19000,true);
+        check("unchanged timestamps stop the clock even with successful polls",!sample.Playing,"");
         int snapshots=0;var inspected=new List<IntPtr>();
         YouTubeWindowProbe.BrowserWindow[] windows=[new(new(1),"Без видео — Браузер","browser"),new(new(2),"Поддельное видео - YouTube","editor"),
             new(new(3),"Первое видео - YouTube — Браузер","browser"),new(new(4),"Второе видео - YouTube — Chrome","chrome")];

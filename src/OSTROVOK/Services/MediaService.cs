@@ -52,12 +52,46 @@ public sealed partial class MediaService : IDisposable
     public bool AudioPending => Source == "ru.yandex.desktop.music" && lastNativeState?.AudioPending == true;
     public bool Playing { get; private set; }
     public bool Available => session != null || nativeAvailable || windowVideoAvailable;
+    private long lastProgressAt;
+    private double lastProgressPosition;
+    private string? progressOwner;
+    private bool nativeStalled;
+    internal void CheckPlaybackHealth(long now)
+    {
+        if(disposed || previewSource!=null || ClipOwnerTrackId!=null || !Playing || IsVideo)return;
+        if(Source=="ru.yandex.desktop.music" && externalPositionAvailable && now-lastProgressAt>=3200)
+        {
+            nativeStalled=true;
+            FreezeLostPlayback(lastProgressPosition);
+        }
+        else if(!externalPositionAvailable && now-lastGoodPoll>=5500 && Source!="yandex.web")
+            FreezeLostPlayback();
+    }
+
     public bool UpdateNativePlayback(YandexLyricsBridge.PlaybackState state)
+        => ApplyNativePlayback(state,Environment.TickCount64,true);
+
+    internal bool ApplyNativePlayback(YandexLyricsBridge.PlaybackState state,long now,bool fresh)
     {
         if (string.IsNullOrWhiteSpace(state.Title) || state.Duration <= 0) return false;
+        if(fresh)
+        {
+            string owner=state.TrackId+"\n"+state.Title+"\n"+state.Artist;
+            if(owner!=progressOwner || !state.Playing || lastNativeState?.Playing==false && !nativeStalled ||
+                Math.Abs(state.Position-lastProgressPosition)>.01)
+            {
+                progressOwner=owner;
+                lastProgressPosition=state.Position;
+                lastProgressAt=now;
+                nativeStalled=false;
+            }
+            else if(now-lastProgressAt>=3200)nativeStalled=true;
+            nativeMetadataAt=now;
+        }
+        if(nativeStalled && state.Playing)state=state with {Playing=false};
         bool audioSourceChanged = lastNativeState?.AudioSource?.Fingerprint != state.AudioSource?.Fingerprint || (lastNativeState?.AudioPending ?? false) != state.AudioPending;
         if (audioSourceChanged || lastNativeState == null || lastNativeState.Playing != state.Playing || lastNativeState.TrackId != state.TrackId || lastNativeState.Title != state.Title || lastNativeState.Artist != state.Artist) nativeRevision++;
-        lastNativeState = state; nativeMetadataAt = Environment.TickCount64;
+        lastNativeState = state;
         if (ClipOwnerTrackId!=state.TrackId && Source != "ru.yandex.desktop.music" && (session != null && !IsVideo || IsVideo && !state.Playing)) return false;
         if (state.Playing) sourceStability.Accept(Source, "ru.yandex.desktop.music", true, Environment.TickCount64);
         bool sourceChanged = Source != "ru.yandex.desktop.music";
@@ -71,6 +105,7 @@ public sealed partial class MediaService : IDisposable
         Source = "ru.yandex.desktop.music"; Title = state.Title; Artist = state.Artist; Duration = state.Duration; Playing = state.Playing;
         CanPlay = CanSeek = true; CanNext = CanPrevious = true;
         UpdateExternalPosition(state.Position, trackChanged, state.Playing);
+        nativeUpdatedAt=now;
         LoadNativeArtwork(state);
         return changed;
     }
@@ -124,12 +159,15 @@ public sealed partial class MediaService : IDisposable
             long revision = nativeRevision;
             Sessions = manager?.GetSessions().Where(x => !ExcludedMediaSource(x.SourceAppUserModelId)).ToArray() ?? [];
             if(ClipOwnerTrackId is {} clipOwner && lastNativeState is {} clipTrack && clipTrack.TrackId==clipOwner)
-            { UpdateNativePlayback(clipTrack); Updated?.Invoke(); return; }
+            { ApplyNativePlayback(clipTrack,nativeMetadataAt,false); Updated?.Invoke(); return; }
+            bool desktopGone=Sessions.Any(s=>CanonicalSource(s.SourceAppUserModelId)=="ru.yandex.desktop.music")
+                && Environment.TickCount64-nativeMetadataAt>=3200 && !await Task.Run(DesktopPlayerExists);
             var candidates = new List<(GlobalSystemMediaTransportControlsSession Session, int Priority)>();
             foreach (var candidate in Sessions)
             {
                 try
                 {
+                    if(desktopGone && CanonicalSource(candidate.SourceAppUserModelId)=="ru.yandex.desktop.music")continue;
                     var metadata = await candidate.TryGetMediaPropertiesAsync();
                     bool video = VideoSource(candidate.SourceAppUserModelId, metadata.Artist, metadata.PlaybackType);
                     bool candidatePlaying = CanonicalSource(candidate.SourceAppUserModelId) == "ru.yandex.desktop.music" && lastNativeState != null && Environment.TickCount64 - nativeMetadataAt < 3200
@@ -149,11 +187,9 @@ public sealed partial class MediaService : IDisposable
             bool nativeMusicPlaying = lastNativeState is { Playing: true } && Environment.TickCount64 - nativeMetadataAt < 3200;
             if (nativeMusicPlaying && Source != "ru.yandex.desktop.music" && !candidates.Any(x => x.Priority == 3 && CanonicalSource(x.Session.SourceAppUserModelId) != "ru.yandex.desktop.music"))
             {
-                var sampledAt=nativeMetadataAt;
                 DisconnectSession();
-                if(UpdateNativePlayback(lastNativeState!))
+                if(ApplyNativePlayback(lastNativeState!,nativeMetadataAt,false))
                 {
-                    nativeMetadataAt=nativeUpdatedAt=sampledAt;
                     Updated?.Invoke(); return;
                 }
             }
@@ -233,14 +269,25 @@ public sealed partial class MediaService : IDisposable
             Album = properties.AlbumTitle;
             Source = CanonicalSource(next.SourceAppUserModelId);
             IsVideo = VideoSource(Source, Artist, properties.PlaybackType);
+            if(native==null && externalPositionAvailable && Source=="ru.yandex.desktop.music" &&
+               lastNativeState?.Title==Title && Environment.TickCount64-lastProgressAt>=3200)
+                nativeStalled=true;
             if(native==null)externalPositionAvailable=false;
             Playing = native?.Playing ?? playback.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            if(native==null && Source=="ru.yandex.desktop.music" && nativeStalled && lastNativeState?.Title==Title)
+            {
+                if((timeline.Position-timeline.StartTime).TotalSeconds>lastProgressPosition+.1)nativeStalled=false;
+                else Playing=false;
+            }
             CanPlay = playback.Controls.IsPlayPauseToggleEnabled;
             CanNext = playback.Controls.IsNextEnabled;
             CanPrevious = playback.Controls.IsPreviousEnabled;
             CanSeek = playback.Controls.IsPlaybackPositionEnabled;
             Duration = native?.Duration ?? Math.Max(0, (timeline.EndTime - timeline.StartTime).TotalSeconds);
-            clock.Sample(Math.Max(0, (timeline.Position - timeline.StartTime).TotalSeconds), Duration, Playing, playback.PlaybackRate ?? 1, timeline.LastUpdatedTime, DateTimeOffset.UtcNow);
+            double position=Math.Max(0,(timeline.Position-timeline.StartTime).TotalSeconds);
+            if(!Playing && nativeStalled && Source=="ru.yandex.desktop.music" && lastNativeState?.Title==Title)
+                position=lastProgressPosition;
+            clock.Sample(position, Duration, Playing, playback.PlaybackRate ?? 1, timeline.LastUpdatedTime, DateTimeOffset.UtcNow);
             var track = Source + "\n" + Title + "\n" + Artist;
             SelectArtworkOwner(track);
             if (!PreferNativeArtwork && (thumbnailDirty || track != lastTrack || (Artwork == null && properties.Thumbnail != null)))
@@ -269,12 +316,27 @@ public sealed partial class MediaService : IDisposable
         catch (Exception ex) { if(Environment.TickCount64-lastGoodPoll>5000)FreezeLostPlayback(); Error = "Плеер недоступен: " + ex.Message; Updated?.Invoke(); }
         finally { updating = false; if (refreshPending && !disposed) { refreshPending = false; RequestRefresh(); } }
     }
+    private static bool DesktopPlayerExists()
+    {
+        foreach(string name in new[]{"Яндекс Музыка","YandexMusic"})
+        {
+            var processes=System.Diagnostics.Process.GetProcessesByName(name);
+            foreach(var process in processes)process.Dispose();
+            if(processes.Length!=0)return true;
+        }
+        return false;
+    }
     private long lastGoodPoll;
-    internal void FreezeLostPlayback()
+    internal void FreezeLostPlayback(double? confirmed=null)
     {
         if(!Playing)return;
-        double position=Position;
+        double position=confirmed??Position;
         Playing=false;
+        if(Source=="ru.yandex.desktop.music" && lastNativeState!=null)
+        {
+            lastNativeState=lastNativeState with {Playing=false,Position=position};
+            nativeRevision++;
+        }
         externalPositionAvailable=false;
         var now=DateTimeOffset.UtcNow;
         clock.Sample(position,Duration,false,1,now,now);
