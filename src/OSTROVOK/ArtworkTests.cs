@@ -7,6 +7,15 @@ namespace OSTROVOK;
 
 internal static class ArtworkTests
 {
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static long MeasureKeyReads(MediaService player,string expected)
+    {
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<10000;i++)
+            if(!ReferenceEquals(expected,player.TrackKey))return long.MaxValue;
+        return GC.GetAllocatedBytesForCurrentThread()-before;
+    }
+
     internal static async Task RunAsync(Action<string, bool, string> check)
     {
         var colored=new byte[16*16*4];
@@ -35,10 +44,10 @@ internal static class ArtworkTests
             rapid.FetchArtwork=(uri,_)=>uri.AbsolutePath=="/101"?old.Task:current.Task;
             rapid.UpdateNativePlayback(State("101","Same"));
             var stale=rapid.Snapshot();
-            long beforeKeys=GC.GetAllocatedBytesForCurrentThread();
-            for(int i=0;i<10000;i++)_ = rapid.TrackKey;
-            long allocatedKeys=GC.GetAllocatedBytesForCurrentThread()-beforeKeys;
-            check("same recording key is reused on the rendering path",ReferenceEquals(stale.Key,rapid.TrackKey)&&allocatedKeys<1024,allocatedKeys.ToString());
+            long warmup=MeasureKeyReads(rapid,stale.Key);
+            long allocatedKeys=MeasureKeyReads(rapid,stale.Key);
+            check("same recording key is reused on the rendering path",warmup!=long.MaxValue && allocatedKeys<1024,
+                $"warmup={warmup}, bytes={allocatedKeys}, calls=10000");
             rapid.UpdateNativePlayback(State("102","Same"));
             current.SetResult(Image(220));await Drain();
             old.SetResult(Image(50));await Drain();
