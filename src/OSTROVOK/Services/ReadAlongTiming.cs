@@ -59,14 +59,45 @@ internal static class ReadAlongTiming
             var filled = new List<LyricWord>(words.Length);
             int offset = 0;
             double cursor = line.Seconds;
-            foreach (var word in words)
+            for (int i=0; i<=words.Length; i++)
             {
-                Estimate(line.Text, offset, word.Start, cursor, Math.Min(end,word.Seconds), filled);
-                filled.Add(word);
-                offset = word.Start + word.Length;
-                cursor = word.EndSeconds ?? end;
+                var next = i<words.Length ? words[i] : null;
+                int limit = next?.Start ?? line.Text.Length;
+                double until = Math.Min(end,next?.Seconds ?? end);
+                if (offset >= 0 && limit <= line.Text.Length && offset < limit &&
+                    !HasNoWords(line.Text,offset,limit))
+                {
+                    int before=filled.Count;
+                    Estimate(line.Text,offset,limit,cursor,until,filled);
+                    if (before==filled.Count && filled.Count>0)
+                    {
+                        var last=filled[^1];
+                        double split=until-Math.Min(.65,(until-last.Seconds)*.42);
+                        if(split-last.Seconds>=.10 && until-split>=.09)
+                        {
+                            Estimate(line.Text,offset,limit,split,until,filled,.09);
+                            if(filled.Count>before)
+                                filled[before-1]=last with { EndSeconds=split };
+                        }
+                        if(before==filled.Count)
+                        {
+                            int right=limit;
+                            while(right>offset && char.IsWhiteSpace(line.Text[right-1]))right--;
+                            filled[^1]=last with { Length=right-last.Start, Estimated=true };
+                        }
+                    }
+                    else if(before==filled.Count && next!=null)
+                    {
+                        int left=offset;
+                        while(left<limit && char.IsWhiteSpace(line.Text[left]))left++;
+                        next=next with { Start=left, Length=next.Start+next.Length-left, Estimated=true };
+                    }
+                }
+                if(next==null)break;
+                filled.Add(next);
+                offset=next.Start+next.Length;
+                cursor=next.EndSeconds??end;
             }
-            Estimate(line.Text, offset, line.Text.Length, cursor, end, filled);
             return new(end, filled.ToArray(), true);
         }
         var estimates = new List<LyricWord>();
@@ -74,14 +105,19 @@ internal static class ReadAlongTiming
         return new(end, estimates.ToArray(), false);
     }
 
-    // Only interpolate uncovered text. A pause between adjacent labels stays silent.
-    private static void Estimate(string text, int first, int limit, double start, double end, List<LyricWord> output)
+    private static bool HasNoWords(string text,int first,int limit)
+    {
+        for(int i=first;i<limit;i++)if(char.IsLetterOrDigit(text[i]))return false;
+        return true;
+    }
+
+    private static void Estimate(string text, int first, int limit, double start, double end, List<LyricWord> output, double minimum=.04)
     {
         if (first < 0 || first >= limit || limit > text.Length || end <= start) return;
         if (text.AsSpan(first,limit-first).IsWhiteSpace()) return;
         var spans = tokens.Matches(text[first..limit]).Cast<Match>()
             .Where(span => span.Value.Any(char.IsLetterOrDigit)).ToArray();
-        if (spans.Length == 0 || end-start < .04 * spans.Length) return;
+        if (spans.Length == 0 || end-start < minimum * spans.Length) return;
         double[] weights = spans.Select(span =>
         {
             int vowels = span.Value.Count(ch => "аеёиоуыэюяaeiouyАЕЁИОУЫЭЮЯAEIOUY".Contains(ch));

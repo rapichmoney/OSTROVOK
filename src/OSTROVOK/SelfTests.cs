@@ -350,8 +350,13 @@ internal static class SelfTests
                 repaired[2]==new LyricWord(1.4,6,4,3,true) && repaired[3].Seconds==3 && repaired[4].Estimated);
             Check("seek restores source and estimated states", ReadAlongTiming.At(partialWords,5,3).FromSource &&
                 !ReadAlongTiming.At(partialWords,5,2).FromSource && ReadAlongTiming.At(partialWords,5,2).Start==6);
-            Check("too little room does not produce a flash",ReadAlongTiming.ExportWords(
-                new LyricLine(0,"a b c",2,[new(0,0,1,.99),new(1,4,1,2)]),2).Length==2);
+            var touching = ReadAlongTiming.ExportWords(new LyricLine(0,"a b c",2,[new(0,0,1,1),new(1,4,1,2)]),2);
+            Check("missing word shares a touching interval without moving the next onset",
+                touching.Length==3 && touching[0].Seconds==0 && touching[1].Estimated &&
+                touching[0].EndSeconds==touching[1].Seconds && touching[2].Seconds==1);
+            var fast = ReadAlongTiming.ExportWords(new LyricLine(0,"a b c d",1,[new(0,2,1,.1),new(.1,6,1,1)]),1);
+            Check("short prefix and middle are grouped without flashing",fast.Length==2 &&
+                fast[0].Start==0 && fast[0].Length==5 && fast[0].Estimated && fast[1].Seconds==.1);
             var spacedWords = new LyricLine(0, "one two", 6, [new(1, 0, 3, 1.8), new(4, 4, 3, 4.6)]);
             LyricLine[] vocalGaps=[new(1,"Первая строка",2),new(2.1,""),new(3,"Вторая строка",4)];
             Check("a model vocal gap preserves the last read line without claiming active vocals",LyricsService.LineAt(vocalGaps,2.05)==-1&&LyricsService.DisplayLineAt(vocalGaps,2.05)==0);
