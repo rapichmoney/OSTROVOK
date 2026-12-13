@@ -9,7 +9,7 @@ from acoustic_refinement import AcousticRefiner
 import hashlib
 from alignment import MODEL_REVISION, canonical
 from promote_word_cache import validate, promote
-from provider import TrackProcessor
+from provider import TrackProcessor, SourceUnavailable
 from word_policy import WORD_POLICY, interpolate, merge_retry, missing_words, statistics
 
 
@@ -53,7 +53,17 @@ def run(root, ids, apply):
             if track.get('source') or hashlib.sha256(canonical([MODEL_REVISION,track["provider"],track["id"],round(track["duration"],2)]).encode()).hexdigest()!=key or old.get('wordPolicy')!=WORD_POLICY or old.get('language') not in ('de','ru'):
                 continue
             started = time.monotonic()
-            samples = processor.source.fetch(track)[0]
+            # The validated text is already in the cache. It may no longer be on the lyrics service.
+            try:
+                recordings=processor.source.authorized_client().tracks(track_id,timeout=15)
+                if (len(recordings)!=1 or str(recordings[0].real_id or recordings[0].id).split(':')[0]!=track_id
+                    or abs(recordings[0].duration_ms/1000-track['duration'])>.05):
+                    print(track_id,'different recording')
+                    continue
+                samples=processor.source.fetch_audio_checkpointed(recordings[0],lambda:None)
+            except (SourceUnavailable,OSError) as exc:
+                print(track_id,type(exc).__name__)
+                continue
             calls = 0
             def infer(row, padding):
                 nonlocal calls
