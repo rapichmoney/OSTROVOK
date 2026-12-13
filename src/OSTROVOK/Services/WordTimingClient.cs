@@ -134,7 +134,9 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
             if(status is not ("queued" or "running")&&!refreshing)return null;
             // Long polling returns as soon as the server publishes a fragment.
             // Limit immediate retries as well, staying below the device request quota.
-            var remaining=TimeSpan.FromMilliseconds(1500)-started.Elapsed;
+            // Only accelerate the first two revision-aware long polls. Empty polling keeps its normal limit.
+            int minimumMs=attempt<2 && revision.Length==16 && position?.Playing==true && !hasCached ? 350 : 1500;
+            var remaining=TimeSpan.FromMilliseconds(minimumMs)-started.Elapsed;
             if(remaining>TimeSpan.Zero)await PauseAsync(remaining,cancellation);
         }
         return null;

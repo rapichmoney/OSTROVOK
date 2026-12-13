@@ -364,13 +364,19 @@ class TrackProcessor:
             def emit():
                 grid = [accepted.get(i, {**source, "words": []}) for i, source in enumerate(lines)]
                 deliver({"lines":grid,"coverage":len(accepted)/len(lines),"language":language,"alignment":"torchaudio-2.5-voxpopuli-de" if phonetic else "stable-ts","wordPolicy":WORD_POLICY,"wordStats":statistics(grid)})
-            for index, line in enumerate(lines):
+            # Process the current and upcoming rows first, keeping the published grid in source order.
+            position = self.playback()
+            pivot = next((i for i,row in enumerate(lines) if row["start"]<=position<row["end"]),0) if position>0 else 0
+            order = list(range(pivot,len(lines))) + list(range(pivot))
+            for step,index in enumerate(order):
+                line = lines[index]
                 ready=session.reusable_row(lines,index) if session and self.reuse_refined_rows else None
                 if ready is not None:
                     # The final acoustic overlay already owns every word of this
                     # exact source row. A baseline pass would be overwritten.
                     accepted[index]=ready;original_anchors[index]=ready['words']
-                    if (index+1)%2==0:emit()
+                    if not published or (step+1)%2==0:
+                        emit();published=True
                     self.checkpoint()
                     continue
                 self.progress("align")
@@ -383,11 +389,12 @@ class TrackProcessor:
                 original_anchors[index] = anchors
                 words = interpolate(line, anchors)
                 if words:accepted[index] = {**line,"words":words}
-                if accepted and (not published or (index+1)%2==0):
+                if accepted and (not published or (step+1)%2==0):
                     emit();published=True
                 self.checkpoint()
             # Send the first pass before spending time on any optional retry.
-            for index,line in enumerate(lines):
+            for index in order:
+                line=lines[index]
                 anchors = original_anchors.get(index,[])
                 if missing_words(line, anchors) and retries < retry_limit and self.retry_allowed():
                     # A single bounded second pass after the first usable grid.

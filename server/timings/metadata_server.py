@@ -179,7 +179,9 @@ def process_job(processor, key, track, refresh=False, checkpoint=lambda **kwargs
             if refresh and partial.get('qualityPolicy')!=QUALITY_POLICY:
                 return
             now = time.monotonic()
-            if last_published is not None and now-last_published < 1.5:
+            # The first follow-up often contains the next audible line.
+            interval = .35 if key in live_playback_keys() and now-before < 8 else 1.5
+            if last_published is not None and now-last_published < interval:
                 return
             if first_partial is None:
                 first_partial = partial.get('firstPartialSeconds') if reuse_kind else round(elapsed+now-before, 3)

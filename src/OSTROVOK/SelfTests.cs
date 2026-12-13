@@ -356,7 +356,10 @@ internal static class SelfTests
                 touching[0].EndSeconds==touching[1].Seconds && touching[2].Seconds==1);
             var fast = ReadAlongTiming.ExportWords(new LyricLine(0,"a b c d",1,[new(0,2,1,.1),new(.1,6,1,1)]),1);
             Check("short prefix and middle are grouped without flashing",fast.Length==2 &&
-                fast[0].Start==0 && fast[0].Length==5 && fast[0].Estimated && fast[1].Seconds==.1);
+                fast[0].Start==0 && fast[0].Length==3 && fast[0].Estimated && fast[1].Seconds==.1 && fast[1].Start==4 && fast[1].Length==3);
+            var repeatGap=new LyricLine(0,"du hast du hast",2,[new(0,0,2,.4),new(.4,3,4,.5),new(.5,11,4,1)]);
+            Check("unmeasured repeat cannot light up with the preceding word",
+                ReadAlongTiming.At(repeatGap,2,.45).Length==4 && ReadAlongTiming.At(repeatGap,2,.5).Start==8);
             var spacedWords = new LyricLine(0, "one two", 6, [new(1, 0, 3, 1.8), new(4, 4, 3, 4.6)]);
             LyricLine[] vocalGaps=[new(1,"Первая строка",2),new(2.1,""),new(3,"Вторая строка",4)];
             Check("a model vocal gap preserves the last read line without claiming active vocals",LyricsService.LineAt(vocalGaps,2.05)==-1&&LyricsService.DisplayLineAt(vocalGaps,2.05)==0);

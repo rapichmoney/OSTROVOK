@@ -21,7 +21,7 @@ def validate(candidate, previous):
         end=line["start"]-.15;char=-1
         for word in line["words"]:
             if (word["start"]<=char or expected.get(word["start"])!=word["length"]
-                    or not end<=word["seconds"]<word["endSeconds"]<=line["end"]+.15
+                    or not end-1e-9<=word["seconds"]<word["endSeconds"]<=line["end"]+.15+1e-9
                     or not isinstance(word.get("estimated",False),bool)):
                 raise ValueError("candidate word contract failed")
             end=word["endSeconds"];char=word["start"]

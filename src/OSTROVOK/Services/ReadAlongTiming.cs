@@ -79,14 +79,15 @@ internal static class ReadAlongTiming
                             if(filled.Count>before)
                                 filled[before-1]=last with { EndSeconds=split };
                         }
-                        if(before==filled.Count)
+                        if(before==filled.Count && next==null)
                         {
                             int right=limit;
                             while(right>offset && char.IsWhiteSpace(line.Text[right-1]))right--;
                             filled[^1]=last with { Length=right-last.Start, Estimated=true };
                         }
                     }
-                    else if(before==filled.Count && next!=null)
+                    // A very short gap belongs with the upcoming marker. Never light it at the previous onset.
+                    if(before==filled.Count && next!=null)
                     {
                         int left=offset;
                         while(left<limit && char.IsWhiteSpace(line.Text[left]))left++;
