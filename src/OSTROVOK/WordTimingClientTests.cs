@@ -124,11 +124,12 @@ internal static class WordTimingClientTests
         }
         catch(OperationCanceledException){backoffCanceled=true;}
         check("changing the track cancels recovery backoff without another request",backoffCanceled&&backoffHandler.Calls==1,"");
+        File.SetLastWriteTimeUtc(cachedPath,DateTime.UtcNow.AddDays(-90));
         var cachedRecoveryHandler=new Handler(payload){TimeoutAt=1};using var cachedRecoveryHttp=new HttpClient(cachedRecoveryHandler);
         bool cacheBeforeNetwork=false;var cachedRecoveryDelays=new List<double>();
         var afterCachedTimeout=await new WordTimingClient(cachedRecoveryHttp,local,(duration,token)=>{cachedRecoveryDelays.Add(duration.TotalMilliseconds);return Task.CompletedTask;})
             .ResolveAsync("123",track,connection,default,update=>{cacheBeforeNetwork=cachedRecoveryHandler.Calls==0&&update.Lines[0].Words?[1].Seconds==1.3;return Task.CompletedTask;});
-        check("a live subscription shows cached words immediately and still recovers from its first timeout",cacheBeforeNetwork&&afterCachedTimeout?.Lines[0].Words?[1].Seconds==1&&cachedRecoveryHandler.Calls==2&&cachedRecoveryDelays.SequenceEqual(new[]{3000d}),"");
+        check("a live subscription shows 90-day-old cached words immediately and still recovers from its first timeout",cacheBeforeNetwork&&afterCachedTimeout?.Lines[0].Words?[1].Seconds==1&&cachedRecoveryHandler.Calls==2&&cachedRecoveryDelays.SequenceEqual(new[]{3000d}),"");
         var historyStore=new LocalStore(Path.Combine(root,"timing-history"));
         check("a paused track does not create a played-track history entry",!WordTimingHistory.Remember(historyStore,"recording-a",false)&&!Directory.Exists(Path.Combine(historyStore.Root,"timing-played")),"");
         check("actual playback persists the played-track indicator across sessions",WordTimingHistory.Remember(historyStore,"recording-a",true)&&WordTimingHistory.Remember(new LocalStore(historyStore.Root),"recording-a",false),"");

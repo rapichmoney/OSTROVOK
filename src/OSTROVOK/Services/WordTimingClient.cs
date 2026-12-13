@@ -25,8 +25,9 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
         if(!connection.Enabled||!Uri.TryCreate(connection.Endpoint,UriKind.Absolute,out var endpoint)||!ValidEndpoint(endpoint)||!string.IsNullOrEmpty(endpoint.UserInfo)||id.Length==0||!id.All(char.IsAsciiDigit))return null;
         string request=RequestJson(id,track);
         string cache="word-timings/"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.AbsoluteUri+"\n"+request)))+".json";
-        var cached=File.GetLastWriteTimeUtc(Path.Combine(store.Root,cache))>DateTime.UtcNow.AddDays(-7)?store.Load<LyricsResult?>(cache,()=>null):null;
-        if(cached!=null&&!LyricsIntegrity.Accepted(cached))cached=null;
+        var cached=store.Load<LyricsResult?>(cache,()=>null);
+        if(cached!=null&&(!LyricsIntegrity.Accepted(cached)||!cached.Lines.Any(line=>line.Words is {Length:>0})))cached=null;
+        cancellation.ThrowIfCancellationRequested();
         if(cached!=null&&onUpdate!=null)await onUpdate(cached with{ServerWordsComplete=true});
         try{return await ResolveOnlineAsync(id,track,endpoint,request,cache,cached!=null,cancellation,onUpdate,playback);}
         catch(HttpRequestException)when(cached!=null){return cached with{ServerWordsComplete=true};}
@@ -75,7 +76,7 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
             var root=document.RootElement;string? status=root.GetProperty("status").GetString();
             string nextRevision=root.TryGetProperty("revision",out var version)?version.GetString()??"":"";
             if(nextRevision.Length==16&&nextRevision.All(x=>x is >= '0' and <= '9' or >= 'a' and <= 'f'))revision=nextRevision;
-            if(status=="running"&&onUpdate!=null&&root.TryGetProperty("result",out var partial)&&partial.ValueKind==JsonValueKind.Object)
+            if(status=="running"&&!hasCached&&onUpdate!=null&&root.TryGetProperty("result",out var partial)&&partial.ValueKind==JsonValueKind.Object)
             {
                 string content=partial.GetRawText();
                 if(content!=delivered)
