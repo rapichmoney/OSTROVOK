@@ -56,24 +56,43 @@ internal static class ReadAlongTiming
             {
                 EndSeconds = Math.Min(end, Math.Min(word.EndSeconds ?? double.MaxValue, i + 1 < original.Length ? original[i + 1].Seconds : end))
             }).ToArray();
-            return new(end, words, true);
+            var filled = new List<LyricWord>(words.Length);
+            int offset = 0;
+            double cursor = line.Seconds;
+            foreach (var word in words)
+            {
+                Estimate(line.Text, offset, word.Start, cursor, Math.Min(end,word.Seconds), filled);
+                filled.Add(word);
+                offset = word.Start + word.Length;
+                cursor = word.EndSeconds ?? end;
+            }
+            Estimate(line.Text, offset, line.Text.Length, cursor, end, filled);
+            return new(end, filled.ToArray(), true);
         }
-        var spans = tokens.Matches(line.Text).Cast<Match>().Where(span => span.Value.Any(char.IsLetterOrDigit)).ToArray();
-        // Line-only timestamps cannot identify vocal onsets. Estimate by syllable
-        // weight and punctuation, and keep that mode separate from source timings.
+        var estimates = new List<LyricWord>();
+        Estimate(line.Text, 0, line.Text.Length, line.Seconds, end, estimates);
+        return new(end, estimates.ToArray(), false);
+    }
+
+    // Only interpolate uncovered text. A pause between adjacent labels stays silent.
+    private static void Estimate(string text, int first, int limit, double start, double end, List<LyricWord> output)
+    {
+        if (first < 0 || first >= limit || limit > text.Length || end <= start) return;
+        if (text.AsSpan(first,limit-first).IsWhiteSpace()) return;
+        var spans = tokens.Matches(text[first..limit]).Cast<Match>()
+            .Where(span => span.Value.Any(char.IsLetterOrDigit)).ToArray();
+        if (spans.Length == 0 || end-start < .04 * spans.Length) return;
         double[] weights = spans.Select(span =>
         {
             int vowels = span.Value.Count(ch => "аеёиоуыэюяaeiouyАЕЁИОУЫЭЮЯAEIOUY".Contains(ch));
             int letters = span.Value.Count(char.IsLetterOrDigit);
             return Math.Max(.45, vowels + Math.Min(letters, 10) * .12) + (span.Value.EndsWith(',') || span.Value.EndsWith(';') ? .35 : span.Value.EndsWith('.') || span.Value.EndsWith('!') || span.Value.EndsWith('?') ? .55 : 0);
         }).ToArray();
-        double total = weights.Sum(), cursor = line.Seconds;
-        var estimated = new LyricWord[spans.Length];
+        double total = weights.Sum(), cursor = start;
         for (int i = 0; i < spans.Length; i++)
         {
-            double finish = i == spans.Length - 1 ? end : cursor + (end - line.Seconds) * weights[i] / Math.Max(.001, total);
-            estimated[i] = new LyricWord(cursor, spans[i].Index, spans[i].Length, finish); cursor = finish;
+            double finish = i == spans.Length - 1 ? end : cursor + (end - start) * weights[i] / Math.Max(.001, total);
+            output.Add(new LyricWord(cursor, first + spans[i].Index, spans[i].Length, finish, Estimated:true)); cursor = finish;
         }
-        return new(end, estimated, false);
     }
 }

@@ -343,6 +343,15 @@ internal static class SelfTests
             Check("word marker waits for source onset", LyricsService.WordCharacterAt(lrc[4], 6.9) == -1);
             Check("word marker obeys uneven word timing", LyricsService.WordCharacterAt(lrc[4], 7.39) < 4 && LyricsService.WordCharacterAt(lrc[4], 7.4) > 5);
             Check("plain line timing is not labelled as word timing", LyricsService.WordCharacterAt(lrc[0], 2) == null);
+            var partialWords = new LyricLine(0, "Du du hast du hast", 5, [new(1,3,2,1.4),new(3,11,2,3.4)]);
+            var repaired = ReadAlongTiming.ExportWords(partialWords,5);
+            Check("partial timings preserve repeated anchors and estimate missing words", repaired.Length==5 &&
+                repaired[0].Estimated && repaired[1].Seconds==1 && !repaired[1].Estimated &&
+                repaired[2]==new LyricWord(1.4,6,4,3,true) && repaired[3].Seconds==3 && repaired[4].Estimated);
+            Check("seek restores source and estimated states", ReadAlongTiming.At(partialWords,5,3).FromSource &&
+                !ReadAlongTiming.At(partialWords,5,2).FromSource && ReadAlongTiming.At(partialWords,5,2).Start==6);
+            Check("too little room does not produce a flash",ReadAlongTiming.ExportWords(
+                new LyricLine(0,"a b c",2,[new(0,0,1,.99),new(1,4,1,2)]),2).Length==2);
             var spacedWords = new LyricLine(0, "one two", 6, [new(1, 0, 3, 1.8), new(4, 4, 3, 4.6)]);
             LyricLine[] vocalGaps=[new(1,"Первая строка",2),new(2.1,""),new(3,"Вторая строка",4)];
             Check("a model vocal gap preserves the last read line without claiming active vocals",LyricsService.LineAt(vocalGaps,2.05)==-1&&LyricsService.DisplayLineAt(vocalGaps,2.05)==0);

@@ -130,8 +130,21 @@ public partial class MainWindow
     {
         var available=AvailableRemoteWordTimings;
         bool ready=available!=null&&!media.IsVideo;
-        int count=available?.Lines.Count(line=>line.Words?.Any(word=>!word.Estimated)==true)??0;
-        int approximate=available?.Lines.Sum(line=>line.Words?.Count(word=>word.Estimated)??0)??0;
+        int total=0, measured=0, mixed=0;
+        if(ready)
+        {
+            var lines=available!.Lines;
+            for(int i=0;i<lines.Length;i++)
+            {
+                var line=lines[i];
+                if(!line.Text.Any(char.IsLetterOrDigit))continue;
+                total++;
+                if(line.Words?.Any(word=>!word.Estimated)!=true)continue;
+                measured++;
+                double end=line.EndSeconds??(i+1<lines.Length?lines[i+1].Seconds:line.Words[^1].EndSeconds??line.Seconds);
+                if(ReadAlongTiming.ExportWords(line,end).Any(word=>word.Estimated))mixed++;
+            }
+        }
         if(timingHistoryOwner!=RemoteTimingKey){timingHistoryOwner=RemoteTimingKey;timingHistoryKnown=timingHistoryAttempted=timingHistoryPlaybackAttempted=false;}
         if(ready&&!IsolatedMode&&(!timingHistoryAttempted||!timingHistoryPlaybackAttempted&&media.Playing))
         {
@@ -144,12 +157,12 @@ public partial class MainWindow
         {
             bool showing=mark.Visibility==Visibility.Visible;
             var content=new StackPanel{MaxWidth=250};
-            content.Children.Add(new TextBlock{Text="Метки слов рассчитаны",FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
+            content.Children.Add(new TextBlock{Text="Синхронизация по словам",FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
             bool applied=serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true;
-            string stage=applied?"Метки модели применены к бегущей строке.":"Метки слов готовы. Применятся со следующей строки.";
-            content.Children.Add(new TextBlock{Text=$"{stage}\nСтрок с метками: {count}.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
-            content.Children.Add(new TextBlock{Text=approximate>0?$"Слов с приблизительным временем: {approximate}. Пробелы заполнены между метками модели.":"Без меток слов Read Along рассчитывается по таймкодам строк.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
-            content.Children.Add(new TextBlock{Text="Модель может ошибаться во времени отдельных слов.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
+            string stage=applied?"Метки применены.":"Метки появятся со следующей строки.";
+            content.Children.Add(new TextBlock{Text=$"{stage}\nСтрок с метками модели: {measured} из {total}.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
+            if(mixed>0)content.Children.Add(new TextBlock{Text=$"В {mixed} из них время части слов рассчитано приблизительно.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
+            if(total>measured)content.Children.Add(new TextBlock{Text=$"Строк без меток модели: {total-measured}. Время слов рассчитывается по длительности строки.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
             content.Children.Add(new TextBlock{Text=timingHistoryKnown?"Трек уже включался в OSTROVOK.":"Результат сохранён в кэше OSTROVOK.",Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResource("Secondary")});
             mark.ToolTip=new ToolTip{Content=content,FontFamily=FontFamily,FontSize=12};
             ToolTipService.SetInitialShowDelay(mark,180);
