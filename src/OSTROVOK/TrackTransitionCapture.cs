@@ -38,8 +38,13 @@ public partial class MainWindow
             media.UpdateNativePlayback(a);UpdateMedia();
             var lyrics=new LyricsResult("Recording fixture",[new(0,"Первая строка"),new(12,"Следующая строка")]);
             ShowLyrics(lyrics,"");SetExpanded(true);await AwaitShellAsync();await Task.Delay(750);UpdateLayout();
+            await MeasurePlaybackWorkAsync(output,a);
+            media.UpdateNativePlayback(a);UpdateMedia();ShowLyrics(lyrics,"");
+            await Task.Delay(350);
+            double requestedAt=0,coverAt=0,firstNewTitle=-1;
             void Frame(object? sender,EventArgs args)
             {
+                if(firstNewTitle<0 && TrackTitle.Text==b.Title)firstNewTitle=watch.Elapsed.TotalMilliseconds;
                 var bitmap=new RenderTargetBitmap((int)Math.Ceiling(Shell.ActualWidth),Math.Min(380,(int)Math.Ceiling(Shell.ActualHeight)),96,96,PixelFormats.Pbgra32);
                 bitmap.Render(this);bitmap.Freeze();
                 var title=TrackTitle.TranslatePoint(new Point(),TrackIdentity);
@@ -55,9 +60,11 @@ public partial class MainWindow
             try
             {
                 await Task.Delay(120);
+                requestedAt=watch.Elapsed.TotalMilliseconds;
                 yandexPlayback=b;yandexStateAt=Environment.TickCount64;
                 media.UpdateNativePlayback(b);UpdateMedia();
                 await Task.Delay(80);Queue("102","101",a.Title,a.Artist,a.ArtworkUrl);
+                coverAt=watch.Elapsed.TotalMilliseconds;
                 delayedCover.SetResult(second);UpdateMedia();ShowLyrics(lyrics,"");
                 for(int i=0;i<8;i++){await Task.Delay(75);UpdateMedia();RefreshVideoPresentation();}
                 await Task.Delay(700);
@@ -70,7 +77,13 @@ public partial class MainWindow
                 using var file=File.Create(Path.Combine(output,"frames",$"{i:D4}.png"));encoder.Save(file);
             }
             File.WriteAllText(Path.Combine(output,"frames.json"),JsonSerializer.Serialize(frames.Select((f,i)=>new{frame=i,time=f.Time,state=f.State}),new JsonSerializerOptions{WriteIndented=true}));
-            var checks=new[]{new{name="captured rendered intermediate frames",pass=frames.Count>=20},new{name="caption stays below its moving cover",pass=titleGaps.Count>5&&titleGaps.All(gap=>gap>=2)},new{name="palette changes through intermediate colors",pass=paletteColors.Count>=10}};
+            var intervals=frames.Zip(frames.Skip(1),(a,b)=>b.Time-a.Time).Order().ToArray();
+            double Percentile(double p)=>intervals.Length==0?0:intervals[(int)((intervals.Length-1)*p)];
+            File.WriteAllText(Path.Combine(output,"performance.json"),JsonSerializer.Serialize(new{
+                frames=frames.Count,frameMedianMs=Percentile(.5),frameP95Ms=Percentile(.95),worstFrameMs=Percentile(1),
+                selectionToTitleMs=firstNewTitle-requestedAt,coverToTitleMs=firstNewTitle-coverAt,
+                renderTier=RenderCapability.Tier>>16,logicalProcessors=Environment.ProcessorCount}));
+            var checks=new[]{new{name="caption commits after matching artwork",pass=firstNewTitle>=coverAt && coverAt>requestedAt},new{name="captured rendered intermediate frames",pass=frames.Count>=20},new{name="caption stays below its moving cover",pass=titleGaps.Count>5&&titleGaps.All(gap=>gap>=2)},new{name="palette changes through intermediate colors",pass=paletteColors.Count>=10}};
             File.WriteAllText(Path.Combine(output,"capture-report.json"),JsonSerializer.Serialize(new{failures=checks.Count(c=>!c.pass),checks,frameCount=frames.Count,minimumTitleGap=titleGaps.DefaultIfEmpty(0).Min(),paletteColors=paletteColors.Count},new JsonSerializerOptions{WriteIndented=true}));
             Application.Current.Shutdown(checks.All(c=>c.pass)?0:1);
         }

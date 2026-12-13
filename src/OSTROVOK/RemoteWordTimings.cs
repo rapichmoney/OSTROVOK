@@ -31,7 +31,7 @@ public partial class MainWindow
     private bool applyingRemoteTiming;
     private string timingHistoryOwner="";
     private bool timingHistoryKnown,timingHistoryAttempted,timingHistoryPlaybackAttempted;
-    private string RemoteTimingKey=>media.Source+"\n"+media.TrackPageUrl+"\n"+media.Title+"\n"+media.Artist+"\n"+media.Duration.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+(media.AudioSource==null?"":"\n"+media.AudioSource.Fingerprint);
+    private string RemoteTimingKey=>media.TrackKey+"\n"+media.Duration.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+(media.AudioSource==null?"":"\n"+media.AudioSource.Fingerprint);
     private LyricsResult? AvailableRemoteWordTimings=>clipMode||localLyrics?null:remoteTimingRequest==RemoteTimingKey&&remoteTimingResult?.ServerWordsComplete==true?remoteTimingResult:serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true?lyricsResult:null;
     private bool UsesServerWordTimings=>!localLyrics&&(serverWordTimingsVisible||remoteTimingRequest==RemoteTimingKey&&remoteTimingResult!=null);
     private void StageRemoteWordTimings(string key,LyricsResult result)

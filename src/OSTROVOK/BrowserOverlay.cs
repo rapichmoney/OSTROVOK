@@ -19,7 +19,7 @@ public partial class MainWindow
     private int browserArtworkRevision;
     internal string BrowserOverlayAddress=>"http://127.0.0.1:"+BrowserOverlayServer.DefaultPort+"/";
     internal string BrowserOverlayStatus=>browserOverlay!=null?"Доступен на этом ПК: "+BrowserOverlayAddress:browserOverlayError.Length>0?browserOverlayError:"Локальная страница выключена";
-    private string BrowserMediaOwner=>media.Source+"\n"+media.TrackPageUrl+"\n"+media.Title+"\n"+media.Artist;
+    private string BrowserMediaOwner=>media.TrackKey;
     private void ConfigureBrowserOverlay()
     {
         if(IsolatedMode||closing)return;

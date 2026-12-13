@@ -28,6 +28,19 @@ internal static class ArtworkTests
         YandexLyricsBridge.PlaybackState State(string id, string title) => new(10, .5, id, false, false, true, true, title, "Artist", 120, true, "https://avatars.yandex.net/" + id);
         async Task Drain() { for (int i = 0; i < 8; i++) await Task.Delay(10); }
         using var media = new MediaService();
+        using(var rapid=new MediaService())
+        {
+            var old=new TaskCompletionSource<byte[]>();
+            var current=new TaskCompletionSource<byte[]>();
+            rapid.FetchArtwork=(uri,_)=>uri.AbsolutePath=="/101"?old.Task:current.Task;
+            rapid.UpdateNativePlayback(State("101","Same"));
+            var stale=rapid.Snapshot();
+            rapid.UpdateNativePlayback(State("102","Same"));
+            current.SetResult(Image(220));await Drain();
+            old.SetResult(Image(50));await Drain();
+            check("same-name song change invalidates pending artwork and controls",
+                stale.Key!=rapid.TrackKey && Pixel(rapid.Snapshot().Cover)==220,"");
+        }
         var first = new TaskCompletionSource<byte[]>();
         var second = new TaskCompletionSource<byte[]>();
         media.FetchArtwork = (uri, _) => uri.AbsolutePath == "/a" ? first.Task : second.Task;

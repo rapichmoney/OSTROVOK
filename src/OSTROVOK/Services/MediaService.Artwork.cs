@@ -30,16 +30,17 @@ public sealed partial class MediaService
     private static bool ValidNativeArtwork(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https" && uri.Host.EndsWith(".yandex.net", StringComparison.OrdinalIgnoreCase);
     private async void LoadYouTubeArtwork(string id)
     {
+        long version=++artworkRevision;
         try
         {
             var bytes = await artworkHttp.GetByteArrayAsync("https://i.ytimg.com/vi/" + id + "/hqdefault.jpg");
             using var stream = new MemoryStream(bytes);
             var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.DecodePixelWidth = 240; image.StreamSource = stream; image.EndInit(); image.Freeze();
-            if (disposed || Source is not ("youtube.bridge" or "youtube.window") || youtubeId != id) return;
+            if (disposed || version!=artworkRevision || Source is not ("youtube.bridge" or "youtube.window") || youtubeId != id) return;
             Artwork = image;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException or NotSupportedException or ArgumentException) { }
-        finally { if (!disposed && (Source is "youtube.bridge" or "youtube.window") && youtubeId == id) { ArtworkReady = true; Updated?.Invoke(); } }
+        finally { if (!disposed && version==artworkRevision && (Source is "youtube.bridge" or "youtube.window") && youtubeId == id) { ArtworkReady = true; Updated?.Invoke(); } }
     }
     private async void LoadNativeArtwork(YandexLyricsBridge.PlaybackState state)
     {
@@ -57,6 +58,7 @@ public sealed partial class MediaService
         try
         {
             var bytes = await FetchArtwork(new Uri(state.ArtworkUrl), token);
+            if(!current())return;
             using var stream = new MemoryStream(bytes);
             var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.DecodePixelWidth = 240; image.StreamSource = stream; image.EndInit(); image.Freeze();
             if (!current()) return;

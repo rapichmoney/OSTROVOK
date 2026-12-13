@@ -10,7 +10,7 @@ public partial class MainWindow
     private string pendingVisualKey = "", lyricsReadyVisualKey = "";
     private double heldWindowWidth, heldWindowHeight, heldContentScale = 1;
     private int trackVisualRevision;
-    private string CurrentVisualKey => media.Source + "\n" + media.Title + "\n" + media.Artist;
+    private string CurrentVisualKey => media.TrackKey;
     private void RefreshLoadingShapes()
     {
         bool visible=media.Available&&Navigation.SelectedIndex==0;
@@ -43,8 +43,9 @@ public partial class MainWindow
         int revision = trackVisualRevision;
         Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() =>
         {
+            if (revision != trackVisualRevision) return;
             trackCommitQueued = false;
-            if (revision != trackVisualRevision || !trackVisualPending || CurrentVisualKey != pendingVisualKey || !media.ArtworkReady || (settings.LyricsEnabled && lyricsReadyVisualKey != pendingVisualKey)) return;
+            if (!trackVisualPending || CurrentVisualKey != pendingVisualKey || !media.ArtworkReady || (settings.LyricsEnabled && lyricsReadyVisualKey != pendingVisualKey)) return;
             UpdateLayout(); trackVisualPending = false;
             RefreshIdleContent(); UpdateLayout();
             if (expanded && Navigation.SelectedIndex == 0) AnimateExpansion(true);

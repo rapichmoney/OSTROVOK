@@ -186,7 +186,21 @@ public partial class MainWindow : Window
         AddActivity("Приложение запущено", "Музыка, файлы, заметки, задачи и календарь готовы.");
     }
 
-    private async void Tick(object? sender, EventArgs e)
+    private bool pollingAudioDevice;
+    private async Task RefreshDeviceLabelAsync()
+    {
+        if(pollingAudioDevice)return;
+        pollingAudioDevice=true;
+        try
+        {
+            await audio.RefreshDeviceNameAsync();
+            if(!closing)AudioDeviceText.Text=audio.DeviceName;
+        }
+        catch(Exception error){App.Diagnostics?.Error(DiagnosticArea.UiTick,error);}
+        finally{pollingAudioDevice=false;}
+    }
+
+    private void Tick(object? sender, EventArgs e)
     {
         if(closing)return;
         if(!IsolatedMode)
@@ -208,8 +222,8 @@ public partial class MainWindow : Window
             if (++tickCount % 2 == 0)
             {
                 RefreshSystem(); RefreshVolume();
-                await media.RefreshAsync();
-                if (tickCount % 10 == 0) { await audio.RefreshDeviceNameAsync(); AudioDeviceText.Text = audio.DeviceName; }
+                _ = media.RefreshAsync();
+                if (tickCount % 10 == 0) _ = RefreshDeviceLabelAsync();
             }
             var hideForFullscreen = !clipFullscreen && settings.HideInFullscreen && WindowInterop.OtherAppFullscreen(handle);
             if(hiddenByFullscreen!=hideForFullscreen)
@@ -300,16 +314,24 @@ public partial class MainWindow : Window
     {
         if (closing) return;
         if(draggingWindow){dragMediaPending=true;return;}
-        var trackKey = media.Source + "\n" + media.Title + "\n" + media.Artist;
+        var snapshot = media.Snapshot();
+        var trackKey = snapshot.Key;
         bool previouslyAvailable = MediaPanel.Visibility == Visibility.Visible;
         bool trackChanged = trackKey != displayedTrack;
         if (trackChanged && media.Available && displayedTrack.Length > 0) BeginTrackVisualHold(trackKey);
         displayedTrack = trackKey;
         // Keep real controls unchanged while artwork loads; never layer a held bitmap over live metadata.
-        if (media.ArtworkReady || !previouslyAvailable)
+        if (snapshot.Ready || !previouslyAvailable)
         {
-            bool identityChanged = TrackTitle.Text != media.Title || TrackArtist.Text != media.Artist || !ReferenceEquals(Artwork.Source, media.Artwork);
-            void CommitIdentity() { TrackTitle.Text = media.Title; TrackArtist.Text = media.Artist; Artwork.Source = media.Artwork; ArtFallback.Visibility = media.Artwork == null ? Visibility.Visible : Visibility.Collapsed; }
+            bool identityChanged = TrackTitle.Text != snapshot.Title || TrackArtist.Text != snapshot.Artist || !ReferenceEquals(Artwork.Source, snapshot.Cover);
+            void CommitIdentity()
+            {
+                if(closing || snapshot.Key!=media.TrackKey || !ReferenceEquals(snapshot.Cover,media.Artwork))return;
+                TrackTitle.Text=snapshot.Title;
+                TrackArtist.Text=snapshot.Artist;
+                Artwork.Source=snapshot.Cover;
+                ArtFallback.Visibility=snapshot.Cover==null ? Visibility.Visible : Visibility.Collapsed;
+            }
             PresentTrackIdentity(CommitIdentity,identityChanged,previouslyAvailable);
         }
         MediaSource.Text = media.Error ?? (string.IsNullOrEmpty(media.Source) ? "Плееры Windows" : media.Source);

@@ -34,6 +34,12 @@ internal static class SelfTests
             Check("other tabs need no playback ticks",MainWindow.PlaybackWork(true,true,false,false,false,true)==(false,false));
             Check("album only refreshes timeline",MainWindow.PlaybackWork(true,true,false,true,false,true)==(false,true));
             Check("visible lyrics keep frame updates",MainWindow.PlaybackWork(true,true,false,true,true,true)==(true,true));
+            PlaybackCandidate[] choices=[new("youtube",2,true),new("a",3,false),new("b",3,false)];
+            Check("playing song outranks selected video", PlaybackSelection.Choose(choices,"youtube","a")==1);
+            Check("explicit music preference wins ties",PlaybackSelection.Choose(choices,"b","a")==2);
+            Check("active song survives reordered players",PlaybackSelection.Choose(choices.Reverse().ToArray(),null,"a")==1);
+            Check("video wins after music pauses",PlaybackSelection.Choose([choices[0],choices[1] with {Priority=0}],"a","a")==0);
+            Check("no selection after last player exits",PlaybackSelection.Choose([],null,"a")==-1);
             NotificationTests.Run(Check);
             ClipTests.Run(Check);
             DeviceIdentityTests.Run(root,Check,args);
