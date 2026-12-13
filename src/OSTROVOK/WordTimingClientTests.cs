@@ -130,6 +130,19 @@ internal static class WordTimingClientTests
         var afterCachedTimeout=await new WordTimingClient(cachedRecoveryHttp,local,(duration,token)=>{cachedRecoveryDelays.Add(duration.TotalMilliseconds);return Task.CompletedTask;})
             .ResolveAsync("123",track,connection,default,update=>{cacheBeforeNetwork=cachedRecoveryHandler.Calls==0&&update.Lines[0].Words?[1].Seconds==1.3;return Task.CompletedTask;});
         check("a live subscription shows 90-day-old cached words immediately and still recovers from its first timeout",cacheBeforeNetwork&&afterCachedTimeout?.Lines[0].Words?[1].Seconds==1&&cachedRecoveryHandler.Calls==2&&cachedRecoveryDelays.SequenceEqual(new[]{3000d}),"");
+        handler.Fail=true;
+        var renamed=track with{Title="ПЕСНЯ",Artist="исполнитель",Duration=30.025};
+        var offline=new WordTimingClient(cachedRecoveryHttp,local,(delay,token)=>throw new HttpRequestException());
+        cachedRecoveryHandler.Fail=true;
+        var reused=await offline.ResolveAsync("123",renamed,connection,default);
+        check("recording index survives casing and timestamp jitter",reused?.ServerWordsComplete==true,"");
+        foreach(var other in new[]{renamed with{Duration=30.09},externalTrack})
+        {
+            bool leaked=false;
+            try{await offline.ResolveAsync("123",other,connection,default,update=>{leaked=true;return Task.CompletedTask;});}
+            catch(HttpRequestException){}
+            check("recording index rejects different duration or audio source "+other.Duration,!leaked,"");
+        }
         var historyStore=new LocalStore(Path.Combine(root,"timing-history"));
         check("a paused track does not create a played-track history entry",!WordTimingHistory.Remember(historyStore,"recording-a",false)&&!Directory.Exists(Path.Combine(historyStore.Root,"timing-played")),"");
         check("actual playback persists the played-track indicator across sessions",WordTimingHistory.Remember(historyStore,"recording-a",true)&&WordTimingHistory.Remember(new LocalStore(historyStore.Root),"recording-a",false),"");

@@ -20,18 +20,53 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
             ?JsonSerializer.Serialize(new{track=metadata,playback=new{position=playback.Position,playing=playback.Playing}})
             :JsonSerializer.Serialize(new{track=metadata});
     }
+    private sealed record RecordingIndex(double Duration,string Hash);
+    private static string Digest(string value)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    private static string IndexPath(Uri endpoint,string id,LyricTrack track)=>
+        "word-timings/index/"+Digest(endpoint.AbsoluteUri+"\nyandex\n"+id+"\n"+track.AudioSource?.Fingerprint)+".json";
+
+    private void RememberRecording(Uri endpoint,string id,LyricTrack track,string cache)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(store.Root,"word-timings","index"));
+            store.Save(IndexPath(endpoint,id,track),new RecordingIndex(track.Duration,Path.GetFileNameWithoutExtension(cache)));
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
+        {
+            App.Diagnostics?.Error(DiagnosticArea.Storage,ex);
+        }
+    }
+
+    private LyricsResult? ReadWords(string path)
+    {
+        var result=store.Load<LyricsResult?>(path,()=>null);
+        if(result?.Lines is not {Length:>0} || result.PlainText==null ||
+           result.Lines.Any(line=>line?.Text==null || line.Words?.Any(w=>w==null)==true) ||
+           !result.Lines.Any(line=>line.Words is {Length:>0}) || !LyricsIntegrity.Accepted(result))return null;
+        return result with{ServerWordsComplete=true};
+    }
+
     internal async Task<LyricsResult?> ResolveAsync(string id,LyricTrack track,WordTimingConnection connection,CancellationToken cancellation,Func<LyricsResult,Task>? onUpdate=null,Func<Task<WordTimingPlayback?>>? playback=null)
     {
         if(!connection.Enabled||!Uri.TryCreate(connection.Endpoint,UriKind.Absolute,out var endpoint)||!ValidEndpoint(endpoint)||!string.IsNullOrEmpty(endpoint.UserInfo)||id.Length==0||!id.All(char.IsAsciiDigit))return null;
         string request=RequestJson(id,track);
-        string cache="word-timings/"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.AbsoluteUri+"\n"+request)))+".json";
-        var cached=store.Load<LyricsResult?>(cache,()=>null);
-        if(cached!=null&&(!LyricsIntegrity.Accepted(cached)||!cached.Lines.Any(line=>line.Words is {Length:>0})))cached=null;
+        string cache="word-timings/"+Digest(endpoint.AbsoluteUri+"\n"+request)+".json";
+        var index=store.Load<RecordingIndex?>(IndexPath(endpoint,id,track),()=>null);
+        LyricsResult? cached=null;
+        if(index?.Hash is {Length:64} hash && hash.All(char.IsAsciiHexDigit) &&
+           Math.Abs(index.Duration-track.Duration)<=.05)
+            cached=ReadWords("word-timings/"+hash+".json");
+        if(cached==null)
+        {
+            cached=ReadWords(cache);
+            if(cached!=null)RememberRecording(endpoint,id,track,cache);
+        }
         cancellation.ThrowIfCancellationRequested();
-        if(cached!=null&&onUpdate!=null)await onUpdate(cached with{ServerWordsComplete=true});
+        if(cached!=null&&onUpdate!=null)await onUpdate(cached);
         try{return await ResolveOnlineAsync(id,track,endpoint,request,cache,cached!=null,cancellation,onUpdate,playback);}
-        catch(HttpRequestException)when(cached!=null){return cached with{ServerWordsComplete=true};}
-        catch(OperationCanceledException)when(!cancellation.IsCancellationRequested&&cached!=null){return cached with{ServerWordsComplete=true};}
+        catch(HttpRequestException)when(cached!=null){return cached;}
+        catch(OperationCanceledException)when(!cancellation.IsCancellationRequested&&cached!=null){return cached;}
     }
     private Task PauseAsync(TimeSpan duration,CancellationToken cancellation)=>(wait??Task.Delay)(duration,cancellation);
     private async Task<byte[]?> ReadReplyAsync(HttpRequestMessage message,CancellationToken cancellation)
@@ -91,7 +126,7 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
                 var result=ParseResult(root.GetProperty("result"),id,track.Duration,source:track.AudioSource);
                 if(result==null)return null;
                 string content=root.GetProperty("result").GetRawText();
-                if(!refreshing||content!=delivered){Directory.CreateDirectory(Path.Combine(store.Root,"word-timings"));store.Save(cache,result);}
+                if(!refreshing||content!=delivered){Directory.CreateDirectory(Path.Combine(store.Root,"word-timings"));if(store.Save(cache,result))RememberRecording(endpoint,id,track,cache);}
                 if(!refreshing)return result;
                 if(onUpdate!=null&&content!=delivered)await onUpdate(result);
                 delivered=content;
