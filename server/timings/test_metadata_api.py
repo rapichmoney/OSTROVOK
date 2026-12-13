@@ -9,6 +9,7 @@ import urllib.request
 import base64
 import hashlib
 import secrets
+import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
@@ -29,6 +30,24 @@ class Signer:
 
 
 class MetadataApi(unittest.TestCase):
+    def test_restart_preserves_negative_cache_and_only_interrupts_pending_work(self):
+        cases = [('missing', 'unavailable', '{"reason":"lyrics-unavailable"}', 101),
+                 ('absent', 'unavailable', '{"reason":"NotFoundError"}', 102),
+                 ('ready', 'ready', '{}', 103),
+                 ('waiting', 'queued', None, 104),
+                 ('partial', 'running', '{}', 105)]
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        self.api.initialize_tracks(db)
+        db.executemany('INSERT INTO tracks VALUES (?,?,?,?)', cases)
+        for _ in range(2):
+            self.api.initialize_tracks(db)
+            self.assertEqual(db.execute('SELECT * FROM tracks ORDER BY updated').fetchall(),
+                             cases[:3] + [('waiting','interrupted',None,104),
+                                          ('partial','interrupted','{}',105)])
+        self.assertNotEqual(self.api.key_for(self.track),
+                            self.api.key_for(dict(self.track, source='alternate')))
+
     @classmethod
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()

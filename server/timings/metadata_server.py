@@ -120,13 +120,15 @@ def database():
         db.close()
 
 
-with database() as db:
+def initialize_tracks(db):
     db.execute("CREATE TABLE IF NOT EXISTS tracks (key TEXT PRIMARY KEY, status TEXT, result TEXT, updated REAL)")
     db.execute("UPDATE tracks SET status='interrupted' WHERE status IN ('queued','running')")
-    # Source acquisition can recover after the fallback-source upgrade.
-    for key,result in db.execute("SELECT key,result FROM tracks WHERE status='unavailable'").fetchall():
-        if json.loads(result or '{}').get('reason') in ('NotFoundError','lyrics-unavailable'):
-            db.execute("UPDATE tracks SET status='interrupted',updated=0 WHERE key=?",(key,))
+    # Preserve negative cache ages. Foreground and library requests have
+    # separate retry windows, and a different source already gets a new key.
+
+
+with database() as db:
+    initialize_tracks(db)
 
 
 def snapshot(key):
