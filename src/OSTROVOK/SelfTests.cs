@@ -29,6 +29,11 @@ internal static class SelfTests
             var store = new LocalStore(root);
             ShellInstallationTests.Run(root,Check);
             Check("lyric integrity fingerprints ignore spacing and punctuation",LyricsIntegrity.Fingerprint("One, two!")==LyricsIntegrity.Fingerprint("one\ntwo")&&LyricsIntegrity.Accepted(new LyricsResult("fixture",[new(0,"A corrected edition")])));
+            Check("hidden player stops playback rendering and timer",MainWindow.PlaybackWork(false,true,true,true,true,true)==(false,false));
+            Check("paused player stops playback rendering and timer",MainWindow.PlaybackWork(true,false,true,true,true,true)==(false,false));
+            Check("other tabs need no playback ticks",MainWindow.PlaybackWork(true,true,false,false,false,true)==(false,false));
+            Check("album only refreshes timeline",MainWindow.PlaybackWork(true,true,false,true,false,true)==(false,true));
+            Check("visible lyrics keep frame updates",MainWindow.PlaybackWork(true,true,false,true,true,true)==(true,true));
             NotificationTests.Run(Check);
             ClipTests.Run(Check);
             DeviceIdentityTests.Run(root,Check,args);

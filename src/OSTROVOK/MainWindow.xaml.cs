@@ -189,7 +189,12 @@ public partial class MainWindow : Window
     private async void Tick(object? sender, EventArgs e)
     {
         if(closing)return;
-        if(!IsolatedMode)media.CheckPlaybackHealth(Environment.TickCount64);
+        if(!IsolatedMode)
+        {
+            media.CheckPlaybackHealth(Environment.TickCount64);
+            if(!renderingPlayback && !clipMode)ApplyPendingWordTimings();
+            if(!lyricTimer.IsEnabled)UpdateTrackIntroduction();
+        }
         if (ticking || draggingWindow) return;
         ticking = true;
         try
@@ -207,6 +212,11 @@ public partial class MainWindow : Window
                 if (tickCount % 10 == 0) { await audio.RefreshDeviceNameAsync(); AudioDeviceText.Text = audio.DeviceName; }
             }
             var hideForFullscreen = !clipFullscreen && settings.HideInFullscreen && WindowInterop.OtherAppFullscreen(handle);
+            if(hiddenByFullscreen!=hideForFullscreen)
+            {
+                hiddenByFullscreen=hideForFullscreen;
+                RefreshPlaybackWork();
+            }
             Opacity = hideForFullscreen ? 0 : 1;
             IsHitTestVisible = !hideForFullscreen;
         }
@@ -214,7 +224,7 @@ public partial class MainWindow : Window
         finally { ticking = false; }
     }
 
-    private void UpdateClock() { UpdateIdleClockHands(DateTime.Now); Clock.Text = DateTime.Now.ToString("HH:mm"); HomeClock.Text = Clock.Text; HomeDate.Text = DateTime.Now.ToString("dddd, d MMMM", CultureInfo.GetCultureInfo("ru-RU")); }
+    private void UpdateClock() { if(IdleClockDial.IsVisible)UpdateIdleClockHands(DateTime.Now); Clock.Text = DateTime.Now.ToString("HH:mm"); HomeClock.Text = Clock.Text; HomeDate.Text = DateTime.Now.ToString("dddd, d MMMM", CultureInfo.GetCultureInfo("ru-RU")); }
     private void RefreshSystem()
     {
         monitor.Refresh(); RefreshGamepad(); Battery.Text = monitor.HasBattery ? monitor.Battery : DateTime.Now.ToString("ddd, d MMM", CultureInfo.GetCultureInfo("ru-RU")); PowerText.Text = monitor.BatteryDetail;
@@ -318,6 +328,8 @@ public partial class MainWindow : Window
         RefreshIdleContent(); UpdateToolbar(); UpdateYandexRating();
         if (!IsolatedMode) _ = RefreshYandexPlaybackAsync();
         RefreshTrackLyrics();
+        if (!media.Playing && media.Available && PlaybackSurfaceVisible && !IsolatedMode)
+            UpdateLyricPosition(media.Position);
         RequestRemoteWordTimings();
         TryCommitTrackVisual();
         RefreshLoadingShapes();

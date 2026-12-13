@@ -228,6 +228,7 @@ public partial class MainWindow
         HomePanel.Visibility = media.Available ? Visibility.Collapsed : Visibility.Visible;
         MediaPanel.Visibility = media.Available ? Visibility.Visible : Visibility.Collapsed;
         UpdateClipboardNoticeVisibility();
+        RefreshPlaybackWork();
         if (wasActive != compactMusicActive && !expanded && IsLoaded && !HasCompactNotification) { Motion.RevealContent(Header, 320, 0); UpdateCompactNotification(true); }
         UpdateIdleGlow();
         if(lyricsResult?.ServerWordsComplete==true&&media.Playing&&!timingHistoryPlaybackAttempted&&!IsolatedMode)UpdateWordTimingIndicator();

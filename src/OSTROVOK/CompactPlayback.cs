@@ -10,7 +10,7 @@ public partial class MainWindow
     private void UpdateAudioVisualization()
     {
         long now=Environment.TickCount64;double dt=Math.Clamp((now-audioVisualAt)/1000d,0,.05);audioVisualAt=now;
-        bool active=Motion.Enabled&&IsVisible&&!closing&&!hiding&&!draggingWindow&&!expanded&&Header.IsVisible&&media.Playing&&!IsolatedMode;
+        bool active=Motion.Enabled&&PlaybackSurfaceVisible&&!draggingWindow&&!expanded&&Header.IsVisible&&compactPlaybackPlaying&&!IsolatedMode;
         surfaceAudio.SetActive(active);
         if(active&&surfaceAudio.Ready)UpdateMeasuredEqualizer(surfaceAudio,dt);
     }
@@ -53,9 +53,9 @@ public partial class MainWindow
 
     private void UpdateCompactEqualizer()
     {
-        if(equalizerMeasured&&surfaceAudio.Ready&&compactPlaybackPlaying&&Header.IsVisible&&!expanded)return;
+        if(PlaybackSurfaceVisible&&equalizerMeasured&&surfaceAudio.Ready&&compactPlaybackPlaying&&Header.IsVisible&&!expanded)return;
         equalizerMeasured=false;
-        bool animate = compactPlaybackPlaying && Header.IsVisible && !expanded && !closing && Motion.Enabled;
+        bool animate = PlaybackSurfaceVisible && compactPlaybackPlaying && Header.IsVisible && !expanded && !closing && Motion.Enabled;
         if (animate == equalizerAnimating) return;
         equalizerAnimating = animate;
         double[] speeds = [420, 610, 470, 540];
@@ -105,7 +105,7 @@ public partial class MainWindow
         UpdateAudioVisualization();
         if(draggingWindow)return;
         UpdateTrackIntroduction();
-        if (!expanded && Header.IsVisible && CompactClockGroup.IsVisible) UpdateIdleClockHands(DateTime.Now);
+        if (!expanded && IdleClockDial.IsVisible) UpdateIdleClockHands(DateTime.Now);
         if (!closing && expanded && Navigation.SelectedIndex == 0 && media.Available && lyricsResult?.Synced == true)
         {
             double expandedPosition = media.Position;

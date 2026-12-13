@@ -35,9 +35,23 @@ public partial class MainWindow
         Closed+=(_,_)=>lyricSeekHint?.Dispose();
         compactReadAlong = new KaraokeLine(CompactTrack, singleLine: true) { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         CompactTextContent.Children.Add(compactReadAlong);
-        lyricTimer.Tick += (_, _) => UpdateLyricPosition(media.Position);
-        lyricTimer.Start();
-        if (!IsolatedMode) CompositionTarget.Rendering += RenderCompactLyrics;
+        lyricTimer.Tick += (_, _) =>
+        {
+            if (!media.Playing || !PlaybackSurfaceVisible || clipMode) return;
+            ApplyPendingWordTimings();
+            UpdateLyricPosition(media.Position);
+        };
+        if (!IsolatedMode)
+        {
+            IsVisibleChanged += (_, _) => RefreshPlaybackWork();
+            Header.IsVisibleChanged += (_, _) => RefreshPlaybackWork();
+            Timeline.IsVisibleChanged += (_, _) =>
+            {
+                RefreshPlaybackWork();
+                if(Timeline.IsVisible && media.Available && !closing)UpdateLyricPosition(media.Position);
+            };
+            LyricsScroll.IsVisibleChanged += (_, _) => RefreshPlaybackWork();
+        }
         Header.IsVisibleChanged += (_, _) => UpdateCompactEqualizer();
         LyricsScroll.IsVisibleChanged += (_, _) => {QueueCurrentLyricScroll();RefreshLoadingShapes();};
         LyricsScroll.SizeChanged += (_, _) => QueueCurrentLyricScroll();
@@ -139,7 +153,7 @@ public partial class MainWindow
         if (!loading) lyricsReadyVisualKey = CurrentVisualKey;
         LyricMotion.Stop(LyricsScroll);
         lyricSeekHint?.Clear();
-        lyricsResult = result; currentLyricIndex = -1; lyricViews.Clear(); lyricFills.Clear(); LyricsLines.Children.Clear();
+        lyricsResult = result; RefreshPlaybackWork(); currentLyricIndex = -1; lyricViews.Clear(); lyricFills.Clear(); LyricsLines.Children.Clear();
         if (!loading) App.Diagnostics?.Event(result?.Synced == true || !string.IsNullOrWhiteSpace(result?.PlainText) ? DiagnosticEvent.LyricsReady : DiagnosticEvent.LyricsMissing, DiagnosticArea.Lyrics, result?.Lines.Length ?? 0);
         LyricsStatus.Text = result?.Synced == true ? "Текст песни" : !string.IsNullOrWhiteSpace(result?.PlainText) ? "Текст без таймкодов" : result != null ? "Текст песни не найден" : status.StartsWith("Не удалось", StringComparison.Ordinal) ? "Текст песни недоступен" : status;
         LyricsStatus.Visibility = PlayerHasLyrics ? Visibility.Collapsed : Visibility.Visible;
@@ -175,13 +189,43 @@ public partial class MainWindow
                 row.Children.Add(view); row.Children.Add(fill);
                 lyricViews.Add(view); lyricFills.Add(fill); LyricsLines.Children.Add(row);
     }
+    private bool renderingPlayback, hiddenByFullscreen;
+    private bool PlaybackSurfaceVisible => IsVisible && !hiddenByFullscreen && !hiding && !closing;
+    internal static (bool Frames,bool Timer) PlaybackWork(bool visible,bool playing,bool compact,bool timeline,bool lyrics,bool motion)
+    {
+        if(!visible || !playing)return (false,false);
+        return (lyrics || compact && motion,compact || timeline || lyrics);
+    }
+
+    private void RefreshPlaybackWork()
+    {
+        if(IsolatedMode || closing)return;
+        bool compact=!expanded && Header.IsVisible && compactMusicActive && !settings.MiniMode;
+        bool lyrics=lyricsResult?.Synced==true && (compact && settings.LyricsOnCompact || expanded && LyricsScroll.IsVisible);
+        var work=PlaybackWork(PlaybackSurfaceVisible && !clipMode,media.Playing,compact,
+            expanded && Timeline.IsVisible,lyrics,Motion.Enabled);
+        if(renderingPlayback!=work.Frames)
+        {
+            renderingPlayback=work.Frames;
+            if(renderingPlayback)CompositionTarget.Rendering+=RenderCompactLyrics;
+            else CompositionTarget.Rendering-=RenderCompactLyrics;
+        }
+        if(!work.Frames || !compact)surfaceAudio.SetActive(false);
+        if(work.Timer!=lyricTimer.IsEnabled)
+        {
+            if(work.Timer)lyricTimer.Start();
+            else lyricTimer.Stop();
+        }
+        UpdateCompactEqualizer();
+    }
+
     private void UpdateLyricPosition(double position)
     {
         if(clipMode)return;
         if(draggingWindow)return;
         UpdateTrackIntroduction();
         if (closing) return;
-        if (media.Available && !seeking)
+        if (media.Available && !seeking && (Timeline.IsVisible || IsolatedMode))
         {
             Timeline.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
             Timeline.Value = Math.Min(Timeline.Maximum, position); Elapsed.Text = FormatTime(position);
