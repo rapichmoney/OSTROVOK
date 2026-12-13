@@ -529,6 +529,9 @@ public partial class MainWindow
             Check("clipboard notification appears inside expanded island", ClipboardNotice.IsVisible && ClipboardNoticeTitle.Text == "Текст скопирован");
             Capture(Path.Combine(output, "clipboard-notice.png"));
             SetExpanded(false); await AwaitShellAsync();
+            SetExpanded(true); await AwaitShellAsync();
+            Check("expanded clipboard never duplicates toolbar", ClipboardNotice.IsVisible && !CompactCard.IsVisible);
+            SetExpanded(false); await AwaitShellAsync();
             Check("clipboard becomes a compact notification card", CompactCard.IsVisible && CompactCardTitle.Text == "Текст скопирован" && Header.Visibility == Visibility.Collapsed && !CompactNotice.IsVisible && CompactTrack.Visibility == Visibility.Collapsed && ClipboardNotice.Visibility == Visibility.Collapsed && Math.Abs(Height - CompactPresentationHeight) < .1);
             Capture(Path.Combine(output, "clipboard-compact.png"));
             double shortNoticeWidth = Width;
@@ -753,8 +756,8 @@ public partial class MainWindow
                 verificationClipboardText = reply.Text;
                 HandleCopiedText(reply);
                 for (int attempt = 0; attempt < 100 && reply.TranslationState.StartsWith("Переводим на ", StringComparison.Ordinal); attempt++) await Task.Delay(200);
-                Check("activated Russian reply is translated and copied into simulated clipboard", reply.Translation.Any(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z') && verificationClipboardText == reply.Translation && lastClipboard == reply.Translation);
-                Check("reverse reply preserves original and consumes trigger", reply.Text == "Привет, мир" && !translationGate.EnglishReplyArmed && ClipboardNoticeTitle.Text == "На английский · скопировано");
+                Check("single copy keeps Russian original", reply.Translation.Any(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z') && verificationClipboardText == reply.Text);
+                Check("reverse reply preserves original and consumes trigger", reply.Text == "Привет, мир" && !translationGate.EnglishReplyArmed && ClipboardNoticeTitle.Text == "Перевод на английский");
             }
         }
         catch (Exception ex) { failures++; checks.Add(new { name = "exception", pass = false, detail = ex.ToString() }); }

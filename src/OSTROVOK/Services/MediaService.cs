@@ -116,13 +116,13 @@ public sealed partial class MediaService : IDisposable
     }
     public async Task RefreshAsync()
     {
-        if (disposed || manager == null) return;
+        if (disposed) return;
         if (updating) { refreshPending = true; return; }
         updating = true;
         try
         {
             long revision = nativeRevision;
-            Sessions = manager.GetSessions().Where(x => !ExcludedMediaSource(x.SourceAppUserModelId)).ToArray();
+            Sessions = manager?.GetSessions().Where(x => !ExcludedMediaSource(x.SourceAppUserModelId)).ToArray() ?? [];
             if(ClipOwnerTrackId is {} clipOwner && lastNativeState is {} clipTrack && clipTrack.TrackId==clipOwner)
             { UpdateNativePlayback(clipTrack); Updated?.Invoke(); return; }
             var candidates = new List<(GlobalSystemMediaTransportControlsSession Session, int Priority)>();
@@ -132,7 +132,7 @@ public sealed partial class MediaService : IDisposable
                 {
                     var metadata = await candidate.TryGetMediaPropertiesAsync();
                     bool video = VideoSource(candidate.SourceAppUserModelId, metadata.Artist, metadata.PlaybackType);
-                    bool candidatePlaying = CanonicalSource(candidate.SourceAppUserModelId) == "ru.yandex.desktop.music" && lastNativeState != null && Environment.TickCount64 - nativeMetadataAt < 8000
+                    bool candidatePlaying = CanonicalSource(candidate.SourceAppUserModelId) == "ru.yandex.desktop.music" && lastNativeState != null && Environment.TickCount64 - nativeMetadataAt < 3200
                         ? lastNativeState.Playing
                         : candidate.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
                     candidates.Add((candidate, SessionPriority(candidatePlaying, video)));
@@ -142,13 +142,21 @@ public sealed partial class MediaService : IDisposable
             var next = candidates.OrderByDescending(x => x.Priority)
                 .ThenByDescending(x => CanonicalSource(x.Session.SourceAppUserModelId) == CanonicalSource(SelectedSource ?? ""))
                 .ThenByDescending(x => CanonicalSource(x.Session.SourceAppUserModelId) == Source)
-                .ThenByDescending(x => ReferenceEquals(x.Session, manager.GetCurrentSession()))
+                .ThenByDescending(x => ReferenceEquals(x.Session, manager?.GetCurrentSession()))
                 .Select(x => x.Session).FirstOrDefault();
             var browserVideo = nativeOnly || App.SelfTestMode || App.VerificationMode ? null : await YouTubeBrowserBridge.Shared.ReadAsync();
             if (revision != nativeRevision) { refreshPending = true; return; }
-            bool nativeMusicPlaying = lastNativeState is { Playing: true } && Environment.TickCount64 - nativeMetadataAt < 8000;
+            bool nativeMusicPlaying = lastNativeState is { Playing: true } && Environment.TickCount64 - nativeMetadataAt < 3200;
             if (nativeMusicPlaying && Source != "ru.yandex.desktop.music" && !candidates.Any(x => x.Priority == 3 && CanonicalSource(x.Session.SourceAppUserModelId) != "ru.yandex.desktop.music"))
-            { UpdateNativePlayback(lastNativeState!); Updated?.Invoke(); return; }
+            {
+                var sampledAt=nativeMetadataAt;
+                DisconnectSession();
+                if(UpdateNativePlayback(lastNativeState!))
+                {
+                    nativeMetadataAt=nativeUpdatedAt=sampledAt;
+                    Updated?.Invoke(); return;
+                }
+            }
             if (!nativeMusicPlaying && !candidates.Any(x => x.Priority == 3) && browserVideo != null && (browserVideo.Playing || Source == "youtube.bridge" || next == null && lastNativeState == null))
             {
                 if (!sourceStability.Accept(Source, "youtube.bridge", false, Environment.TickCount64)) return;
@@ -162,16 +170,17 @@ public sealed partial class MediaService : IDisposable
                 if (changed) { SelectArtworkOwner(CurrentArtworkOwner); ArtworkReady = false; LoadYouTubeArtwork(youtubeId); }
                 Updated?.Invoke(); return;
             }
-            if (!nativeMusicPlaying && !candidates.Any(x => x.Priority > 0))
+            if (!nativeOnly && !App.SelfTestMode && !App.VerificationMode && !nativeMusicPlaying && !candidates.Any(x => x.Priority > 0))
             {
                 var video = await youTube.ReadAsync();
                 if (revision != nativeRevision) { refreshPending = true; return; }
                 if (video != null)
                 {
-                    if (!sourceStability.Accept(Source, "youtube.window", false, Environment.TickCount64)) return;
+                    string windowSource=video.Music?"yandex.web":"youtube.window";
+                    if (!sourceStability.Accept(Source, windowSource, video.Music, Environment.TickCount64)) return;
                     DisconnectSession(); nativeAvailable = false; windowVideoAvailable = true;
-                    bool changed=Source!="youtube.window"||youtubeId!=video.Id||Title!=video.Title;
-                    Source = "youtube.window"; IsVideo = true; Title = video.Title; Artist = video.Artist; Album = "";youtubeId=video.Id;
+                    bool changed=Source!=windowSource||youtubeId!=video.Id||Title!=video.Title;
+                    Source = windowSource; IsVideo = !video.Music; Title = video.Title; Artist = video.Artist; Album = "";youtubeId=video.Id;
                     Playing = video.Playing; Duration = 0;
                     if(changed){SelectArtworkOwner(CurrentArtworkOwner);if(youtubeId.Length==11){ArtworkReady=false;LoadYouTubeArtwork(youtubeId);}}
                     CanPlay = CanNext = CanPrevious = CanSeek = false;
@@ -180,17 +189,18 @@ public sealed partial class MediaService : IDisposable
                 }
             }
             windowVideoAvailable = false;
-            if (Source == "ru.yandex.desktop.music" && lastNativeState is { Playing: true } && Environment.TickCount64 - nativeUpdatedAt < 8000 &&
+            if (Source == "ru.yandex.desktop.music" && lastNativeState is { Playing: true } && Environment.TickCount64 - nativeUpdatedAt < 3200 &&
                 !candidates.Any(x => x.Priority == 3))
             {
                 DisconnectSession(); nativeAvailable = true; IsVideo = false; return;
             }
             if (next == null)
             {
-                if ((nativeAvailable || externalPositionAvailable && Source == "ru.yandex.desktop.music") && Environment.TickCount64 - nativeUpdatedAt < 8000)
+                if ((nativeAvailable || externalPositionAvailable && Source == "ru.yandex.desktop.music") && Environment.TickCount64 - nativeUpdatedAt < 3200)
                 {
                     DisconnectSession(); session = null; nativeAvailable = true; return;
                 }
+                FreezeLostPlayback();
                 if (!sourceStability.Accept(Source, "", false, Environment.TickCount64)) return;
                 nativeAvailable = false;
                 DisconnectSession();
@@ -213,7 +223,7 @@ public sealed partial class MediaService : IDisposable
             nativeAvailable = false;
             var playback = next.GetPlaybackInfo();
             var timeline = next.GetTimelineProperties();
-            var native = CanonicalSource(next.SourceAppUserModelId) == "ru.yandex.desktop.music" && Environment.TickCount64 - nativeMetadataAt < 8000 ? lastNativeState : null;
+            var native = CanonicalSource(next.SourceAppUserModelId) == "ru.yandex.desktop.music" && Environment.TickCount64 - nativeMetadataAt < 3200 ? lastNativeState : null;
             if(native!=null&&!string.IsNullOrWhiteSpace(properties.Title)&&!string.Equals(properties.Title,native.Title,StringComparison.OrdinalIgnoreCase)&&Environment.TickCount64-nativeMetadataAt>1500)
             {
                 native=null;externalPositionAvailable=false;nativeTrackId="";
@@ -223,6 +233,7 @@ public sealed partial class MediaService : IDisposable
             Album = properties.AlbumTitle;
             Source = CanonicalSource(next.SourceAppUserModelId);
             IsVideo = VideoSource(Source, Artist, properties.PlaybackType);
+            if(native==null)externalPositionAvailable=false;
             Playing = native?.Playing ?? playback.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             CanPlay = playback.Controls.IsPlayPauseToggleEnabled;
             CanNext = playback.Controls.IsNextEnabled;
@@ -235,7 +246,6 @@ public sealed partial class MediaService : IDisposable
             if (!PreferNativeArtwork && (thumbnailDirty || track != lastTrack || (Artwork == null && properties.Thumbnail != null)))
             {
                 thumbnailDirty = false;
-                if (track != lastTrack && native == null) externalPositionAvailable = false;
                 lastTrack = track;
                 if (properties.Thumbnail != null && (native == null || string.Equals(properties.Title, native.Title, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -254,10 +264,21 @@ public sealed partial class MediaService : IDisposable
                 }
                 else if (Source != "ru.yandex.desktop.music") { Artwork = null; ArtworkReady = true; }
             }
-            Error = null; Updated?.Invoke();
+            lastGoodPoll=Environment.TickCount64; Error = null; Updated?.Invoke();
         }
-        catch (Exception ex) { Error = "Плеер недоступен: " + ex.Message; Updated?.Invoke(); }
+        catch (Exception ex) { if(Environment.TickCount64-lastGoodPoll>5000)FreezeLostPlayback(); Error = "Плеер недоступен: " + ex.Message; Updated?.Invoke(); }
         finally { updating = false; if (refreshPending && !disposed) { refreshPending = false; RequestRefresh(); } }
+    }
+    private long lastGoodPoll;
+    internal void FreezeLostPlayback()
+    {
+        if(!Playing)return;
+        double position=Position;
+        Playing=false;
+        externalPositionAvailable=false;
+        var now=DateTimeOffset.UtcNow;
+        clock.Sample(position,Duration,false,1,now,now);
+        Updated?.Invoke();
     }
     private void ManagerChanged(GlobalSystemMediaTransportControlsSessionManager sender, object args) => RequestRefresh();
     private void SessionChanged(GlobalSystemMediaTransportControlsSession sender, object args) => RequestRefresh();

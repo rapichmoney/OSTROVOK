@@ -109,8 +109,12 @@ public partial class MainWindow
             if (target == "ru" && !copyResult) translationGate.Complete(target, result.Language);
             if (ReferenceEquals(noticeEntry, entry))
             {
-                if (target == "en" || copyResult) await CopyTranslationResultAsync(entry, token, target, pasteTarget);
-                else ShowClipboardNotice(entry, "Перевод на русский", result.Text, 5);
+                if (copyResult) await CopyTranslationResultAsync(entry, token, target, pasteTarget);
+                else
+                {
+                    if (target == "en") translationGate.Reset();
+                    ShowClipboardNotice(entry, target == "en" ? "Перевод на английский" : "Перевод на русский", result.Text, 5);
+                }
             }
         }
         catch (OperationCanceledException) { if (!token.IsCancellationRequested) TranslationFailed(entry, "Сервис не ответил вовремя. Исходный текст сохранён."); }

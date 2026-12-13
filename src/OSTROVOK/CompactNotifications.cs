@@ -36,7 +36,7 @@ public partial class MainWindow
         System.Windows.Controls.Grid.SetRow(CompactCard, expanded && (UpdateNoticeActive || DeviceNoticeVisible) ? 1 : 0);
         CompactCard.MinHeight = 0;
         bool cardVisible=!collapseContentActive&&active&&(!expanded||UpdateNoticeActive||DeviceNoticeVisible);
-        if(!expanded)CompactCard.Visibility=cardVisible?Visibility.Visible:Visibility.Collapsed;
+        if(!expanded || !cardVisible && Grid.GetRow(CompactCard)==0)CompactCard.Visibility=cardVisible?Visibility.Visible:Visibility.Collapsed;
         CompactLeftHandle.Visibility = CompactRightHandle.Visibility = expanded || active ? Visibility.Collapsed : Visibility.Visible;
         UpdateLaterButton.Visibility = Visibility.Collapsed; CompactCardAction.IsEnabled = true;
         CompactCardAction.Visibility = Visibility.Visible;
@@ -108,6 +108,8 @@ public partial class MainWindow
         }
         if(expanded)SetExpandedNoticeVisible(CompactCard,cardVisible);
         if (transition && !expanded && IsLoaded) Motion.RevealContent(active ? (FrameworkElement)CompactCard : Header, 330, 150);
+        if (resizeShell && expanded && transition && IsLoaded && !draggingWindow && Navigation.SelectedIndex==0 && !media.Available)
+            AnimateExpansion(true);
         if (!resizeShell || expanded || !IsLoaded || draggingWindow) return;
         var area = Services.WindowInterop.WorkArea(handle);
         double width = Math.Min(CompactPresentationWidth, area.Width), height = Math.Min(CompactPresentationHeight, area.Height);

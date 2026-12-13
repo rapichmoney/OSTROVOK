@@ -5,6 +5,13 @@ internal static class YouTubeWindowProbeTests
 {
     internal static async Task RunAsync(Action<string,bool,string> check)
     {
+        check("music browser title and exact origin",YouTubeWindowProbe.MusicTitle("folk — слушать онлайн")=="folk" && YouTubeWindowProbe.MusicHost("music.yandex.ru/track/1")!=null && YouTubeWindowProbe.MusicHost("https://music.yandex.ru.example.org")==null,"");
+        using var sample=new MediaService(true);
+        sample.UpdateNativePlayback(new YandexLyricsBridge.PlaybackState(2,.5,"lost",false,false,true,true,"Song","Artist",30,true));
+        sample.FreezeLostPlayback();
+        double frozen=sample.Position;
+        await Task.Delay(60);
+        check("lost source stops lyric clock",!sample.Playing && Math.Abs(sample.Position-frozen)<.01,"");
         int snapshots=0;var inspected=new List<IntPtr>();
         YouTubeWindowProbe.BrowserWindow[] windows=[new(new(1),"Без видео — Браузер","browser"),new(new(2),"Поддельное видео - YouTube","editor"),
             new(new(3),"Первое видео - YouTube — Браузер","browser"),new(new(4),"Второе видео - YouTube — Chrome","chrome")];

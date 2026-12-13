@@ -11,7 +11,7 @@ namespace OSTROVOK.Services;
 // Read the visible YouTube window and its address bar. No browsing history or other tabs.
 internal sealed class YouTubeWindowProbe
 {
-    internal sealed record Video(string Title, bool Playing,string Id="",string Artist="YouTube");
+    internal sealed record Video(string Title, bool Playing,string Id="",string Artist="YouTube",bool Music=false);
     internal sealed record BrowserWindow(IntPtr Handle,string Caption,string ProcessName);
     private readonly Func<IEnumerable<BrowserWindow>> enumerate;
     private readonly Func<IntPtr,bool> playing;
@@ -33,7 +33,8 @@ internal sealed class YouTubeWindowProbe
         }
         return id!=null&&Regex.IsMatch(id,"^[a-zA-Z0-9_-]{11}$")?id:null;
     }
-    private static string? ReadAddress(IntPtr handle)
+    private static string? ReadAddress(IntPtr handle) => ReadLocation(handle,false);
+    private static string? ReadLocation(IntPtr handle,bool music)
     {
         var edits=AutomationElement.FromHandle(handle).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit));
         foreach(AutomationElement edit in edits)
@@ -41,7 +42,7 @@ internal sealed class YouTubeWindowProbe
             var parent=TreeWalker.ControlViewWalker.GetParent(edit);bool webContent=false;
             for(int depth=0;parent!=null&&depth<32;depth++,parent=TreeWalker.ControlViewWalker.GetParent(parent))
             {if(parent.Current.ControlType==ControlType.Document){webContent=true;break;}if(parent.Current.ControlType==ControlType.Window)break;}
-            if(!webContent&&edit.TryGetCurrentPattern(ValuePattern.Pattern,out var value)&&value is ValuePattern pattern&&VideoId(pattern.Current.Value) is string id)return id;
+            if(!webContent&&edit.TryGetCurrentPattern(ValuePattern.Pattern,out var value)&&value is ValuePattern pattern&& (music ? MusicHost(pattern.Current.Value) : VideoId(pattern.Current.Value)) is string id)return id;
         }
         return null;
     }
@@ -86,6 +87,28 @@ internal sealed class YouTubeWindowProbe
         }
         return cached;
     }
+    internal static string? MusicHost(string value)
+    {
+        if(!Uri.TryCreate(value.Contains("://")?value:"https://"+value,UriKind.Absolute,out var uri)
+            || uri.Scheme!="https" || uri.UserInfo.Length!=0 || !uri.IsDefaultPort) return null;
+        return uri.Host is "music.yandex.ru" or "music.yandex.com" or "music.yandex.kz" or "music.yandex.by" ? uri.Host : null;
+    }
+    internal static string? MusicTitle(string caption)
+    {
+        var match=Regex.Match(caption,@"^(.+?)\s+[-—–]\s+(?:слушать онлайн|Яндекс Музыка|Yandex Music)",RegexOptions.IgnoreCase);
+        return match.Success ? match.Groups[1].Value.Trim() : null;
+    }
+    private static bool MusicPlaying(IntPtr handle)
+    {
+        if(ReadLocation(handle,true)==null)return false;
+        var document=AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document));
+        if(document==null)return false;
+        var pause=new OrCondition(new[]{"Пауза","Поставить на паузу","Приостановить","Pause"}
+            .Select(name=>(System.Windows.Automation.Condition)new PropertyCondition(AutomationElement.NameProperty,name)).ToArray());
+        return document.FindFirst(TreeScope.Descendants,new AndCondition(pause,
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)))!=null;
+    }
     private Video? ReadVisibleVideo()
     {
         Status = "No YouTube window";
@@ -93,7 +116,13 @@ internal sealed class YouTubeWindowProbe
         {
             try
             {
-                if (candidate.Handle==IntPtr.Zero||!IsBrowser(candidate.ProcessName)||VideoTitle(candidate.Caption) is not string title)continue;
+                if(candidate.Handle==IntPtr.Zero||!IsBrowser(candidate.ProcessName))continue;
+                if(VideoTitle(candidate.Caption) is not string title)
+                {
+                    if(MusicTitle(candidate.Caption) is string song && MusicPlaying(candidate.Handle))
+                        return new Video(song,true,"","Яндекс Музыка",true);
+                    continue;
+                }
                 Status = "YouTube window; playback control unavailable";
                 if (playing(candidate.Handle))
                 {
@@ -126,7 +155,7 @@ internal sealed class YouTubeWindowProbe
             if(length<=0||length>32768)return true;
             var caption=new StringBuilder(length+1);GetWindowText(handle,caption,caption.Capacity);
             string text=caption.ToString();
-            if(VideoTitle(text)==null)return true;
+            if(VideoTitle(text)==null && MusicTitle(text)==null)return true;
             try
             {
                 GetWindowThreadProcessId(handle,out uint id);

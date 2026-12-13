@@ -21,7 +21,7 @@ public partial class MainWindow
             yandexLyrics.PrefetchEnabled = settings.LyricsEnabled && settings.YandexLyricsEnabled;
             var state = await yandexLyrics.PlaybackAsync();
             if (closing || (!IsYandexSelected && !media.IsVideo && media.Source.Length != 0) || seeking || writingYandexVolume || ratingYandex || revision != yandexCommandRevision) return;
-            if (state == null && Environment.TickCount64 - yandexStateAt < 8000) return;
+            if (state == null && Environment.TickCount64 - yandexStateAt < 3200) return;
             yandexPlayback = state;
             if (state != null)
             {
