@@ -206,7 +206,7 @@ public partial class MainWindow
     {
         if(draggingWindow)return;
         bool wasActive = compactMusicActive;
-        compactMusicActive = pausePresentation.IsActive(media.Available && !string.IsNullOrWhiteSpace(media.Title), media.Playing, Environment.TickCount64);
+        compactMusicActive = pausePresentation.IsActive(media.Available && !string.IsNullOrWhiteSpace(media.Title), media.Playing, Environment.TickCount64, media.IsVideo);
         if (!compactMusicActive) { stableMusicWidth.Resolve(0, 0, false); CancelTrackVisualHold(); }
         HomeClock.Text = DateTime.Now.ToString("HH:mm"); HomeDate.Text = DateTime.Now.ToString("dddd, d MMMM", CultureInfo.GetCultureInfo("ru-RU"));
         UpdateKeyboardIndicator(KeyboardStatus());

@@ -268,7 +268,7 @@ public sealed partial class MediaService : IDisposable
                     DisconnectSession(); session = null; nativeAvailable = true; return;
                 }
                 FreezeLostPlayback();
-                if (!sourceStability.Accept(Source, "", false, Environment.TickCount64)) return;
+                if (!sourceStability.Accept(Source, "", false, Environment.TickCount64, IsVideo)) return;
                 windowVideoAvailable=false;
                 nativeAvailable = false;
                 DisconnectSession();

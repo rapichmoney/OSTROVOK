@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace OSTROVOK.Services;
 
-// Read the visible YouTube window and its address bar. No browsing history or other tabs.
+// Read the visible YouTube window and its address bar. Match only the last playing tab by name when it loses focus.
 internal sealed class YouTubeWindowProbe
 {
     internal sealed record Video(string Title, bool Playing,string Id="",string Artist="YouTube",bool Music=false);
@@ -79,7 +79,7 @@ internal sealed class YouTubeWindowProbe
     internal async Task<Video?> ReadAsync()
     {
         if (pending == null && Environment.TickCount64 - sampledAt >= 2000)
-            pending = Task.Run(ReadVisibleVideo);
+            pending = Task.Run(() => ReadVisibleVideo());
         if (pending != null)
         {
             try { cached = await pending.WaitAsync(TimeSpan.FromMilliseconds(350)); pending = null; sampledAt = Environment.TickCount64; }
@@ -109,18 +109,37 @@ internal sealed class YouTubeWindowProbe
         return document.FindFirst(TreeScope.Descendants,new AndCondition(pause,
             new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)))!=null;
     }
-    private Video? ReadVisibleVideo()
+    private IntPtr lastWindow;
+    private Video? lastVideo;
+
+    private static bool HasTab(IntPtr handle, string title)
+    {
+        var match = new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem),
+            new PropertyCondition(AutomationElement.NameProperty, title + " - YouTube"));
+        return AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants, match) != null;
+    }
+
+    internal Video? ReadVisibleVideo(Func<IntPtr,string,bool>? hasTab = null)
     {
         Status = "No YouTube window";
+        Video? held = null;
         foreach (var candidate in enumerate())
         {
             try
             {
                 if(candidate.Handle==IntPtr.Zero||!IsBrowser(candidate.ProcessName))continue;
-                if(VideoTitle(candidate.Caption) is not string title)
+                var visible = VideoTitle(candidate.Caption);
+                if (candidate.Handle == lastWindow && lastVideo is { } previous &&
+                    (visible == previous.Title || (hasTab ?? HasTab)(candidate.Handle, previous.Title)))
+                    held = previous with { Playing = false };
+                if(visible is not string title)
                 {
                     if(MusicTitle(candidate.Caption) is string song && MusicPlaying(candidate.Handle))
+                    {
+                        lastVideo = null;
                         return new Video(song,true,"","Яндекс Музыка",true);
+                    }
                     continue;
                 }
                 Status = "YouTube window; playback control unavailable";
@@ -130,12 +149,14 @@ internal sealed class YouTubeWindowProbe
                     try{id=address(candidate.Handle)??"";}
                     catch(Exception error)when(error is InvalidOperationException or System.ComponentModel.Win32Exception or COMException or ElementNotAvailableException){ }
                     if(id.Length>0&&!Regex.IsMatch(id,"^[a-zA-Z0-9_-]{11}$"))id="";
-                    Status = "Playing"; return new Video(title,true,id,id.Length>0?CachedAuthor(id):"YouTube");
+                    lastWindow = candidate.Handle;
+                    Status = "Playing"; return lastVideo = new Video(title,true,id,id.Length>0?CachedAuthor(id):"YouTube");
                 }
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException or ElementNotAvailableException) { Status = ex.GetType().Name; }
         }
-        return null;
+        if (held != null) Status = "Last video";
+        return lastVideo = held;
     }
     internal static bool IsBrowser(string processName)=>processName.Equals("browser",StringComparison.OrdinalIgnoreCase)||processName.Equals("chrome",StringComparison.OrdinalIgnoreCase)||processName.Equals("msedge",StringComparison.OrdinalIgnoreCase)||processName.Equals("firefox",StringComparison.OrdinalIgnoreCase);
     private static bool HasPauseButton(IntPtr handle)

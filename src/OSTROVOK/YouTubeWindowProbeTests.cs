@@ -32,6 +32,18 @@ internal static class YouTubeWindowProbeTests
         check("repeated reads retain one cached window snapshot for two seconds",snapshots==1&&inspected.Count==2,"");
         var closing=new YouTubeWindowProbe(()=>windows.Skip(2),handle=>handle==new IntPtr(3)?throw new System.Windows.Automation.ElementNotAvailableException():true);
         check("a closing browser window does not hide another playing video",await closing.ReadAsync() is {Title:"Второе видео",Playing:true},"");
+        bool active = true;
+        var caption = "Clip - YouTube";
+        var fallback = new YouTubeWindowProbe(() => [new(new(5), caption, "browser")], _ => active);
+        check("window confirms playback", fallback.ReadVisibleVideo() is { Playing:true }, "");
+        active = false;
+        check("pause keeps last clip", fallback.ReadVisibleVideo() is { Title:"Clip", Playing:false }, "");
+        caption = "Other tab";
+        check("hidden tab keeps a static clip", fallback.ReadVisibleVideo((_, title) => title == "Clip") is { Playing:false }, "");
+        check("closing tab releases clip", fallback.ReadVisibleVideo((_, _) => false) == null, "");
+        caption = "Next - YouTube";
+        active = true;
+        check("next playback replaces clip", fallback.ReadVisibleVideo() is { Title:"Next", Playing:true }, "");
         var paused=new YouTubeWindowProbe(()=>windows,_=>false);
         check("a visible paused video never becomes playing media",await paused.ReadAsync()==null,"");
         check("supported browser process names preserve case-insensitive matching",YouTubeWindowProbe.IsBrowser("Browser")&&YouTubeWindowProbe.IsBrowser("CHROME")&&YouTubeWindowProbe.IsBrowser("msedge")&&YouTubeWindowProbe.IsBrowser("firefox")&&!YouTubeWindowProbe.IsBrowser("browser-helper"),"");

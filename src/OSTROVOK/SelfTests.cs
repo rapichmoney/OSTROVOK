@@ -122,6 +122,10 @@ internal static class SelfTests
             bool rejectedVideoId = false;
             try { YouTubeBrowserBridge.ToggleExpression("invalid-video-id"); } catch (ArgumentException) { rejectedVideoId = true; }
             Check("YouTube playback command rejects invalid video identifiers", rejectedVideoId);
+            var videoHold = new MediaSourceStability();
+            Check("video holds through a missed browser sample", !videoHold.Accept("browser","",false,0,true) && !videoHold.Accept("browser","",false,3000,true));
+            Check("video recovery resets loss timer", videoHold.Accept("browser","browser",false,3100,true) && !videoHold.Accept("browser","",false,5000,true));
+            Check("persistent video loss releases header", videoHold.Accept("browser","",false,9500,true));
             var sourceHold = new MediaSourceStability();
             Check("short video and empty-session observations cannot replace music", !sourceHold.Accept("music", "video", false, 1000) && !sourceHold.Accept("music", "video", false, 1600) && sourceHold.Accept("music", "music", true, 1700) && !sourceHold.Accept("music", "", false, 1800));
             Check("confirmed music pause switches to video after a stable interval", !sourceHold.Accept("music", "video", false, 2000) && !sourceHold.Accept("music", "video", false, 3199) && sourceHold.Accept("music", "video", false, 3200));
@@ -235,6 +239,9 @@ internal static class SelfTests
                 Check("slider rail stays visible on background " + backdrop[0], backdrop.All(x => ControlContrast.Ratio(x, contrast.Rail) >= 3));
                 Check("slider thumb and rim keep opposite colors " + backdrop[0], ControlContrast.Ratio(contrast.Ink, contrast.Rim) >= 20);
             }
+            var pausedVideo = new PausePresentation();
+            Check("paused video stays visible", pausedVideo.IsActive(true,false,0,true) && pausedVideo.IsActive(true,false,60000,true));
+            Check("closed video releases header", !pausedVideo.IsActive(false,false,60001,true));
             var pause = new PausePresentation();
             Check("paused music stays visible during grace period", pause.IsActive(true, false, 1000) && pause.IsActive(true, false, 5999));
             Check("paused music becomes idle after five seconds", !pause.IsActive(true, false, 6000));
