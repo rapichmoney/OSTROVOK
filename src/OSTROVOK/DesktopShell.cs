@@ -22,7 +22,16 @@ public partial class MainWindow
     private string lastKeyboardLabel = "";
     private readonly PausePresentation pausePresentation = new();
     private bool compactMusicActive;
-    private double CompactWidth => (settings.CompactWidthOverride > 0 ? Math.Clamp(settings.CompactWidthOverride, settings.MiniMode ? 100 : 220, 1600) : settings.MiniMode ? 100 : 318) * Math.Clamp(settings.CompactScale, 75, 150) / 100;
+    private double SelectedCompactWidth
+    {
+        get => settings.MiniMode ? settings.ClockWidthOverride : settings.CompactWidthOverride;
+        set
+        {
+            if (settings.MiniMode) settings.ClockWidthOverride = value;
+            else settings.CompactWidthOverride = value;
+        }
+    }
+    private double CompactWidth => (SelectedCompactWidth > 0 ? Math.Clamp(SelectedCompactWidth, settings.MiniMode ? 100 : 220, 1600) : settings.MiniMode ? 100 : 318) * Math.Clamp(settings.CompactScale, 75, 150) / 100;
     private double CompactHeight => 44 * Math.Clamp(settings.CompactScale, 75, 150) / 100;
     private double ExpandedBaseWidth => settings.ExpandedWidthOverride > 0 ? Math.Clamp(settings.ExpandedWidthOverride, 440, 900) : 440;
     private double ExpandedUiScale
@@ -81,6 +90,10 @@ public partial class MainWindow
             var press=new ScaleTransform(.82,.82);pin.RenderTransformOrigin=new Point(.5,.5);pin.RenderTransform=press;Motion.Tween(press,ScaleTransform.ScaleXProperty,1,380,easingOverride:spring);Motion.Tween(press,ScaleTransform.ScaleYProperty,1,380,easingOverride:spring);
         };
         DockPanel.SetDock(pin, Dock.Right); TopNavigation.Children.Add(pin);
+        var minimize = IconButton("Свернуть остров", "M 3,12 L 21,12", false);
+        minimize.Click += (_, _) => MinimizeIsland();
+        DockPanel.SetDock(minimize, Dock.Right);
+        TopNavigation.Children.Add(minimize);
         var gear = IconButton("Настройки", "M 9,2 L 15,2 L 16,6 L 20,8 L 23,12 L 20,16 L 16,18 L 15,22 L 9,22 L 8,18 L 4,16 L 1,12 L 4,8 L 8,6 Z M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8", false);
         if (gear.Content is System.Windows.Shapes.Path cog)
         { cog.Data = SettingsGear(); cog.Width = cog.Height = 16; cog.StrokeThickness = 1.6; }
@@ -274,6 +287,7 @@ public partial class MainWindow
     internal void ApplyPreferences()
     {
         if (closing) return;
+        ConfigureCollapseDelay();
         ConfigureBrowserOverlay();
         if (!settings.AutoTranslateClipboard || !settings.ClipboardEnabled) { StopClipboardTranslation(); translationGate.Reset(); }
         settings.CompactScale = Math.Clamp(settings.CompactScale, 75, 150); settings.ExpandedScale = Math.Clamp(settings.ExpandedScale, 80, 150); settings.Radius = Math.Clamp(settings.Radius, 0, 40);

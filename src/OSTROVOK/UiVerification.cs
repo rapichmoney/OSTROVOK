@@ -40,6 +40,7 @@ public partial class MainWindow
             SetCompactResize(Left, Width, -70, true);
             Check("compact left edge keeps opposite edge fixed", Math.Abs(Left + Width - fixedRight) < .1 && Width == compactWidth + 160 && !expanded);
             Check("compact custom width persists in settings", settings.CompactWidthOverride == Width);
+            Check("manual width survives idle layout refresh", Math.Abs(StandbyCompactWidth - Width) < .1);
             SetCompactResize(Left, Width, 10000, false);
             Check("compact resize stops at monitor edge", Left + Width <= Services.WindowInterop.WorkArea(handle).Right + .1);
             settings.CompactWidthOverride = 0; Width = compactWidth; Left = compactLeft;
@@ -53,7 +54,7 @@ public partial class MainWindow
             Check("window animation clocks released", !HasAnimatedProperties);
             Check("only current toolbar tab shows a caption", toolbar.All(x => x.Value.Label.Visibility == (x.Key == Navigation.SelectedIndex ? Visibility.Visible : Visibility.Collapsed)));
             Check("captioned toolbar fits window", TopNavigation.ActualWidth <= Shell.ActualWidth - 28);
-            Check("header exposes all configurable tabs and three utility actions",toolbar.Count==CustomTabs.Length+1&&TopNavigation.Children.OfType<System.Windows.Controls.Button>().Count()==CustomTabs.Length+4);
+            Check("header exposes all configurable tabs and four utility actions",toolbar.Count==CustomTabs.Length+1&&TopNavigation.Children.OfType<System.Windows.Controls.Button>().Count()==CustomTabs.Length+5);
             Check("every enabled toolbar icon fits inside the navigation row",toolbar.Values.Where(x=>x.Button.IsVisible).All(x=>x.Button.ActualWidth>=ToolbarIconWidth-.5&&x.Button.TranslatePoint(new Point(),TopNavigation).X+x.Button.ActualWidth<=TopNavigation.ActualWidth+.5));
             Navigation.SelectedIndex = 0; UpdateToolbar();
             Check("selected tab uses current island palette", ToolbarIndicator.Visibility == Visibility.Visible && ToolbarIndicator.Background is SolidColorBrush selectedTab && selectedTab.Color.A == 255);
@@ -159,9 +160,18 @@ public partial class MainWindow
             SetExpanded(true);
             Check("reduced motion expands immediately", Width == ExpandedWidth && Body.Visibility == Visibility.Visible && Body.Opacity == 1);
             Check("reduced motion preference persists", store.Load("settings.json", () => new AppSettings()).ReducedMotion);
-            settings.MiniMode = true; ApplyPreferences(); SetExpanded(false);
+            var oldPin = settings.Pinned;
+            settings.CompactWidthOverride = 544;
+            settings.MiniMode = true; settings.Pinned = true; settings.CollapseDelayMs = 2000; ApplyPreferences();
+            TopNavigation.Children.OfType<System.Windows.Controls.Button>().Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Свернуть остров")
+                .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Check("manual minimization preserves pin and delay", !expanded && settings.Pinned && Pin.IsChecked == true && leaveTimer.Interval.TotalMilliseconds == 2000);
             Check("mini island shows only a narrow clock", Width == CompactWidth && Width == 100 && KeyboardText.Visibility == Visibility.Collapsed);
-            settings.MiniMode = false; settings.CompactScale = 125; ApplyPreferences();
+            SelectedCompactWidth = 140;
+            settings.MiniMode = false;
+            Check("clock and compact widths are independent", SelectedCompactWidth == 544 && settings.ClockWidthOverride == 140);
+            settings.Pinned = oldPin; settings.CollapseDelayMs = 450; settings.CompactWidthOverride = settings.ClockWidthOverride = 0;
+            settings.CompactScale = 125; ApplyPreferences();
             Check("compact size setting changes actual geometry", Width == CompactPresentationWidth && Height == 55);
             settings.CompactScale = 100; settings.ExpandedScale = 100; ApplyPreferences();
             settings.ExpandOnClick = true; SetExpanded(false); suppressHover = false; Expand(this, new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0)); suppressHover = true;
@@ -431,6 +441,10 @@ public partial class MainWindow
             double loadingWidth = StandbyCompactWidth;
             BeginLyricsLoading();
             Check("lyrics search preserves compact width", lyricsLoading && Math.Abs(StandbyCompactWidth - loadingWidth) < 1);
+            var savedOverride = settings.CompactWidthOverride;
+            settings.CompactWidthOverride = 544;
+            Check("manual width replaces pending lyric width", Math.Abs(StandbyCompactWidth - CompactWidth) < .1);
+            settings.CompactWidthOverride = savedOverride;
             Check("lyrics search preserves expanded player layout", PlayerHasLyrics);
             ShowLyrics(longLyrics, longLyrics.Status); UpdateLyricPosition(125);
             Check("lyrics arrival releases loading state", !lyricsLoading && lyricsResult?.Synced == true);

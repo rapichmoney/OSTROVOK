@@ -38,7 +38,8 @@ public partial class MainWindow
         double minimum = Math.Min((settings.MiniMode ? 100 : 220) * scale, maximum);
         Width = Math.Clamp(originalWidth + (leftEdge ? -delta : delta), minimum, Math.Min(maximum, 1600 * scale));
         Left = leftEdge ? fixedEdge - Width : fixedEdge;
-        settings.CompactWidthOverride = Width / scale;
+        SelectedCompactWidth = Width / scale;
+        if (trackVisualPending) heldWindowWidth = Width;
     }
 
     private void CompactResizeCompleted(object sender, DragCompletedEventArgs e)
@@ -49,7 +50,12 @@ public partial class MainWindow
     private void ResetCompactWidth(object sender, MouseButtonEventArgs e)
     {
         double center = Left + Width / 2;
-        settings.CompactWidthOverride = 0; Width = CompactWidth; Left = center - Width / 2;
+        SelectedCompactWidth = 0;
+        lyricsPendingWidth = 0;
+        stableMusicWidth.Resolve(0, 0, false);
+        if (trackVisualPending) heldWindowWidth = StandbyCompactWidth;
+        Width = Math.Min(CompactPresentationWidth, WindowInterop.WorkArea(handle).Width);
+        Left = center - Width / 2;
         ClampToMonitor(); SaveSettings(); e.Handled = true;
     }
 

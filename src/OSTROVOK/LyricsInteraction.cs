@@ -47,6 +47,6 @@ public partial class MainWindow
     private void CollapseFromPlayerTab(object sender, MouseButtonEventArgs e)
     {
         if (!expanded) return;
-        leaveTimer.Stop(); collapseUntilPointerLeaves = true; SetExpanded(false); e.Handled = true;
+        MinimizeIsland(); collapseUntilPointerLeaves = true; e.Handled = true;
     }
 }

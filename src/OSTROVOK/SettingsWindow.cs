@@ -150,9 +150,14 @@ internal sealed partial class SettingsWindow : Window
                 Section(content, "Открытие и закрепление");
                 Choice(content, "Как открывать остров", settings.ExpandOnClick ? "Кликом" : "Наведением", ["Наведением", "Кликом"], x => settings.ExpandOnClick = x == "Кликом");
                 Choice(content, "При раскрытии открывать", settings.OpeningTab, ["Последняя вкладка", "Плеер, если играет музыка", "Всегда первая вкладка"], x => settings.OpeningTab = x);
-                Toggle(content, "Оставлять раскрытым", settings.Pinned, x => settings.Pinned = x);
+                Section(content, "Сворачивание");
+                Choice(content, "После сворачивания", settings.MiniMode ? "Только часы" : "Мини-остров",
+                    ["Мини-остров", "Только часы"], x => settings.MiniMode = x == "Только часы");
+                var delays = new Dictionary<string, int> { ["0,15 с"] = 150, ["0,45 с"] = 450, ["1 с"] = 1000, ["2 с"] = 2000, ["5 с"] = 5000 };
+                Choice(content, "Задержка после ухода курсора", delays.FirstOrDefault(d => d.Value == settings.CollapseDelayMs).Key ?? "0,45 с",
+                    delays.Keys.ToArray(), x => settings.CollapseDelayMs = delays[x]);
+                Toggle(content, "Сворачивать только вручную", settings.Pinned, x => settings.Pinned = x);
                 Section(content, "Содержимое мини-острова");
-                Toggle(content, "Мини-режим: только часы", settings.MiniMode, x => settings.MiniMode = x);
                 Toggle(content, "Раскладка и Caps Lock", settings.ShowKeyboard, x => settings.ShowKeyboard = x);
                 Toggle(content, "Дата или заряд батареи", settings.ShowDateOrBattery, x => settings.ShowDateOrBattery = x);
                 Toggle(content, "Температура рядом с часами", settings.ShowWeather, x => settings.ShowWeather = x);

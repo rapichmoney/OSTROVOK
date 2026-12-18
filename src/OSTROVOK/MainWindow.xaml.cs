@@ -94,6 +94,7 @@ public partial class MainWindow : Window
         ready = true;
         media.Updated += UpdateMedia;
         timer.Tick += Tick;
+        ConfigureCollapseDelay();
         leaveTimer.Tick += (_, _) => TryAutoCollapse();
         noteTimer.Tick += (_, _) => FlushNotes();
         SourceInitialized += InitializeNative;
@@ -251,6 +252,18 @@ public partial class MainWindow : Window
         if (previousNetwork.Length > 0 && monitor.Network != previousNetwork) AddActivity("Сеть", monitor.Network);
         previousBattery = monitor.BatteryDetail; previousNetwork = monitor.Network;
     }
+    private void ConfigureCollapseDelay()
+    {
+        leaveTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(settings.CollapseDelayMs, 150, 5000));
+    }
+
+    private void MinimizeIsland()
+    {
+        leaveTimer.Stop();
+        collapseUntilPointerLeaves = IsMouseOver;
+        SetExpanded(false);
+    }
+
     private void SetExpanded(bool value)
     {
         if (expanded == value) return;
@@ -285,7 +298,7 @@ public partial class MainWindow : Window
         if(clipMode&&(e.Key==Key.F11||clipFullscreen&&e.Key==Key.Escape)){SetClipFullscreen(!clipFullscreen);e.Handled=true;return;}
         if(clipFullscreen&&e.Key==Key.Space){_ = ClipCommandAsync("toggle");e.Handled=true;return;}
         if(moveGesture&&e.Key==Key.Escape){FinishIslandMove(true);e.Handled=true;return;}
-        if (e.Key == Key.Escape) { Pin.IsChecked = false; settings.Pinned = false; SetExpanded(false); SaveSettings(); e.Handled = true; }
+        if (e.Key == Key.Escape) { MinimizeIsland(); e.Handled = true; }
     }
     private void Navigate(object sender, SelectionChangedEventArgs e)
     {

@@ -45,6 +45,8 @@ public sealed class AppSettings
     public int OpeningGestureVersion { get; set; }
     public bool VpnNotifications { get; set; } = true;
     public string OpeningTab { get; set; } = "Последняя вкладка";
+    public int CollapseDelayMs { get; set; } = 450;
+    public double ClockWidthOverride { get; set; }
     public bool MiniMode { get; set; }
     public bool ShowKeyboard { get; set; } = true;
     public bool ShowWeather { get; set; } = true;
