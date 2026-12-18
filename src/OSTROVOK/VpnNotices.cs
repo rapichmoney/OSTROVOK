@@ -37,6 +37,7 @@ public partial class MainWindow
     {
         var change=vpnConnections.Observe(current);
         if(change==null||!settings.VpnNotifications||closing)return;
+        playerBanner = "";
         deviceNoticeVpn=true;deviceNoticeConnected=change.Connected;deviceNoticeName=change.Name;
         deviceNoticeTimer.Stop();deviceNoticeTimer.Interval=TimeSpan.FromSeconds(5);
         deviceNoticeActive=true;deviceNoticeTimer.Start();UpdateClipboardNoticeVisibility();

@@ -80,6 +80,7 @@ public sealed class AppSettings
     public int SetupVersion { get; set; }
     public bool ShowGamepadBattery { get; set; } = true;
     public double ExpandedWidthOverride { get; set; }
+    public bool PlayerConnectionNotices { get; set; } = true;
     public bool ReadAlong { get; set; }
     public double ReadAlongAdjustment { get; set; }
     public double LyricsAdjustment { get; set; }

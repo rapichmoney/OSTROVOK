@@ -223,6 +223,8 @@ public partial class MainWindow : Window
             if (DateTime.UtcNow >= nextUpdateCheck) _ = CheckAppUpdatesAsync();
             UpdateClock(); CheckReminders(); downloads.Tick();
             RefreshIdleContent();
+            if (!IsolatedMode)
+                ObservePlayerConnection(media.Available && !media.IsVideo && !string.IsNullOrWhiteSpace(media.Title) ? media.Source : "", Environment.TickCount64);
             UpdateDiscordPresence();
             if (!IsolatedMode) _ = RefreshYandexPlaybackAsync();
             if (tickCount % 60 == 0 && !IsolatedMode) _ = LoadWeatherAsync();

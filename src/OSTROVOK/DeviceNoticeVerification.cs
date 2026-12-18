@@ -54,6 +54,29 @@ public partial class MainWindow
         await Task.Delay(480);
         check("VPN banner expires while the pointer remains over expanded playback",!deviceNoticeActive&&!CompactCard.IsVisible&&expanded,watch.Elapsed.TotalSeconds.ToString("0.00"));
         ResumeCompactNotificationTimers();
+        ObservePlayerConnection("ru.yandex.desktop.music", 1000);
+        await AwaitShellAsync();
+        check("Yandex connection uses the shared notice", DeviceNoticeVisible && CompactCardTitle.Text == "Яндекс Музыка подключена", "");
+        await Task.Delay(650);
+        Capture(Path.Combine(output,"player-connected.png"));
+        DismissDeviceNotice(this,EventArgs.Empty);
+        ObservePlayerConnection("", 2000);
+        ObservePlayerConnection("yandex.web", 3000);
+        check("track gaps and Yandex source changes do not repeat notice", !deviceNoticeActive, "");
+        ObservePlayerConnection("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", 4000);
+        check("Spotify session announces the selected player", DeviceNoticeVisible && CompactCardTitle.Text == "Spotify подключён", "");
+        PauseCompactNotificationTimers();
+        await Task.Delay(2900);
+        ResumeCompactNotificationTimers();
+        check("player notice expires without closing playback", !deviceNoticeActive && expanded, "");
+        ObservePlayerConnection("youtube.bridge", 13000);
+        SetExpanded(false); await AwaitShellAsync();
+        ObservePlayerConnection("Spotify.exe", 14000);
+        await Task.Delay(900);
+        Capture(Path.Combine(output,"player-compact.png"));
+        check("reconnection announces Spotify again", DeviceNoticeVisible, "");
+        DismissDeviceNotice(this,EventArgs.Empty);
+        await AwaitShellAsync(); SetExpanded(true); await AwaitShellAsync();
         Motion.Reduced = reduced;
     }
 }

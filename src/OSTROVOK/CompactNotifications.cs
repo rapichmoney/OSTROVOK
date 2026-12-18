@@ -43,7 +43,7 @@ public partial class MainWindow
         CompactCardAction.VerticalAlignment = VerticalAlignment.Center;
         CompactCardBrand.Source = telegramNoticeActive && !UpdateNoticeActive ? currentSocialNotice?.Icon : null;
         CompactCardBrand.Visibility = CompactCardBrand.Source == null ? Visibility.Collapsed : Visibility.Visible;
-        if (!DeviceNoticeVisible&&!deviceNoticeVpn) deviceNoticeTimer.Stop();
+        if (!DeviceNoticeVisible && !deviceNoticeVpn && playerBanner.Length == 0) deviceNoticeTimer.Stop();
         if (UpdateNoticeActive) RenderUpdateNotice();
         else if (DeviceNoticeVisible) RenderDeviceNotice();
         else if (active)
@@ -133,7 +133,7 @@ public partial class MainWindow
     private void PauseCompactNotificationTimers()
     {
         clipboardNoticeTimer.Stop(); telegramNoticeTimer.Stop();
-        deviceNoticePaused = true; if(!deviceNoticeVpn)deviceNoticeTimer.Stop();
+        deviceNoticePaused = true; if(!deviceNoticeVpn && playerBanner.Length == 0)deviceNoticeTimer.Stop();
         noticeLifetimeClock?.Controller?.Pause();
         noticeLifetimeFadeClock?.Controller?.Pause();
     }

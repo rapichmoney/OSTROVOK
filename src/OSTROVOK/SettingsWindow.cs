@@ -214,6 +214,7 @@ internal sealed partial class SettingsWindow : Window
                 Toggle(content, "Строка песни на свёрнутом острове", settings.LyricsOnCompact, x => settings.LyricsOnCompact = x);
                 Hint(content, "Поиск начинается в Яндекс Музыке, затем используются LRCLIB и lrcmux. Во внешние источники отправляются данные песни, без паролей и токенов.");
                 Section(content, "Подсветка слов");
+                Toggle(content, "Показывать подключение плеера", settings.PlayerConnectionNotices, x => settings.PlayerConnectionNotices = x);
                 Toggle(content, "Read Along — выделять текущее слово", settings.ReadAlong, x => settings.ReadAlong = x);
                 Hint(content, "Если есть только таймкоды строк, время слов рассчитывается приблизительно.");
                 Hint(content, island.ReadAlongTimingStatus);

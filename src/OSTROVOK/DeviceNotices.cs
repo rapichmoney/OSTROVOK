@@ -19,6 +19,42 @@ public partial class MainWindow
     private string deviceNoticeName="";
     private bool DeviceNoticeVisible => deviceNoticeActive && !UpdateNoticeActive && !telegramNoticeActive && !(clipboardNoticeActive && settings.ClipboardNotifications);
 
+    private string connectedPlayer = "", playerBanner = "";
+    private long lastPlayerSeen;
+
+    private void ObservePlayerConnection(string source, long now)
+    {
+        string player = MediaService.CanonicalSource(source) switch
+        {
+            "ru.yandex.desktop.music" or "yandex.web" => "Яндекс Музыка",
+            _ when source.Contains("spotify", StringComparison.OrdinalIgnoreCase) => "Spotify",
+            _ => ""
+        };
+        if (player.Length == 0)
+        {
+            if (now - lastPlayerSeen >= 8000) connectedPlayer = "";
+            return;
+        }
+        lastPlayerSeen = now;
+        if (connectedPlayer == player) return;
+        if (!settings.PlayerConnectionNotices || !PlaybackSurfaceVisible || clipMode || hiddenByFullscreen)
+        {
+            connectedPlayer = player;
+            return;
+        }
+        if (HasCompactNotification || draggingWindow || shellMoving) return;
+        connectedPlayer = player;
+        playerBanner = player;
+        deviceNoticeVpn = false;
+        deviceNoticeActive = true;
+        deviceNoticeTimer.Stop();
+        deviceNoticeTimer.Interval = TimeSpan.FromMilliseconds(2400);
+        deviceNoticeTimer.Start();
+        UpdateClipboardNoticeVisibility();
+        if (Motion.Enabled && DeviceNoticeVisible)
+            Motion.Pop(CompactCardIcon, .68, 420);
+    }
+
     private void InitializeDeviceNotices()
     {
         deviceNoticeTimer.Tick += DismissDeviceNotice;
@@ -67,6 +103,8 @@ public partial class MainWindow
     {
         if (closing) return;
         deviceNoticeTimer.Stop(); deviceNoticeActive = true;
+        playerBanner = "";
+        deviceNoticeTimer.Interval = TimeSpan.FromSeconds(5);
         deviceNoticeVpn=false;
         App.Diagnostics?.Event(DiagnosticEvent.UsbNoticeShown, DiagnosticArea.Devices, usbConnections.Count);
         UpdateClipboardNoticeVisibility();
@@ -84,7 +122,7 @@ public partial class MainWindow
             if (IsLoaded && !expanded && !HasCompactNotification) UpdateCompactNotification(true);
         }
         if (arrived > 0) ShowIphoneNotice();
-        else if (usbConnections.Count == 0 && deviceNoticeActive&&!deviceNoticeVpn) DismissDeviceNotice(this, EventArgs.Empty);
+        else if (usbConnections.Count == 0 && deviceNoticeActive&&!deviceNoticeVpn && playerBanner.Length == 0) DismissDeviceNotice(this, EventArgs.Empty);
     }
 
     private void OpenIphoneStatus(object sender, RoutedEventArgs e)
@@ -95,7 +133,7 @@ public partial class MainWindow
 
     private void DismissDeviceNotice(object? sender, EventArgs e)
     {
-        deviceNoticeTimer.Stop(); deviceNoticeActive = false;
+        deviceNoticeTimer.Stop(); deviceNoticeActive = false; playerBanner = "";
         UpdateClipboardNoticeVisibility();
     }
 
@@ -108,6 +146,13 @@ public partial class MainWindow
         CompactCardText.Text = deviceNoticeVpn?deviceNoticeName:"По USB";
         if(InlineVpnNotice)CompactCardTitle.Text+=" · "+deviceNoticeName;
         CompactCardIcon.Data = Geometry.Parse(deviceNoticeVpn?"M 5,11 L 19,11 L 19,23 L 5,23 Z M 8,11 L 8,7 A 4,4 0 0 1 16,7 L 16,11 M 12,16 L 12,19":"M 7,1 L 17,1 Q 20,1 20,4 L 20,22 Q 20,25 17,25 L 7,25 Q 4,25 4,22 L 4,4 Q 4,1 7,1 Z M 9,4 L 15,4 M 10,22 L 14,22");
+        if (playerBanner.Length > 0)
+        {
+            CompactCardTitle.Text = playerBanner == "Spotify" ? "Spotify подключён" : "Яндекс Музыка подключена";
+            CompactCardText.Text = !settings.LyricsEnabled ? "Поиск текста выключен"
+                : settings.ReadAlong ? "Read Along включён" : "Read Along выключен";
+            CompactCardIcon.Data = Geometry.Parse("M 2,16 V 11 A 10,10 0 0 1 22,11 V 16 M 2,13 H 6 V 21 H 4 Q 2,21 2,19 Z M 22,13 H 18 V 21 H 20 Q 22,21 22,19 Z M 8,12 L 11,15 L 16,9");
+        }
         CompactCardIcon.Stroke = (Brush)FindResource("Ink"); CompactCardIcon.Fill = Brushes.Transparent;
         CompactCardIcon.StrokeDashArray = null; CompactCardIcon.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, null); CompactCardIcon.StrokeDashOffset = 0;
         CompactCardGhostIcon.BeginAnimation(OpacityProperty, null); CompactCardGhostIcon.Opacity = 0;
@@ -115,6 +160,7 @@ public partial class MainWindow
         NoticeQueueCount.Text = ""; NoticeLifetime.Visibility = Visibility.Collapsed;
         NoticeLifetimeScale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null); noticeLifetimeClock = null;
         compactNotificationWidth = deviceNoticeVpn?440:360; compactNoticeSignature = deviceNoticeVpn?"vpn-state":"iphone-usb";
+        if (playerBanner.Length > 0) compactNoticeSignature = "player-" + playerBanner;
         if (!deviceNoticeTimer.IsEnabled && !deviceNoticePaused&&!deviceNoticeVpn) deviceNoticeTimer.Start();
     }
 
