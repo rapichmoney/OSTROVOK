@@ -52,7 +52,7 @@ public partial class MainWindow
         deviceNoticeTimer.Start();
         UpdateClipboardNoticeVisibility();
         if (Motion.Enabled && DeviceNoticeVisible)
-            Motion.Pop(CompactCardIcon, .68, 420);
+            Motion.Pop(CompactCardBrand, .74, 420);
     }
 
     private void InitializeDeviceNotices()
@@ -151,7 +151,9 @@ public partial class MainWindow
             CompactCardTitle.Text = playerBanner == "Spotify" ? "Spotify подключён" : "Яндекс Музыка подключена";
             CompactCardText.Text = !settings.LyricsEnabled ? "Поиск текста выключен"
                 : settings.ReadAlong ? "Read Along включён" : "Read Along выключен";
-            CompactCardIcon.Data = Geometry.Parse("M 2,16 V 11 A 10,10 0 0 1 22,11 V 16 M 2,13 H 6 V 21 H 4 Q 2,21 2,19 Z M 22,13 H 18 V 21 H 20 Q 22,21 22,19 Z M 8,12 L 11,15 L 16,9");
+            CompactCardIcon.Visibility = Visibility.Collapsed;
+            CompactCardBrand.Source = NotificationBrandIcons.Get(playerBanner == "Spotify" ? "spotify" : "yandex-music");
+            CompactCardBrand.Visibility = Visibility.Visible;
         }
         CompactCardIcon.Stroke = (Brush)FindResource("Ink"); CompactCardIcon.Fill = Brushes.Transparent;
         CompactCardIcon.StrokeDashArray = null; CompactCardIcon.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, null); CompactCardIcon.StrokeDashOffset = 0;

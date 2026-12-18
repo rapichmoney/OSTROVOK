@@ -18,7 +18,7 @@ internal static class NotificationBrandIcons
     }
     internal static BitmapSource? Get(string source)
     {
-        if (NotificationSources.Find(source) == null) return null;
+        if (source is not ("spotify" or "yandex-music") && NotificationSources.Find(source) == null) return null;
         if (cache.TryGetValue(source, out var found)) return found;
         var image = new BitmapImage(new Uri("pack://application:,,,/Assets/Notifications/" + source + ".png"));
         image.Freeze(); cache[source] = image; return image;

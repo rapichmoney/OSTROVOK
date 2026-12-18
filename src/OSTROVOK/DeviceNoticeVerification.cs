@@ -56,7 +56,7 @@ public partial class MainWindow
         ResumeCompactNotificationTimers();
         ObservePlayerConnection("ru.yandex.desktop.music", 1000);
         await AwaitShellAsync();
-        check("Yandex connection uses the shared notice", DeviceNoticeVisible && CompactCardTitle.Text == "Яндекс Музыка подключена", "");
+        check("Yandex connection uses the shared notice", DeviceNoticeVisible && CompactCardTitle.Text == "Яндекс Музыка подключена" && CompactCardIcon.Visibility == Visibility.Collapsed && CompactCardBrand.IsVisible && ReferenceEquals(CompactCardBrand.Source, Services.NotificationBrandIcons.Get("yandex-music")), "");
         await Task.Delay(650);
         Capture(Path.Combine(output,"player-connected.png"));
         DismissDeviceNotice(this,EventArgs.Empty);
@@ -64,7 +64,7 @@ public partial class MainWindow
         ObservePlayerConnection("yandex.web", 3000);
         check("track gaps and Yandex source changes do not repeat notice", !deviceNoticeActive, "");
         ObservePlayerConnection("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", 4000);
-        check("Spotify session announces the selected player", DeviceNoticeVisible && CompactCardTitle.Text == "Spotify подключён", "");
+        check("Spotify session announces the selected player", DeviceNoticeVisible && CompactCardTitle.Text == "Spotify подключён" && CompactCardIcon.Visibility == Visibility.Collapsed && CompactCardBrand.IsVisible && ReferenceEquals(CompactCardBrand.Source, Services.NotificationBrandIcons.Get("spotify")), "");
         PauseCompactNotificationTimers();
         await Task.Delay(2900);
         ResumeCompactNotificationTimers();

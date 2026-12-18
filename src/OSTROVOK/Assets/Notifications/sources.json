@@ -16,5 +16,17 @@
     "source": "https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/62fddf0fde45a8baedcc7ee5_847541504914fd33810e70a0ea73177e%20(2)-1.png",
     "originalSha256": "11848b5f1c8a7f294c6211c2f0d0dc83a8a28bfe1ef0829a8dacfdf475c5e5a2",
     "pngSha256": "fee62771945e35629a7268ae6c37feeb6419f94f12af4094680a0b5e02e5e5f4"
+  },
+  {
+    "id": "spotify",
+    "source": "https://open.spotifycdn.com/cdn/images/favicon32.b64ecc03.png",
+    "originalSha256": "b64ecc030dcc47688f94d6c4b14d747f2b8dbcdc7012e5c69574f8354eac7257",
+    "pngSha256": "b64ecc030dcc47688f94d6c4b14d747f2b8dbcdc7012e5c69574f8354eac7257"
+  },
+  {
+    "id": "yandex-music",
+    "source": "https://yastatic-net.ru/s3/music-frontend-static/music/v4.1840.0/favicon-48x48.png",
+    "originalSha256": "ce9d1bbc0c51fd2409ca61bde12c2568dad746e3e11232adde3c4262af7aa77f",
+    "pngSha256": "ce9d1bbc0c51fd2409ca61bde12c2568dad746e3e11232adde3c4262af7aa77f"
   }
 ]
