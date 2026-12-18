@@ -167,6 +167,13 @@ public partial class MainWindow
                 .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             Check("manual minimization preserves pin and delay", !expanded && settings.Pinned && Pin.IsChecked == true && leaveTimer.Interval.TotalMilliseconds == 2000);
             Check("mini island shows only a narrow clock", Width == CompactWidth && Width == 100 && KeyboardText.Visibility == Visibility.Collapsed);
+            settings.MinimizeToTray = true;
+            SetExpanded(true);
+            MinimizeFromButton();
+            Check("tray minimization hides window without closing", !IsVisible && !closing && settings.Pinned);
+            settings.MinimizeToTray = false;
+            Reveal(); MinimizeIsland();
+            Check("tray restore allows compact mode", IsVisible && !expanded);
             SelectedCompactWidth = 140;
             settings.MiniMode = false;
             Check("clock and compact widths are independent", SelectedCompactWidth == 544 && settings.ClockWidthOverride == 140);

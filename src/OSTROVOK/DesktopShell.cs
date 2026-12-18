@@ -91,7 +91,7 @@ public partial class MainWindow
         };
         DockPanel.SetDock(pin, Dock.Right); TopNavigation.Children.Add(pin);
         var minimize = IconButton("Свернуть остров", "M 3,12 L 21,12", false);
-        minimize.Click += (_, _) => MinimizeIsland();
+        minimize.Click += (_, _) => MinimizeFromButton();
         DockPanel.SetDock(minimize, Dock.Right);
         TopNavigation.Children.Add(minimize);
         var gear = IconButton("Настройки", "M 9,2 L 15,2 L 16,6 L 20,8 L 23,12 L 20,16 L 16,18 L 15,22 L 9,22 L 8,18 L 4,16 L 1,12 L 4,8 L 8,6 Z M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8", false);

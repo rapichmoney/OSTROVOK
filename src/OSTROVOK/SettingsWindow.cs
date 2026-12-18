@@ -157,6 +157,10 @@ internal sealed partial class SettingsWindow : Window
                 Choice(content, "Задержка после ухода курсора", delays.FirstOrDefault(d => d.Value == settings.CollapseDelayMs).Key ?? "0,45 с",
                     delays.Keys.ToArray(), x => settings.CollapseDelayMs = delays[x]);
                 Toggle(content, "Сворачивать только вручную", settings.Pinned, x => settings.Pinned = x);
+                Toggle(content, "По кнопке сворачивания скрывать в трей", settings.MinimizeToTray, x => settings.MinimizeToTray = x);
+                Toggle(content, "Запускать со скрытым островом", settings.StartHidden, x => settings.StartHidden = x);
+                Action(content, "Скрыть остров сейчас", () => island.HideAnimated());
+                Hint(content, "OSTROVOK продолжит работать в фоне. Вернуть остров можно через значок в трее или Ctrl + Alt + Пробел.");
                 Section(content, "Содержимое мини-острова");
                 Toggle(content, "Раскладка и Caps Lock", settings.ShowKeyboard, x => settings.ShowKeyboard = x);
                 Toggle(content, "Дата или заряд батареи", settings.ShowDateOrBattery, x => settings.ShowDateOrBattery = x);

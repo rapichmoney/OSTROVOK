@@ -147,9 +147,11 @@ public partial class MainWindow
             Left = center - Width / 2; ClampToMonitor();
         }
     }
-    private void HideAnimated()
+    internal void HideAnimated()
     {
-        if(clipMode)_ = CloseClipAsync(true);
+        if (!IsVisible || hiding) return;
+        leaveTimer.Stop();
+        if (clipFullscreen) SetClipFullscreen(false);
         int revision = ++hideRevision;
         hiding = true; idleGlow?.Hide(); ClearCollapseFrame();
         if (!Motion.Enabled || settings.HideStyle == "Без анимации") { hiding = false; Hide(); return; }

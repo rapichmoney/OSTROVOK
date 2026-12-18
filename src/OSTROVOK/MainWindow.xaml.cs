@@ -164,6 +164,12 @@ public partial class MainWindow : Window
             return;
         }
         if (IsolatedMode) { if (Environment.GetCommandLineArgs().Contains("--verify-welcome")) await VerifyWelcomeAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase-weather")) await CaptureWeatherShowcaseAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase-update") || Environment.GetCommandLineArgs().Contains("--showcase-readalong")) await CaptureUpdateShowcaseAsync(); else if (Environment.GetCommandLineArgs().Contains("--verify-motion")) await VerifyMotionAsync(); else if (Environment.GetCommandLineArgs().Contains("--showcase")) await CaptureShowcaseAsync(); else await VerifyUiAsync(); return; }
+        if (settings.StartHidden && tray?.Visible == true && !firstWelcomePending &&
+            !Environment.GetCommandLineArgs().Any(arg => arg is "--welcome" or "--connect-telegram"))
+        {
+            idleGlow?.Hide();
+            Hide();
+        }
         _=InitializeDeviceIdentityAsync();
         if (firstWelcomePending || Environment.GetCommandLineArgs().Contains("--welcome")) ShowWelcome();
         if (Environment.GetCommandLineArgs().Contains("--connect-telegram"))
@@ -255,6 +261,12 @@ public partial class MainWindow : Window
     private void ConfigureCollapseDelay()
     {
         leaveTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(settings.CollapseDelayMs, 150, 5000));
+    }
+
+    private void MinimizeFromButton()
+    {
+        if (settings.MinimizeToTray) HideAnimated();
+        else MinimizeIsland();
     }
 
     private void MinimizeIsland()
