@@ -2,8 +2,17 @@ param([string]$OutputFolder = "$PSScriptRoot\artifacts\portable")
 $ErrorActionPreference = 'Stop'
 dotnet publish "$PSScriptRoot\src\OSTROVOK\OSTROVOK.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $OutputFolder
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-# Keep one compatibility entry point for updaters released before the rename.
-Copy-Item -LiteralPath "$OutputFolder\OSTROVOK.exe" -Destination "$OutputFolder\DesktopIsland.exe" -Force
+# Pre-rename clients validate the legacy file version and start this path.
+$legacy = Join-Path $OutputFolder 'DesktopIsland.exe'
+$versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $OutputFolder 'OSTROVOK.exe'))
+$legacyVersion = '{0}.{1}.{2}.0' -f $versionInfo.FileMajorPart,$versionInfo.FileMinorPart,$versionInfo.FileBuildPart
+$source = Join-Path ([IO.Path]::GetTempPath()) ("OSTROVOK-" + [guid]::NewGuid() + ".cs")
+try {
+    $code = [IO.File]::ReadAllText("$PSScriptRoot\tools\LegacyLauncher.cs").Replace('__VERSION__', $legacyVersion)
+    [IO.File]::WriteAllText($source, $code)
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ "/out:$legacy" "/win32icon:$PSScriptRoot\src\OSTROVOK\Assets\Brand\ostrovok.ico" $source
+    if ($LASTEXITCODE -ne 0 -or [Diagnostics.FileVersionInfo]::GetVersionInfo($legacy).FileVersion -ne $legacyVersion -or (Get-Item $legacy).Length -gt 1MB) { throw 'Legacy launcher check failed' }
+} finally { Remove-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue }
 Copy-Item -LiteralPath "$PSScriptRoot\README.rst" -Destination $OutputFolder
 Copy-Item -LiteralPath "$PSScriptRoot\LICENSE" -Destination $OutputFolder
 Copy-Item -LiteralPath "$PSScriptRoot\THIRD-PARTY-NOTICES.txt" -Destination $OutputFolder

@@ -50,6 +50,19 @@ internal static class UpdateTests
         var release = new AppRelease(version, new Uri("https://example.test/archive"), zip.Length, "sha256:"+digest, new Uri("https://example.test/checksum"));
         using var client = new HttpClient(new Fixture(zip, digest, version));
         var updater = new AppUpdateService(client);
+        foreach (bool supportsRange in new[] { true, false })
+        {
+            var handler = new InterruptedDownload(supportsRange);
+            using var interrupted = new HttpClient(handler);
+            string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".zip");
+            try
+            {
+                await new AppUpdateService(interrupted).DownloadArchiveAsync(release with { Size = 6 }, path, new Progress<int>(), default);
+                check("interrupted archive recovers, range support: " + supportsRange,
+                    handler.Resumed && File.ReadAllText(path) == "abcdef");
+            }
+            finally { File.Delete(path); }
+        }
         string stage = await updater.DownloadAsync(release, new Progress<int>());
         check("verified archive extracts expected application version", File.Exists(Path.Combine(stage,"OSTROVOK.exe")));
         bool invalid = false;
@@ -87,6 +100,19 @@ internal static class UpdateTests
         { if(!process.WaitForExit(15000)){process.Kill();throw new TimeoutException();} check("partial update reports failure",process.ExitCode!=0); }
         check("partial update rolls back replaced application",File.ReadAllText(Path.Combine(target,"OSTROVOK.exe"))=="new binary fixture");
     }
+    private sealed class InterruptedDownload(bool supportsRange) : HttpMessageHandler
+    {
+        internal bool Resumed;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, System.Threading.CancellationToken token)
+        {
+            Resumed = request.Headers.Range?.ToString() == "bytes=3-";
+            bool partial = Resumed && supportsRange;
+            var content = new ByteArrayContent(Encoding.ASCII.GetBytes(!Resumed ? "abc" : partial ? "def" : "abcdef"));
+            if (partial) content.Headers.ContentRange = new(3, 5, 6);
+            return Task.FromResult(new HttpResponseMessage(partial ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = content });
+        }
+    }
+
     private sealed class Fixture(byte[] zip,string digest,Version version):HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,System.Threading.CancellationToken token)
