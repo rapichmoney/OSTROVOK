@@ -24,6 +24,11 @@ internal sealed class PendingWordTimings
         double? scheduled=owner==trackKey&&ReferenceEquals(baseline,current)&&replacement!=null?boundary:null;
         Clear();
         if(string.IsNullOrEmpty(trackKey)||!double.IsFinite(position)||!result.Synced||!result.Lines.Any(x=>x.Words?.Length>0))return false;
+        if (LyricsIntegrity.CanRepair(current,result))
+        {
+            owner=trackKey; baseline=current; replacement=result; boundary=0;
+            return true;
+        }
         LyricsResult candidate=result;
         if(current?.Synced==true&&current.ServerGrowingGrid&&result.ServerGrowingGrid)
         {

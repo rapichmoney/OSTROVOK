@@ -16,6 +16,14 @@ internal static class LyricsIntegrity
         !rejected.Contains(fingerprint) &&
         !(yandexId == "54989056" && fingerprint == "FA2A430782F2659A830BD2D3957ECBE25506A8B635FE4E60F57841CDEE92E75B");
 
+    internal static string Edition(LyricsResult result) =>
+        Fingerprint(string.Concat(result.Lines.Select(line => line.Text)));
+
+    internal static bool CanRepair(LyricsResult? current, LyricsResult next) =>
+        current?.Synced == true && next.ServerWordsComplete &&
+        next.ReplacedEdition is {Length:64} before && next.VerifiedEdition is {Length:64} after &&
+        before != after && Edition(current) == before && Edition(next) == after;
+
     internal static bool Accepted(LyricsResult result, string? yandexId = null) =>
         AllowedEdition(yandexId, Fingerprint(result.PlainText)) &&
         AllowedEdition(yandexId, Fingerprint(string.Concat(result.Lines.Select(line => line.Text))));

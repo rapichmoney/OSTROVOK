@@ -23,6 +23,19 @@ _language_identifier = None
 def has_lyric_words(text):return any(character.isalnum() for character in text)
 
 
+# Match the client's LyricsIntegrity exclusions by edition, never by track ID.
+REJECTED_LYRICS = frozenset({
+    "ddad1ca9e3f285fe58cb21ef736d83a242a99ae0d999ce0aed804c65071fc91b",
+    "6c526550176f43a5cf51149b76d1d322f8669b737ba88c04aa70ddfa29130dfc",
+})
+REJECTED_SOURCE = "09f552d989eb5506e7c0ba1b38b6b20e150dd3157b3c832f3511a7eac8b8ce99"
+
+
+def rejected_lyrics(text):
+    compact = ''.join(c for c in text.lower() if c.isalnum())
+    return hashlib.sha256(compact.encode()).hexdigest() in REJECTED_LYRICS
+
+
 def lyric_language(text, classifier=None):
     global _language_identifier
     if classifier is None:
@@ -57,7 +70,38 @@ def parse_lrc(content, duration):
     return [line for line in lines if line["end"] > line["start"]]
 
 
+# The default LRCLIB hit for this recording has matching metadata but different
+# vocals. Bind the audio-audited edition to the recording, not its generic title.
+AUDITED_LRC = {
+    '54989056': (138.79, 39150364, '86d9d995636b799904a815cae582653704b71d9a01e2216ae149b855ed2977a8'),
+}
+
+
+def audited_lyrics(track, duration, edition):
+    seconds, ident, expected = edition
+    if abs(duration - seconds) > .75:
+        return [], ""
+    request = Request(f"https://lrclib.net/api/get/{ident}", headers={"User-Agent":"OSTROVOK (word timing service)"})
+    with urlopen(request, timeout=6) as response:
+        record = json.loads(response.read(1_000_001))
+    if record.get('id') != ident or normalized(record['artistName']) != normalized(track['artist']):
+        return [], ""
+    rows = parse_lrc(record['syncedLyrics'], duration)
+    if hashlib.sha256(' '.join(row['text'] for row in rows).encode()).hexdigest() != expected:
+        return [], ""
+    return rows, ""
+
+
 def fallback_lyrics(track, duration, checkpoint=lambda:None, duration_tolerance=3):
+    edition = AUDITED_LRC.get(str(track.get('id')))
+    if edition and not track.get('source'):
+        checkpoint()
+        try:
+            return audited_lyrics(track, duration, edition)
+        except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError):
+            return [], ""
+        finally:
+            checkpoint()
     query=urlencode({"track_name":track["title"],"artist_name":track["artist"],"duration":round(duration)})
     endpoints=("https://lrclib.net/api/get?","https://lrclib.net/api/search?","https://api.lrcmux.dev/compat/lrclib/api/get?")
     for endpoint in endpoints:
@@ -74,8 +118,9 @@ def fallback_lyrics(track, duration, checkpoint=lambda:None, duration_tolerance=
                 synced=candidate.get("syncedLyrics") or "";plain=candidate.get("plainLyrics") or ""
                 if not isinstance(synced,str) or not isinstance(plain,str) or len(synced)+len(plain)>200000:continue
                 lines=parse_lrc(synced,duration)
-                if lines and any(has_lyric_words(line['text']) for line in lines):return lines,plain.strip()
-                if has_lyric_words(plain):return [],plain.strip()
+                if lines and any(has_lyric_words(line['text']) for line in lines):
+                    if not rejected_lyrics(' '.join(line['text'] for line in lines)):return lines,plain.strip()
+                if has_lyric_words(plain) and not rejected_lyrics(plain):return [],plain.strip()
         except (URLError,TimeoutError,ValueError,OSError):
             continue
         finally:checkpoint()
@@ -157,6 +202,10 @@ class YandexSource:
             if not has_lyric_words(plain):lines,plain=fallback_lyrics(requested,duration,checkpoint)
             if not lines and not has_lyric_words(plain):raise SourceUnavailable("lyrics-unavailable")
         text = " ".join(line["text"] for line in lines) if lines else plain
+        if rejected_lyrics(text):
+            lines,plain=fallback_lyrics(requested,duration,checkpoint)
+            text = " ".join(line["text"] for line in lines) if lines else plain
+            if rejected_lyrics(text):raise SourceUnavailable('lyrics-unavailable')
         if not has_lyric_words(text):raise SourceUnavailable('lyrics-unavailable')
         language = lyric_language(text)
         return track,lines,plain,language
@@ -279,6 +328,8 @@ class TrackProcessor:
             if factory:source.close()
         source_text=' '.join(row['text'] for row in lines) if lines else plain
         source_hash=hashlib.sha256(source_text.encode('utf-8')).hexdigest()
+        if source_hash==REJECTED_SOURCE or rejected_lyrics(source_text):
+            raise SourceUnavailable('lyrics-unavailable')
         source_words=sum(bool(normalized(word)) for word in source_text.split())
         if gaps==[]:
             return {**cached,'sourceTextSHA256':source_hash,'sourceWordCount':source_words,
@@ -333,6 +384,8 @@ class TrackProcessor:
         samples,lines,plain,language=inputs if inputs is not None else fetcher(track,self.checkpoint) if fetcher else self.source.fetch(track)
         source_text=' '.join(line['text'] for line in lines) if lines else plain
         source_hash=hashlib.sha256(source_text.encode('utf-8')).hexdigest()
+        if source_hash==REJECTED_SOURCE or rejected_lyrics(source_text):
+            raise SourceUnavailable('lyrics-unavailable')
         self.progress("model")
         phonetic = language == "de" and bool(lines)
         if not phonetic:self.ensure_aligner()

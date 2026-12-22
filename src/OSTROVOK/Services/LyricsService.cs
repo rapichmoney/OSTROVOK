@@ -17,6 +17,8 @@ public sealed record LyricTrack(string Title, string Artist, string Album, doubl
 public sealed record LyricsResult(string Status, LyricLine[] Lines, string PlainText = "", long? RecordId = null, bool Instrumental = false, bool ServerWordsComplete = false, bool ServerGrowingGrid = false)
 {
     public bool Synced => Lines.Length > 0;
+    public string? ReplacedEdition { get; init; }
+    public string? VerifiedEdition { get; init; }
 }
 
 public sealed class LyricsService

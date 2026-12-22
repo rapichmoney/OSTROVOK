@@ -172,6 +172,12 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
         }
         bool growing=result.TryGetProperty("growingGrid",out var grid)&&grid.ValueKind==JsonValueKind.True;
         var parsed=new LyricsResult("Сервер · метки слов",lines.ToArray(),ServerWordsComplete:complete,ServerGrowingGrid:growing);
+        if (complete && result.TryGetProperty("vocalAudit",out var audit) && audit.ValueKind==JsonValueKind.Object &&
+            audit.TryGetProperty("status",out var state) && state.ValueEquals("replace") &&
+            audit.TryGetProperty("before",out var before) && before.ValueKind==JsonValueKind.String &&
+            audit.TryGetProperty("after",out var after) && after.ValueKind==JsonValueKind.String &&
+            after.GetString()==LyricsIntegrity.Edition(parsed))
+            parsed=parsed with { ReplacedEdition=before.GetString(), VerifiedEdition=after.GetString() };
         return lines.Count==0||!lines.Any(line=>line.Words?.Length>0)||!LyricsIntegrity.Accepted(parsed,id)?null:parsed;
     }
 }

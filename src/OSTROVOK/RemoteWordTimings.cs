@@ -41,7 +41,8 @@ public partial class MainWindow
         if(ReferenceEquals(appliedRemoteResult,result)&&ReferenceEquals(appliedLogicalResult,lyricsResult))return;
         if (!pendingWordTimings.Stage(key,lyricsResult,result,media.Position)) return;
         pendingRemoteResult=result;
-        if (lyricsResult == null && result.ServerWordsComplete) ApplyPendingWordTimings();
+        if ((lyricsResult == null && result.ServerWordsComplete) || LyricsIntegrity.CanRepair(lyricsResult,result))
+            ApplyPendingWordTimings();
     }
     private void RequestRemoteWordTimings()
     {
@@ -92,7 +93,8 @@ public partial class MainWindow
     private void CommitRemoteWordTimings(LyricsResult ready)
     {
         if(!LyricsIntegrity.Accepted(ready,CurrentLyricsRecordingId))return;
-        if(lyricsResult?.Synced==true)
+        bool repair = LyricsIntegrity.CanRepair(lyricsResult,ready);
+        if(lyricsResult?.Synced==true && !repair)
         {
             // Existing controls, line scroll and active word animation stay intact.
             if(lyricsResult.ServerGrowingGrid&&ready.ServerGrowingGrid)
@@ -107,6 +109,7 @@ public partial class MainWindow
             applyingRemoteTiming=true;
             try{ShowLyrics(ready,ready.Status);}finally{applyingRemoteTiming=false;}
         }
+        if (repair) UpdateLyricPosition(media.Position);
         serverWordTimingsVisible=true;
         UpdateWordTimingIndicator();
     }

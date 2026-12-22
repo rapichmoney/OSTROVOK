@@ -18,6 +18,12 @@ internal static class PendingWordTimingsTests
             LyricsService.DisplayLineAt(intro.Lines,22.69)==0,"");
         check("completed replacement can arrive during the last line after a bad edition was rejected",
             stage.Stage("intro",null,intro,23) && stage.Take("intro",null,23)==intro,"");
+        var fixedText=intro with { ReplacedEdition=LyricsIntegrity.Edition(current), VerifiedEdition=LyricsIntegrity.Edition(intro) };
+        check("audited repair drops the wrong line grid during the intro",
+            stage.Stage("repair",current,fixedText,6) && stage.Take("repair",current,6)==fixedText,"");
+        check("an edition correction cannot replace a different source or altered payload",
+            !stage.Stage("repair",acoustic with{Lines=[new(0,"unrelated")]},fixedText,6) &&
+            !stage.Stage("repair",current,fixedText with{VerifiedEdition=new string('A',64)},6),"");
         check("server words are staged without replacing the visible line",stage.Stage("track-a",current,acoustic,2)&&stage.Take("track-a",current,4.999)==null&&current.Lines[0].Words==null,"");
         var ready=stage.Take("track-a",current,5);
         check("server words commit at the next source line boundary",ready?.Lines[1].Words?.Length==1&&ready.Lines[1].Seconds==5&&!stage.HasPending,"");
