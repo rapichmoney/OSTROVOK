@@ -31,7 +31,7 @@ public partial class MainWindow
 
     private void InitializeLyrics()
     {
-        lyricSeekHint=new LyricSeekHint(LyricsScroll,view=>TryGetLyricSeekTarget(view,out double when)?"Перейти к "+FormatTime(when)+" · ПКМ — скопировать строку":"ПКМ — скопировать строку");
+        lyricSeekHint=new LyricSeekHint(LyricsScroll,view=>TryGetLyricSeekTarget(view,out double when)?"Перейти к "+FormatTime(when)+" · Выделите текст или нажмите ПКМ":"Выделите текст или нажмите ПКМ");
         Closed+=(_,_)=>lyricSeekHint?.Dispose();
         CompactLyricFill.Foreground = playbackAccent;
         compactReadAlong = new KaraokeLine(CompactTrack, singleLine: true, accent: playbackAccent) { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
@@ -154,6 +154,7 @@ public partial class MainWindow
         if (!loading) lyricsReadyVisualKey = CurrentVisualKey;
         LyricMotion.Stop(LyricsScroll);
         lyricSeekHint?.Clear();
+        ClearLineSelection();
         lyricsResult = result; RefreshPlaybackWork(); currentLyricIndex = -1; lyricViews.Clear(); lyricFills.Clear(); LyricsLines.Children.Clear();
         if (!loading) App.Diagnostics?.Event(result?.Synced == true || !string.IsNullOrWhiteSpace(result?.PlainText) ? DiagnosticEvent.LyricsReady : DiagnosticEvent.LyricsMissing, DiagnosticArea.Lyrics, result?.Lines.Length ?? 0);
         LyricsStatus.Text = result?.Synced == true ? "Текст песни" : !string.IsNullOrWhiteSpace(result?.PlainText) ? "Текст без таймкодов" : result != null ? "Текст песни не найден" : status.StartsWith("Не удалось", StringComparison.Ordinal) ? "Текст песни недоступен" : status;
@@ -190,11 +191,11 @@ public partial class MainWindow
     private void EnableLineCopy(FrameworkElement row, string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
-        if (row is TextBlock) row.ToolTip = "ПКМ — скопировать строку";
+        if (row is TextBlock) row.ToolTip = "Выделите текст или нажмите ПКМ";
         row.MouseRightButtonDown += (_, e) =>
         {
             e.Handled = true;
-            CopyTextEntry(new ClipboardEntry { Text = text });
+            CopyTextEntry(new ClipboardEntry { Text = selectedLyrics.Length > 0 ? selectedLyrics : text });
         };
     }
 

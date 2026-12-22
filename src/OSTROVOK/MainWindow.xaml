@@ -236,7 +236,10 @@
                     <Button x:Name="FollowLyricsButton" DockPanel.Dock="Right" Content="К текущей строке" Visibility="Collapsed" Style="{StaticResource QuietButton}" Padding="8,4" Click="ResumeLyricsFollow"/><TextBlock x:Name="LyricsStatus" Text="Текст песни появится при воспроизведении" Foreground="{StaticResource Secondary}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
                   </DockPanel>
                   <ScrollViewer x:Name="LyricsScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="LyricsLines" Margin="0,4,10,18"/>
+                    <Grid Margin="0,4,10,18">
+                      <StackPanel x:Name="LyricsLines" Background="Transparent"/>
+                      <Canvas IsHitTestVisible="False"><Path x:Name="SelectionPaint" Fill="#6652B8ED"/></Canvas>
+                    </Grid>
                   </ScrollViewer>
                 </Grid>
                 <Grid x:Name="ClipPanel" Grid.Row="1" Margin="0,16,0,12" Visibility="Collapsed" Background="Transparent">

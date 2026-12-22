@@ -12,6 +12,7 @@ public partial class MainWindow
     private bool collapseUntilPointerLeaves;
     private void InitializeLyricsInteraction()
     {
+        InitializeLineSelection();
         LyricsScroll.AddHandler(PreviewMouseWheelEvent, new MouseWheelEventHandler(ScrollLyricsManually), true);
         LyricsScroll.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, e) =>
         {
@@ -36,6 +37,7 @@ public partial class MainWindow
     }
     private void ResumeLyricsFollow(object sender, RoutedEventArgs e)
     {
+        ClearLineSelection();
         manualLyricsScroll = false; FollowLyricsButton.Visibility = Visibility.Collapsed;
         QueueCurrentLyricScroll(true);
     }

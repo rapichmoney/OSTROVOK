@@ -165,6 +165,13 @@ public partial class MainWindow
                 plainRows.Children[1] is FrameworkElement { ToolTip: null });
             var repeated=new LyricsResult("Повторяющиеся строки",[new(1,"Посмотри в мои глаза"),new(8,"Посмотри в мои глаза"),new(15,"Следующая строка")]);
             ShowLyrics(repeated,repeated.Status);var retainedRow=lyricViews[1];
+            UpdateLayout();
+            selectionRows = lyricViews.ToArray();
+            selectionStart = (1, 8);
+            DrawLineSelection((0, 9));
+            Check("backward selection takes only selected text across repeated lines",selectedLyrics == repeated.Lines[0].Text[9..]+Environment.NewLine+repeated.Lines[1].Text[..8] && SelectionPaint.Data?.Bounds.Width > 0);
+            selectionRows = [];
+            ClearLineSelection();
             CommitRemoteWordTimings(repeated with{ServerWordsComplete=true,Lines=repeated.Lines.Select(line=>line with{Words=[new(line.Seconds,0,8,line.Seconds+.5)]}).ToArray()});
             Check("a repeated lyric seeks to the clicked occurrence after a server upgrade",TryGetLyricSeekTarget(retainedRow,out double repeatedSeek)&&Math.Abs(repeatedSeek-7.65)<.001);
             settings.LyricsAdjustment=.2;
