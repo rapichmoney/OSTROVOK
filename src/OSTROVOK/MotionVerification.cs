@@ -159,6 +159,10 @@ public partial class MainWindow
             ShowLyrics(fixture,fixture.Status);UpdateLyricPosition(.3);UpdateLayout();
             settings.ReadAlong = false; foreach (var fill in lyricFills) fill.ReadAlong = false;
             Check("ordinary lyric highlight remains available", lyricFills.All(x => !x.ReadAlong));
+            var plainRows = PlainLyrics("Первая\r\n\r\nВторая строка\nТретья");
+            Check("plain lyric copy keeps source lines and skips blank verses", plainRows.Children.Count == 4 &&
+                plainRows.Children[2] is System.Windows.Controls.TextBlock { Text: "Вторая строка", ToolTip: not null } &&
+                plainRows.Children[1] is FrameworkElement { ToolTip: null });
             var repeated=new LyricsResult("Повторяющиеся строки",[new(1,"Посмотри в мои глаза"),new(8,"Посмотри в мои глаза"),new(15,"Следующая строка")]);
             ShowLyrics(repeated,repeated.Status);var retainedRow=lyricViews[1];
             CommitRemoteWordTimings(repeated with{ServerWordsComplete=true,Lines=repeated.Lines.Select(line=>line with{Words=[new(line.Seconds,0,8,line.Seconds+.5)]}).ToArray()});

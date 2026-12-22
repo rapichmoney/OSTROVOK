@@ -31,7 +31,7 @@ public partial class MainWindow
 
     private void InitializeLyrics()
     {
-        lyricSeekHint=new LyricSeekHint(LyricsScroll,view=>TryGetLyricSeekTarget(view,out double when)?"Перейти к "+FormatTime(when):CanSeekSelectedPlayer?null:"Плеер не разрешает перемотку");
+        lyricSeekHint=new LyricSeekHint(LyricsScroll,view=>TryGetLyricSeekTarget(view,out double when)?"Перейти к "+FormatTime(when)+" · ПКМ — скопировать строку":"ПКМ — скопировать строку");
         Closed+=(_,_)=>lyricSeekHint?.Dispose();
         CompactLyricFill.Foreground = playbackAccent;
         compactReadAlong = new KaraokeLine(CompactTrack, singleLine: true, accent: playbackAccent) { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
@@ -166,7 +166,7 @@ public partial class MainWindow
                 AppendLyricRow(line);
             }
         }
-        else if (!string.IsNullOrWhiteSpace(result?.PlainText)) LyricsLines.Children.Add(new TextBlock { Text = result.PlainText, TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(188, 188, 188)), LineHeight = 22 });
+        else if (!string.IsNullOrWhiteSpace(result?.PlainText)) LyricsLines.Children.Add(PlainLyrics(result.PlainText));
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(RefreshLoadingShapes));
         if (!manualLyricsScroll) LyricsScroll.ScrollToHome();
         if (!loading) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryCommitTrackVisual));
@@ -175,6 +175,29 @@ public partial class MainWindow
         UpdateWordTimingIndicator();
         RefreshVideoPresentation();
     }
+    private StackPanel PlainLyrics(string text)
+    {
+        var panel = new StackPanel();
+        foreach (var line in text.ReplaceLineEndings("\n").Split('\n'))
+        {
+            var view = new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(188, 188, 188)), LineHeight = 22, MinHeight = 22 };
+            EnableLineCopy(view, line);
+            panel.Children.Add(view);
+        }
+        return panel;
+    }
+
+    private void EnableLineCopy(FrameworkElement row, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        if (row is TextBlock) row.ToolTip = "ПКМ — скопировать строку";
+        row.MouseRightButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            CopyTextEntry(new ClipboardEntry { Text = text });
+        };
+    }
+
     private void AppendLyricRow(LyricLine line)
     {
                 var view = new TextBlock { Text = line.Text.Length == 0 ? " " : line.Text, FontSize = 16, FontWeight=FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(181, 189, 198)), Margin = new Thickness(0, 8, 0, 8), LineHeight = 24 };
@@ -186,6 +209,7 @@ public partial class MainWindow
                 view.MouseLeftButtonUp += async (_, e) => { e.Handled = true; await SeekLyricAsync(view); };
                 view.KeyDown += async (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; await SeekLyricAsync(view); } };
                 var row = new Grid{Background=Brushes.Transparent,Tag=view};
+                EnableLineCopy(row, line.Text);
                 var fill = new KaraokeLine(view, accent: playbackAccent) { Margin = new Thickness(0, 8, 0, 8), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
                 row.Children.Add(view); row.Children.Add(fill);
                 lyricViews.Add(view); lyricFills.Add(fill); LyricsLines.Children.Add(row);

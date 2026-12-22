@@ -628,6 +628,10 @@ public partial class MainWindow : Window
     private void CopyClipboardItem(object sender, RoutedEventArgs e)
     {
         if (ClipboardList.SelectedItem is not ClipboardEntry item) return;
+        CopyTextEntry(item);
+    }
+    private void CopyTextEntry(ClipboardEntry item)
+    {
         try { lastClipboard = item.Text; System.Windows.Clipboard.SetText(item.Text); ShowClipboardNotice(item, "Текст скопирован", item.Text, 5); Status.Text = "Текст скопирован. Нажмите Ctrl + V в нужном окне."; }
         catch (ExternalException) { Status.Text = "Буфер занят другим приложением. Повторите копирование."; }
     }
