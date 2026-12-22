@@ -172,6 +172,13 @@ public partial class MainWindow
             Check("backward selection takes only selected text across repeated lines",selectedLyrics == repeated.Lines[0].Text[9..]+Environment.NewLine+repeated.Lines[1].Text[..8] && SelectionPaint.Data?.Bounds.Width > 0);
             selectionRows = [];
             ClearLineSelection();
+            var clickedInline = retainedRow.Inlines.FirstInline;
+            Check("clicking a lyric Run after selection still resolves the second occurrence",
+                clickedInline is System.Windows.Documents.Run && !IsLyricsScrollbarHit(clickedInline) &&
+                TryGetLyricSeekTarget(retainedRow, out double afterSelection) && Math.Abs(afterSelection-7.65)<.001);
+            Check("plain lyric Run and scrollbar clicks stay distinct",
+                !IsLyricsScrollbarHit(new System.Windows.Documents.Run("plain")) &&
+                IsLyricsScrollbarHit(new System.Windows.Controls.Primitives.ScrollBar()));
             CommitRemoteWordTimings(repeated with{ServerWordsComplete=true,Lines=repeated.Lines.Select(line=>line with{Words=[new(line.Seconds,0,8,line.Seconds+.5)]}).ToArray()});
             Check("a repeated lyric seeks to the clicked occurrence after a server upgrade",TryGetLyricSeekTarget(retainedRow,out double repeatedSeek)&&Math.Abs(repeatedSeek-7.65)<.001);
             settings.LyricsAdjustment=.2;

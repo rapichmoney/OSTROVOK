@@ -16,12 +16,24 @@ public partial class MainWindow
         LyricsScroll.AddHandler(PreviewMouseWheelEvent, new MouseWheelEventHandler(ScrollLyricsManually), true);
         LyricsScroll.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, e) =>
         {
-            for (DependencyObject? node = e.OriginalSource as DependencyObject; node != null && node != LyricsScroll; node = VisualTreeHelper.GetParent(node))
-                if (node is ScrollBar) { BeginManualLyricsScroll(); break; }
+            if (IsLyricsScrollbarHit(e.OriginalSource as DependencyObject)) BeginManualLyricsScroll();
         }), true);
         LyricsScroll.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler((_, _) => BeginManualLyricsScroll()), true);
         LyricsScroll.PreviewKeyDown += (_, e) => { if (e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End) BeginManualLyricsScroll(); };
     }
+    private bool IsLyricsScrollbarHit(DependencyObject? node)
+    {
+        while (node != null && node != LyricsScroll)
+        {
+            if (node is ScrollBar) return true;
+            // WPF can promote TextBlock text to a Run after a selection.
+            node = node is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(node)
+                : LogicalTreeHelper.GetParent(node);
+        }
+        return false;
+    }
+
     private void BeginManualLyricsScroll()
     {
         manualLyricsScroll = true; lyricsScrollOwner = CurrentVisualKey;
