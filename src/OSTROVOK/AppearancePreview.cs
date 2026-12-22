@@ -14,6 +14,7 @@ public partial class MainWindow
     internal void RefreshAppearancePreview(MainWindow original)
     {
         if(!demonstration)return;
+        previewGlass=!SystemParameters.HighContrast;
         string json=JsonSerializer.Serialize(original.settings);
         if(json!=appearanceSettings)
         {
@@ -34,7 +35,7 @@ public partial class MainWindow
         paletteArtwork=original.paletteArtwork;artworkColor=original.artworkColor;paletteActive=original.paletteActive;paletteEnabled=original.paletteEnabled;
         if(!expanded&&!shellMoving){Width=CompactPresentationWidth;Height=CompactPresentationHeight;}
         ApplyShellAppearance();
-        if(expanded==original.expanded)Shell.Background=original.Shell.Background;
+
         UpdateLayout();
     }
     internal void ExpandAppearancePreview(bool value)

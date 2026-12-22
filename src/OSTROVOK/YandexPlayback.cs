@@ -9,19 +9,28 @@ public partial class MainWindow
     private long yandexStateAt, yandexCommandRevision;
     private bool HasYandexVolume => IsYandexSelected && yandexPlayback != null && Environment.TickCount64 - yandexStateAt < 8000;
     private bool IsYandexSelected => media.Source == "ru.yandex.desktop.music";
+    private bool CanProbeYandex => IsYandexSelected || media.IsVideo || media.Source.Length==0 ||
+        Services.MediaService.GeneratedSource(media.Source);
     private bool CanSeekSelectedPlayer => media.CanSeek || IsYandexSelected && yandexPlayback != null;
 
     private async Task RefreshYandexPlaybackAsync()
     {
-        if (closing || pollingYandex || (!IsYandexSelected && !media.IsVideo && media.Source.Length != 0) || !settings.YandexLyricsEnabled || writingYandexVolume || seeking || ratingYandex) return;
+        if (closing || pollingYandex || !CanProbeYandex || !settings.YandexLyricsEnabled || writingYandexVolume || seeking || ratingYandex) return;
         pollingYandex = true;
         long revision = yandexCommandRevision;
         try
         {
             yandexLyrics.PrefetchEnabled = settings.LyricsEnabled && settings.YandexLyricsEnabled;
             var state = await yandexLyrics.PlaybackAsync();
-            if (closing || (!IsYandexSelected && !media.IsVideo && media.Source.Length != 0) || seeking || writingYandexVolume || ratingYandex || revision != yandexCommandRevision) return;
+            if (closing || !CanProbeYandex || seeking || writingYandexVolume || ratingYandex || revision != yandexCommandRevision) return;
             if (state == null && Environment.TickCount64 - yandexStateAt < 3200) return;
+            if(state!=null && Services.MediaService.GeneratedSource(media.Source) &&
+                !Services.MediaService.MatchesYandexSession(media.Source,media.Title,media.Artist,media.Duration,media.Playing,state))
+            {
+                yandexPlayback=null;
+                UpdateYandexRating();
+                return;
+            }
             yandexPlayback = state;
             if (state != null)
             {
@@ -35,9 +44,46 @@ public partial class MainWindow
         }
         finally { pollingYandex = false; }
     }
+    private string? artistOwner;
+    private void RefreshArtistLinks()
+    {
+        var state=yandexPlayback;
+        if(!IsYandexSelected || demonstration || state==null || state.Artist!=TrackArtist.Text ||
+           state.Title!=TrackTitle.Text || !state.Artists.Any(a=>a.Id.Length>0) ||
+           string.Join(", ",state.Artists.Select(a=>a.Name))!=state.Artist)
+        {
+            if(artistOwner!=null){var text=TrackArtist.Text;TrackArtist.Inlines.Clear();TrackArtist.Text=text;artistOwner=null;}
+            return;
+        }
+        var owner=state.TrackId+":"+string.Join(",",state.Artists.Select(a=>a.Id));
+        if(artistOwner==owner)return;
+        artistOwner=owner;
+        TrackArtist.Inlines.Clear();
+        foreach(var artist in state.Artists)
+        {
+            if(TrackArtist.Inlines.Count>0)TrackArtist.Inlines.Add(", ");
+            if(artist.Id.Length==0){TrackArtist.Inlines.Add(artist.Name);continue;}
+            var link=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(artist.Name))
+            {
+                Foreground=playbackAccent,TextDecorations=null,ToolTip="Перейти к исполнителю в Яндекс Музыке",
+                Cursor=System.Windows.Input.Cursors.Hand
+            };
+            link.MouseEnter+=(_,_)=>link.TextDecorations=System.Windows.TextDecorations.Underline;
+            link.MouseLeave+=(_,_)=>link.TextDecorations=null;
+            link.Click+=async (_,e)=>
+            {
+                e.Handled=true;
+                if(IsolatedMode || !IsYandexSelected || artistOwner!=owner || yandexPlayback?.TrackId!=state.TrackId)return;
+                if(!await yandexLyrics.OpenArtistAsync(state.TrackId,artist.Id) && !closing)
+                    link.ToolTip="Не удалось открыть исполнителя. Проверьте подключение Яндекс Музыки.";
+            };
+            TrackArtist.Inlines.Add(link);
+        }
+    }
     private bool? lastLikedVisual;
     private void UpdateYandexRating()
     {
+        RefreshArtistLinks();
         var visible = IsYandexSelected ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
         YandexLikeButton.Visibility = YandexDislikeButton.Visibility = visible;
         YandexLikeButton.IsEnabled = !ratingYandex && yandexPlayback?.CanLike == true;

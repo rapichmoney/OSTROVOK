@@ -1,5 +1,5 @@
 (() => {
-  if (window.__islandYandex?.version === 17 && window.__islandYandex.refresh()) return true;
+  if (window.__islandYandex?.version === 18 && window.__islandYandex.refresh()) return true;
   function findModels() {
     const candidates = [...document.querySelectorAll('input[type="range"],button[data-test-id="LIKE_BUTTON"],button[data-test-id="PLAY_BUTTON"]'), ...document.querySelectorAll('button,main,section,[data-test-id]')].slice(0, 400);
     const seen = new Set();
@@ -21,7 +21,7 @@
   const pending = new Map(), delivered = new Map();
   const metadataOf = meta => meta?.id ? ({ id: String(meta.realId || meta.id).split(':')[0], title: meta.title || '', artist: (meta.artists || []).map(a => a.name).filter(Boolean).join(', '), duration: Number(meta.durationMs || 0) / 1000, hasLyrics: !!meta.hasLyrics, hasSyncLyrics: !!meta.hasSyncLyrics }) : null;
   const adapter = {
-    version: 17, get models() { return models; }, syncFactory: null, warmId: '', warmAt: 0, warmJob: null,
+    version: 18, get models() { return models; }, syncFactory: null, warmId: '', warmAt: 0, warmJob: null,
     refresh() { const fresh = findModels(); if (!fresh) return false; models = fresh; return true; },
     ratingButton(kind) {
       const buttons = Array.from(document.querySelectorAll('button[data-test-id="' + (kind === 'like' ? 'LIKE_BUTTON' : 'DISLIKE_BUTTON') + '"]'));
@@ -67,6 +67,21 @@
       const entityIndex = order[index];
       return Number.isInteger(entityIndex) && entityIndex >= 0 ? list[entityIndex] ?? null : null;
     },
+    artistLink(id) {
+      if (!/^[0-9]+$/.test(id)) return null;
+      return Array.from(document.querySelectorAll('a[data-test-id="SEPARATED_ARTIST_TITLE"]')).find(a =>
+        a.closest?.('[class*="PlayerBar"],[data-test-id="PLAYER_BAR"],[class*="FullscreenPlayer"]') &&
+        ['/artist?artistId=' + id, '/artist/' + id].includes(a.getAttribute('href')));
+    },
+    openArtist(trackId, artistId) {
+      if (!trackId || !this.refresh()) return false;
+      const meta = this.metadata();
+      if (meta?.id !== trackId || !meta.artists.some(a => a.id === artistId)) return false;
+      const link = this.artistLink(artistId);
+      if (!link) return false;
+      link.click();
+      return true;
+    },
     playback() {
       this.refresh();
       const like = this.ratingButton('like'), dislike = this.ratingButton('dislike');
@@ -75,6 +90,7 @@
       const progress = active?.playerState?.progress?.value;
       const status = active?.playerState?.status?.value;
       return { position: Number(progress?.position ?? models.state.position ?? 0), volume: Number(models.state.volume ?? 1),
+        artists: (meta?.artists || []).map(a => ({name:a.name, id:this.artistLink(a.id) ? a.id : ''})),
         title: meta?.title || '', artist: meta?.artist || '', duration: meta?.duration || 0, playing: status != null ? status === 'playing' : models.state.status === 'playing' || !!document.querySelector?.('[class*="PlayerBar"] button[data-test-id="PAUSE_BUTTON"]'),
         artworkUrl: meta?.artworkUrl || '', nextTrack: this.nextTrack(active), previousTrack: this.previousTrack(active), previousTrackId: this.previousTrack(active)?.id || '',
         trackId: meta?.id || '', liked: like?.getAttribute('aria-pressed') === 'true', disliked: dislike?.getAttribute('aria-pressed') === 'true',
@@ -144,6 +160,7 @@
       try { audioSource = typeof window.__ymspPlaybackSource === 'function' ? window.__ymspPlaybackSource() : null; } catch {}
       return { id: String(meta.realId || meta.id).split(':')[0], title: meta.title || '',
         artworkUrl: typeof meta.coverUri === 'string' ? (meta.coverUri.startsWith('https://') ? '' : 'https://') + meta.coverUri.replace('%%', '200x200') : '',
+        artists: (meta.artists || []).filter(a=>a.name).map(a=>({name:a.name,id:String(a.id || '')})),
         artist: (meta.artists || []).map(a => a.name).filter(Boolean).join(', '),
         duration: Number(audioSource?.duration) > 0 ? Number(audioSource.duration) : Number(meta.durationMs || 0) / 1000,
         hasLyrics: !!meta.hasLyrics, hasSyncLyrics: !!meta.hasSyncLyrics, audioPending: audioSource?.pending === true, audioSource: audioSource?.pending ? null : audioSource };

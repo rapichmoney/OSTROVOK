@@ -22,7 +22,7 @@ public partial class MainWindow
             StopShellMotion(false);CancelTrackVisualHold();StopPageTransition();
             clipWindowBounds=new Rect(Left,Top,Width,Height);
             clipWindowMaxHeight=MaxHeight;MaxHeight=double.PositiveInfinity;
-            clipFullscreen=true;idleGlow?.Hide();
+            clipFullscreen=true;SyncGlass();idleGlow?.Hide();
             ClipPanel.Children.Remove(ClipViewport);Grid.SetRow(ClipViewport,0);ClipFullscreenViewport.Children.Add(ClipViewport);
             ClipFullscreenHost.Visibility=Visibility.Visible;Shell.Visibility=Visibility.Hidden;
             var monitor=WindowInterop.MonitorArea(handle);
@@ -35,7 +35,7 @@ public partial class MainWindow
             ClipFullscreenViewport.Children.Remove(ClipViewport);Grid.SetRow(ClipViewport,1);ClipPanel.Children.Add(ClipViewport);
             ClipFullscreenHost.Visibility=Visibility.Collapsed;Shell.Visibility=Visibility.Visible;
             Left=clipWindowBounds.Left;Top=clipWindowBounds.Top;Width=clipWindowBounds.Width;Height=clipWindowBounds.Height;
-            MaxHeight=clipWindowMaxHeight;
+            MaxHeight=clipWindowMaxHeight;SyncGlass();
         }
     }
     private void InitializeClipFullscreen()

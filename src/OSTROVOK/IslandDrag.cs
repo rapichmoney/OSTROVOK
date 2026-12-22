@@ -36,6 +36,20 @@ public partial class MainWindow
         pressAt=Environment.TickCount64;
     }
 
+    private void NoticePress(object sender, MouseButtonEventArgs e)
+    {
+        if (!HasCompactNotification && !ClipboardNotice.IsVisible && !TelegramNotice.IsVisible) return;
+        bool notice = !expanded && HasCompactNotification;
+        for (var item=e.OriginalSource as DependencyObject; item!=null && item!=Shell;
+             item=item is Visual ? VisualTreeHelper.GetParent(item) : LogicalTreeHelper.GetParent(item))
+        {
+            if (item is System.Windows.Controls.Primitives.ButtonBase or System.Windows.Controls.Primitives.ScrollBar
+                or System.Windows.Controls.Primitives.Thumb) return;
+            if (item==CompactCard || item==ClipboardNotice || item==TelegramNotice) notice=true;
+        }
+        if(notice) BeginIslandMove(e);
+    }
+
     private void BeginIslandMove(MouseButtonEventArgs e)
     {
         if(moveGesture||e.ChangedButton!=MouseButton.Left||Mouse.LeftButton!=MouseButtonState.Pressed)return;
@@ -45,7 +59,8 @@ public partial class MainWindow
         // already be several pixels ahead when WPF dispatches the event.
         if(pressKnown&&Environment.TickCount64-pressAt<1000){movePointer=pressPointer;moveBounds=pressBounds;}
         moveGesture=draggingWindow=true;moveChanged=false;moveWasCompact=!expanded;moveStarted=Environment.TickCount64;
-        moveWasNotice=moveWasCompact&&HasCompactNotification;movePausedTimers=false;
+        moveWasNotice=moveWasCompact&&HasCompactNotification;movePausedTimers=moveWasNotice;
+        if(movePausedTimers)PauseCompactNotificationTimers();
         moveCursor=Cursor;moveCache=Shell.CacheMode;e.Handled=true;
         idleGlow?.Hide();surfaceAudio.SetActive(false);StopCompactTextTransition();
         ActivateDragWindow(handle);
@@ -59,7 +74,7 @@ public partial class MainWindow
         int dx=pointer.X-movePointer.X,dy=pointer.Y-movePointer.Y;
         if(Math.Abs(dx)<SystemParameters.MinimumHorizontalDragDistance&&Math.Abs(dy)<SystemParameters.MinimumVerticalDragDistance)return;
         nativeMove=true;moveChanged=true;
-        PauseCompactNotificationTimers();movePausedTimers=true;
+        if(!movePausedTimers){PauseCompactNotificationTimers();movePausedTimers=true;}
         PreviewMouseMove-=StartNativeIslandMove;
         if(IsMouseCaptured)ReleaseMouseCapture();
         e.Handled=true;
@@ -75,9 +90,35 @@ public partial class MainWindow
             var pixels=new byte[checked(width*height*4)];image.CopyPixels(pixels,width*4,0);
             App.Diagnostics?.Event(Services.DiagnosticEvent.IslandMoveSnapshot,code:(int)snapshotWatch.ElapsedMilliseconds);
             surface=new Services.NativeIslandMove(pixels,width,height,moveBounds.Left,moveBounds.Top,movePointer.X,movePointer.Y,
-                ()=>Dispatcher.Invoke(()=>{if(!closing){Opacity=0;IsHitTestVisible=false;}}));
+                ()=>Dispatcher.Invoke(()=>{if(!closing){SyncGlass();Opacity=0;IsHitTestVisible=false;}}));
             nativeMoveSurface=surface;
-            var result=await surface.Completion;
+            var refresh = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background)
+                { Interval=TimeSpan.FromMilliseconds(33) };
+            void RefreshMoveFrame(object? _, EventArgs args)
+            {
+                if(closing || !nativeMove || !media.Playing || !settings.LyricsOnCompact || lyricsResult?.Synced!=true) return;
+                var frame=surface.TakeBuffer(pixels.Length);
+                if(frame==null)return;
+                try
+                {
+                    UpdateLyricPosition(media.Position);
+                    RenderCompactLyrics(null,EventArgs.Empty);
+                    image.Clear();
+                    image.Render((Visual)Content);
+                    image.CopyPixels(frame,width*4,0);
+                    surface.Submit(frame);
+                }
+                catch(Exception error) when(error is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+                {
+                    refresh.Stop();
+                    App.Diagnostics?.Error(Services.DiagnosticArea.Application,error);
+                }
+            }
+            refresh.Tick+=RefreshMoveFrame;
+            if(moveWasCompact && !moveWasNotice && compactMusicActive)refresh.Start();
+            Services.NativeIslandMove.Result result;
+            try { result=await surface.Completion; }
+            finally { refresh.Stop();refresh.Tick-=RefreshMoveFrame; }
             App.Diagnostics?.Event(Services.DiagnosticEvent.IslandMoveSurfaceReady,code:result.PrepareMs);
             App.Diagnostics?.Event(Services.DiagnosticEvent.IslandMoveFrames,code:result.Frames);
             MoveDragWindow(handle,IntPtr.Zero,result.Left,result.Top,0,0,0x215);
@@ -89,7 +130,7 @@ public partial class MainWindow
         {
             if(!closing)
             {
-                Opacity=opacity;IsHitTestVisible=true;UpdateLayout();
+                SyncGlass();Opacity=opacity;IsHitTestVisible=true;UpdateLayout();
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Render);
                 await Task.Delay(32);
             }
@@ -117,6 +158,7 @@ public partial class MainWindow
             MoveDragWindow(handle,IntPtr.Zero,moveBounds.Left,moveBounds.Top,0,0,0x215);
             final=moveBounds;
         }
+        bool crossedDragThreshold=moveChanged;
         moveChanged=final.Left!=moveBounds.Left||final.Top!=moveBounds.Top;
         draggingWindow=false;Cursor=moveCursor;Shell.CacheMode=moveCache;
         if(closing)return;
@@ -127,8 +169,8 @@ public partial class MainWindow
             Left=final.Left/dpi.DpiScaleX;Top=final.Top/dpi.DpiScaleY;
         }
         if(moveChanged&&!cancel){settings.Detached=true;ApplyShellAppearance();ClampToMonitor();SaveSettings();}
-        else if(!cancel&&moveWasNotice&&Environment.TickCount64-moveStarted<450)ActivateNotificationBody();
-        else if(!cancel&&!moveWasNotice&&moveWasCompact&&settings.ExpandOnClick&&Environment.TickCount64-moveStarted<450){SelectOpeningTab();SetExpanded(true);}
+        else if(!cancel&&!crossedDragThreshold&&moveWasNotice&&HasCompactNotification&&Environment.TickCount64-moveStarted<450)ActivateNotificationBody();
+        else if(!cancel&&!crossedDragThreshold&&!moveWasNotice&&moveWasCompact&&settings.ExpandOnClick&&Environment.TickCount64-moveStarted<450){SelectOpeningTab();SetExpanded(true);}
         if(dragMediaPending){dragMediaPending=false;UpdateMedia();}
         UpdateLyricPosition(media.Position);UpdateIdleGlow();
     }

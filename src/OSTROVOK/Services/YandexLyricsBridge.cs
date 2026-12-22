@@ -9,7 +9,8 @@ namespace OSTROVOK.Services;
 
 public sealed partial class YandexLyricsBridge
 {
-    public sealed record PlaybackState(double Position, double Volume, string TrackId, bool Liked, bool Disliked, bool CanLike, bool CanDislike, string Title = "", string Artist = "", double Duration = 0, bool Playing = false, string ArtworkUrl = "", ExternalAudioSource? AudioSource = null, bool AudioPending = false);
+    public sealed record ArtistLink(string Name,string Id);
+    public sealed record PlaybackState(double Position, double Volume, string TrackId, bool Liked, bool Disliked, bool CanLike, bool CanDislike, string Title = "", string Artist = "", double Duration = 0, bool Playing = false, string ArtworkUrl = "", ExternalAudioSource? AudioSource = null, bool AudioPending = false) { public ArtistLink[] Artists { get; init; } = []; }
     private static readonly HttpClient http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(2) };
     public int Port { get; set; } = 9226;
     public string Status { get; private set; } = "Не подключено";
@@ -112,9 +113,27 @@ public sealed partial class YandexLyricsBridge
                 var next = prefetched.GetProperty("track");
                 CacheLyrics(new LyricTrack(next.GetProperty("title").GetString() ?? "", next.GetProperty("artist").GetString() ?? "", "", next.GetProperty("duration").GetDouble()), ParseResult(prefetched.GetProperty("result")));
             }
-            return new(result.GetProperty("position").GetDouble(), result.GetProperty("volume").GetDouble(), result.GetProperty("trackId").GetString() ?? "", result.GetProperty("liked").GetBoolean(), result.GetProperty("disliked").GetBoolean(), result.GetProperty("canLike").GetBoolean(), result.GetProperty("canDislike").GetBoolean(), result.GetProperty("title").GetString() ?? "", result.GetProperty("artist").GetString() ?? "", result.GetProperty("duration").GetDouble(), result.GetProperty("playing").GetBoolean(), result.GetProperty("artworkUrl").GetString() ?? "", result.TryGetProperty("audioSource", out var audioSource) ? ExternalAudioSource.Parse(audioSource) : null, result.TryGetProperty("audioPending", out var audioPending) && audioPending.ValueKind == JsonValueKind.True);
+            return new(result.GetProperty("position").GetDouble(), result.GetProperty("volume").GetDouble(), result.GetProperty("trackId").GetString() ?? "", result.GetProperty("liked").GetBoolean(), result.GetProperty("disliked").GetBoolean(), result.GetProperty("canLike").GetBoolean(), result.GetProperty("canDislike").GetBoolean(), result.GetProperty("title").GetString() ?? "", result.GetProperty("artist").GetString() ?? "", result.GetProperty("duration").GetDouble(), result.GetProperty("playing").GetBoolean(), result.GetProperty("artworkUrl").GetString() ?? "", result.TryGetProperty("audioSource", out var audioSource) ? ExternalAudioSource.Parse(audioSource) : null, result.TryGetProperty("audioPending", out var audioPending) && audioPending.ValueKind == JsonValueKind.True)
+            {
+                Artists = result.TryGetProperty("artists",out var artists) && artists.ValueKind==JsonValueKind.Array
+                    ? artists.EnumerateArray().Select(a=>new ArtistLink(a.GetProperty("name").GetString()??"",a.GetProperty("id").GetString()??"")).ToArray() : []
+            };
         }
         catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or WebSocketException or JsonException or InvalidOperationException or KeyNotFoundException) { PlaybackError = ex.GetType().Name + ": " + ex.Message; return null; }
+    }
+    internal async Task<bool> OpenArtistAsync(string trackId,string artistId)
+    {
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try
+        {
+            using var cdp=await ConnectAsync(timeout.Token);
+            if(cdp==null || (await cdp.EvaluateAsync(bootstrap,timeout.Token)).ValueKind!=JsonValueKind.True)return false;
+            string command=$"window.__islandYandex.openArtist({JsonSerializer.Serialize(trackId)},{JsonSerializer.Serialize(artistId)})";
+            if((await cdp.EvaluateAsync(command,timeout.Token,userGesture:true)).ValueKind!=JsonValueKind.True)return false;
+            await cdp.CallAsync("Page.bringToFront",new {},timeout.Token);
+            return true;
+        }
+        catch(Exception ex) when(ex is HttpRequestException or OperationCanceledException or WebSocketException or InvalidOperationException or JsonException or KeyNotFoundException){return false;}
     }
     internal static bool MetadataMatches(JsonElement metadata, LyricTrack track)
     {

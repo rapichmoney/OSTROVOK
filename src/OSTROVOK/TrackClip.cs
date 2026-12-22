@@ -24,7 +24,7 @@ public partial class MainWindow
         if(clipMode&&(availableClip?.TrackId!=id||!clipLoading&&yandexPlayback?.Playing==true))_ = CloseClipAsync(false);
         bool ready=availableClip?.TrackId==id;
         ClipAvailableMark.Visibility=ready?Visibility.Visible:Visibility.Collapsed;
-        TrackIdentity.Cursor=ready?Cursors.Hand:Cursors.Arrow;TrackIdentity.ToolTip=ready?"Открыть видеоклип":null;
+        ArtworkViewport.Cursor=ready?Cursors.Hand:Cursors.Arrow;ArtworkViewport.ToolTip=ready?"Открыть видеоклип":null;
         if(ready&&Environment.TickCount64-clipResolvedAt<240000)return;
         if(IsolatedMode||closing||id.Length==0)return;
         if(clipRequest==id&&Environment.TickCount64<clipRetryAt)return;
@@ -40,13 +40,14 @@ public partial class MainWindow
             availableClip=result;
             clipResolvedAt=Environment.TickCount64;
             ClipAvailableMark.Visibility=result==null?Visibility.Collapsed:Visibility.Visible;
-            TrackIdentity.Cursor=result==null?Cursors.Arrow:Cursors.Hand;
-            TrackIdentity.ToolTip=result==null?null:"Открыть видеоклип";
+            ArtworkViewport.Cursor=result==null?Cursors.Arrow:Cursors.Hand;
+            ArtworkViewport.ToolTip=result==null?null:"Открыть видеоклип";
         }
         catch(Exception e)when(e is OperationCanceledException or HttpRequestException or WebSocketException or JsonException or InvalidOperationException or KeyNotFoundException){ }
     }
     private async void OpenTrackClip(object sender,MouseButtonEventArgs e)
     {
+        if(artistOwner!=null && TrackArtist.IsMouseOver)return;
         if(availableClip==null||clipMode||clipClosing||draggingWindow)return;
         e.Handled=true;await OpenClipAsync(availableClip);
     }

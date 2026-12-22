@@ -69,6 +69,9 @@ public partial class MainWindow : Window
         if (!IsolatedMode && settings.OpeningGestureVersion < 1) { settings.ExpandOnClick = true; settings.OpeningGestureVersion = 1; }
         if (!IsolatedMode && settings.SurfaceStyleVersion < 1) { settings.IdleGlow = false; settings.SurfaceStyleVersion = 1; }
         InitializeWelcomeState(hadSettings);
+        pendingMaterialOffer = !IsolatedMode && InitializeMaterial(settings,hadSettings);
+        offerTimeout.Tick += (_,_) => CloseMaterialOffer();
+        SizeChanged += GlassSizeChanged;
         settings.NotificationSources = (settings.NotificationSources ?? []).Where(x => Services.NotificationSources.Find(x) != null).Distinct().ToArray();
         settings.AdditionalNotificationApps = (settings.AdditionalNotificationApps ?? []).Where(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 1024).Distinct(StringComparer.OrdinalIgnoreCase).Take(128).ToArray();
         WeatherCityList.Normalize(settings);
@@ -115,6 +118,7 @@ public partial class MainWindow : Window
         WindowInterop.HideFromAltTab(handle);
         source = HwndSource.FromHwnd(handle); source?.AddHook(WindowMessage);
         if (IsolatedMode) return;
+        PrepareGlass(false);
         hotkeyRegistered = WindowInterop.RegisterHotKey(handle, WindowInterop.HotkeyId, 0x4003, 0x20);
         if (!hotkeyRegistered) AddActivity("Горячая клавиша", "Ctrl + Alt + Пробел занята другим приложением. Остров можно открыть через трей.");
         UpdateClipboardListener();
@@ -225,6 +229,7 @@ public partial class MainWindow : Window
             RefreshIdleContent();
             if (!IsolatedMode)
                 ObservePlayerConnection(media.Available && !media.IsVideo && !string.IsNullOrWhiteSpace(media.Title) ? media.Source : "", Environment.TickCount64);
+            if (pendingMaterialOffer && !IsolatedMode && !WindowInterop.OtherAppFullscreen(handle)) TryMaterialOffer();
             UpdateDiscordPresence();
             if (!IsolatedMode) _ = RefreshYandexPlaybackAsync();
             if (tickCount % 60 == 0 && !IsolatedMode) _ = LoadWeatherAsync();
@@ -238,6 +243,7 @@ public partial class MainWindow : Window
             if(hiddenByFullscreen!=hideForFullscreen)
             {
                 hiddenByFullscreen=hideForFullscreen;
+                if (settings.AdaptiveGlass) SyncGlass();
                 RefreshPlaybackWork();
             }
             Opacity = hideForFullscreen ? 0 : 1;
@@ -356,6 +362,7 @@ public partial class MainWindow : Window
                 if(closing || snapshot.Key!=media.TrackKey || !ReferenceEquals(snapshot.Cover,media.Artwork))return;
                 TrackTitle.Text=snapshot.Title;
                 TrackArtist.Text=snapshot.Artist;
+                artistOwner=null;RefreshArtistLinks();
                 Artwork.Source=snapshot.Cover;
                 ArtFallback.Visibility=snapshot.Cover==null ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -568,6 +575,8 @@ public partial class MainWindow : Window
 
     private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if(message is 0x031E or 0x001A or 0x007E or 0x02E0 or 0x031A)
+            Dispatcher.BeginInvoke(new Action(RefreshGlassSupport));
         if(message==0x0201)RememberIslandPress(hwnd,lParam);
         if (message == 0x0219 && wParam.ToInt64() is 7 or 0x8000 or 0x8004) UsbDevicesChanged();
         if (message is 0x007E or 0x02E0) Dispatcher.BeginInvoke(new Action(() => { if (closing || draggingWindow) return; StopShellMotion(true); ApplyShellAppearance(); AnimateExpansion(expanded); ClampToMonitor(); }));
@@ -705,6 +714,7 @@ public partial class MainWindow : Window
         }
         SetClipFullscreen(false);
         FinishClipLayoutMotion();
+        offerTimeout.Stop();
         closing = true;browserOverlay?.Dispose();browserOverlay=null;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
         StopDeviceNotices();
         StopShellMotion(true);

@@ -13,6 +13,12 @@ public partial class MainWindow
 
     private void ApplyShellMaterial(Color top,Color middle,Color bottom,double middleOffset)
     {
+        if (GlassVisible)
+        {
+            top=GlassTone(top,21);
+            middle=GlassTone(middle,18);
+            bottom=GlassTone(bottom,15);
+        }
         Color[] targets=[top,middle,bottom];
         if(Shell.Background is not LinearGradientBrush brush||brush.IsFrozen||brush.GradientStops.Count!=3)
         {

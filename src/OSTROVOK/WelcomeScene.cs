@@ -68,6 +68,7 @@ internal sealed class WelcomeScene : FrameworkElement, IDisposable
     internal int ScriptClicks { get; private set; }
     internal bool ReadAlong { get => readAlong; set { readAlong = value; example?.WelcomeExampleReadAlong(value); } }
     internal void SetTools(IEnumerable<int> ids) { configuredTools = ids.ToArray(); example?.WelcomeExampleTabs(configuredTools); }
+    internal void SetMaterial(bool glass) => example?.PreviewMaterial(glass,!SystemParameters.HighContrast);
     internal void SetFont(string name) => example?.WelcomeExampleFont(name);
     internal bool HasRealIsland => example?.WelcomeExampleVisual != null && live?.Visual == example.WelcomeExampleVisual;
     internal bool Sandboxed => example?.WelcomeExampleIsIsolated == true;
@@ -116,7 +117,7 @@ internal sealed class WelcomeScene : FrameworkElement, IDisposable
                 File.WriteAllText(Path.Combine(export,"track.json"),System.Text.Json.JsonSerializer.Serialize(new{track.Title,track.Artist,track.Duration,Cover="cover.png"}));
             }
             example = new MainWindow(true) { Opacity = 0, IsHitTestVisible = false, ShowActivated = false, ShowInTaskbar = false, Topmost = false, Owner = Window.GetWindow(this) };
-            example.Show(); example.WelcomeExampleInitialize(track); example.WelcomeExampleFont(InterfaceFonts.Aminahs);example.WelcomeExampleReadAlong(ReadAlong);
+            example.Show(); example.WelcomeExampleInitialize(track); SetMaterial(owner?.WelcomePresentation.AdaptiveGlass == true); example.WelcomeExampleFont(InterfaceFonts.Aminahs);example.WelcomeExampleReadAlong(ReadAlong);
             live = new VisualBrush(example.WelcomeExampleVisual) { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top };
             example.WelcomeExampleTabs(configuredTools); example.WelcomeExampleStep(step); clock.Restart(); Sync();
             System.Windows.Automation.AutomationProperties.SetItemStatus(this,"Готово");
@@ -212,7 +213,14 @@ internal sealed class WelcomeScene : FrameworkElement, IDisposable
         double w=Math.Max(1,example.WelcomeExampleVisual.ActualWidth),h=Math.Max(1,example.WelcomeExampleVisual.ActualHeight);
         var extent = example.WelcomeExampleExtent;
         scale=Math.Max(.2,Math.Min(1,Math.Min((ActualWidth-40)/extent.Width,(ActualHeight-100)/extent.Height)));
-        viewport=new Rect((ActualWidth-w*scale)/2+demonstrationOffset,48,w*scale,h*scale);live.Viewbox=new Rect(0,0,w,h);d.DrawRectangle(live,null,viewport);
+        viewport=new Rect((ActualWidth-w*scale)/2+demonstrationOffset,48,w*scale,h*scale);live.Viewbox=new Rect(0,0,w,h);
+        if(step==4)
+        {
+            var sample=viewport;
+            sample.Inflate(12,12);
+            MaterialSamples.DrawSample(d,sample,viewport,example.ShowingGlass);
+        }
+        d.DrawRectangle(live,null,viewport);
         double phase=clock.Elapsed.TotalSeconds%Math.Max(10,(feature=="shelf"?ShelfScript:Scripts[step])[^1].At+2);
         if(feature=="shelf"||step==3&&phase>=5.2&&phase<10.8)DrawFile(d,carryingFile?new Point(pointer.X+14,pointer.Y+10):Bounds("file-source").TopLeft);
         double p=pulse.IsRunning?pulse.Elapsed.TotalSeconds/.42:1;if(PointerFrame==null&&pulse.IsRunning&&p<1&&Motion.Enabled){d.PushOpacity((1-p)*.7);d.DrawEllipse(null,new Pen(Accent,1.5),pulsePoint,5+28*Ease(p),5+28*Ease(p));d.Pop();}

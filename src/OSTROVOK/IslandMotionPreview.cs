@@ -53,11 +53,13 @@ internal sealed class IslandMotionPreview : FrameworkElement,IDisposable
     protected override void OnRender(DrawingContext drawing)
     {
         PaintCount++;
-        drawing.DrawRectangle((Brush)TryFindResource("InputSurface"),null,new Rect(RenderSize));
+
         if(example==null||live==null||ActualWidth<1)return;
         double width=example.Width,height=example.Height,scale=Math.Min(1,Math.Min((ActualWidth-24)/width,(ActualHeight-24)/height));
         live.Viewbox=new Rect(0,0,width,height);
-        drawing.DrawRectangle(live,null,new Rect((ActualWidth-width*scale)/2,(ActualHeight-height*scale)/2,width*scale,height*scale));
+        var bounds=new Rect((ActualWidth-width*scale)/2,(ActualHeight-height*scale)/2,width*scale,height*scale);
+        MaterialSamples.DrawSample(drawing,new Rect(RenderSize),bounds,example.ShowingGlass);
+        drawing.DrawRectangle(live,null,bounds);
     }
     public void Dispose()
     {

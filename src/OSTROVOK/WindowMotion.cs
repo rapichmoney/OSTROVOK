@@ -114,6 +114,7 @@ public partial class MainWindow
         Body.BeginAnimation(OpacityProperty, null); Footer.BeginAnimation(OpacityProperty, null);
         Body.Opacity = Footer.Opacity = 1;
         if (value) QueueCurrentLyricScroll();
+        SyncGlass();
         if (!shellMoving) UpdateIdleGlow();
     }
     private void SyncAnimatedBounds(object? sender, EventArgs e)

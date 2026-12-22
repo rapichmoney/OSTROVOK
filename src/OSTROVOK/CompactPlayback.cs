@@ -107,7 +107,7 @@ public partial class MainWindow
         if(clipMode)return;
         ApplyPendingWordTimings();
         UpdateAudioVisualization();
-        if(draggingWindow)return;
+        if(draggingWindow && (!moveGesture || expanded))return;
         UpdateTrackIntroduction();
         if (!expanded && IdleClockDial.IsVisible) UpdateIdleClockHands(DateTime.Now);
         if (!closing && expanded && Navigation.SelectedIndex == 0 && media.Available && lyricsResult?.Synced == true)

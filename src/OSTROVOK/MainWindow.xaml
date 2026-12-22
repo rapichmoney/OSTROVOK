@@ -1,6 +1,11 @@
 <?xml version="1.0" ?><Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:OSTROVOK" x:Class="OSTROVOK.MainWindow" Title="OSTROVOK" Width="360" Height="44" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ResizeMode="NoResize" ShowInTaskbar="False" Foreground="{StaticResource Ink}" FontFamily="Segoe UI" MouseEnter="Expand" MouseLeave="Collapse" AllowDrop="True" Drop="ReceiveFiles" DragOver="FilesOver" PreviewKeyDown="WindowKeyDown" PreviewMouseMove="CompactHover">
   <Grid x:Name="IslandRoot">
-  <Border x:Name="Shell" Background="#181A1D" BorderBrush="#363B43" BorderThickness="1" CornerRadius="0,0,28,28" Padding="14,4" ClipToBounds="True">
+  <Border x:Name="Shell" PreviewMouseLeftButtonDown="NoticePress" Background="#181A1D" BorderBrush="#363B43" BorderThickness="1" CornerRadius="0,0,28,28" Padding="14,4" ClipToBounds="True">
+    <Border.Resources>
+      <Style x:Key="NoticeResult" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="#87CEFA"/>
+      </Style>
+    </Border.Resources>
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition x:Name="HeaderRow" Height="34"/>
@@ -33,7 +38,7 @@
         </Border>
         <Grid x:Name="CompactTextHost" Grid.Column="2" Margin="12,0" ClipToBounds="True"><Grid x:Name="CompactTextContent">
         <TextBlock x:Name="CompactTrack" Foreground="{StaticResource Secondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        <TextBlock x:Name="CompactLyricFill" Foreground="#FFFFFF" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Visibility="Collapsed"/>
+        <TextBlock x:Name="CompactLyricFill" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Visibility="Collapsed"/>
         </Grid><Image x:Name="CompactTextSnapshot" Visibility="Collapsed" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"/></Grid>
         <Canvas x:Name="CompactPlaybackBars" Grid.Column="4" Width="22" Height="18" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Воспроизводится">
           <Rectangle Canvas.Left="0" Canvas.Top="2" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource Ink}" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform></Rectangle>
@@ -67,7 +72,7 @@
         </StackPanel>
         </StackPanel>
       </Grid>
-      <Grid x:Name="CompactCard" Grid.Row="0" Margin="12,8" Visibility="Collapsed" ClipToBounds="True" MouseLeftButtonDown="MoveIsland">
+      <Grid x:Name="CompactCard" Background="Transparent" Grid.Row="0" Margin="12,8" Visibility="Collapsed" ClipToBounds="True" MouseLeftButtonDown="MoveIsland">
         <Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
         <Path x:Name="CompactCardGhostIcon" Grid.RowSpan="2" Width="20" Height="20" Margin="2,0,0,0" HorizontalAlignment="Left" Stretch="Uniform" Stroke="{StaticResource Accent}" StrokeThickness="1.4" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False"/>
@@ -75,12 +80,25 @@
         <local:UpdateProgressRing x:Name="UpdateRing" Grid.RowSpan="2" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
         <Image x:Name="CompactCardBrand" Grid.RowSpan="2" Width="28" Height="28" Margin="0,0,0,0" HorizontalAlignment="Left" Stretch="Uniform" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False"/>
         <TextBlock x:Name="CompactCardTitle" Grid.Column="1" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-        <TextBlock x:Name="CompactCardText" Grid.Row="1" Grid.Column="1" FontSize="13" Foreground="{StaticResource Secondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        <TextBlock x:Name="CompactCardText" Grid.Row="1" Grid.Column="1" FontSize="13" Style="{StaticResource NoticeResult}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
         <StackPanel Grid.RowSpan="2" Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
         <Button x:Name="UpdateLaterButton" Content="Позже" Click="PostponeAppUpdate" Style="{StaticResource QuietButton}" Margin="0,0,8,0" Padding="10,5" Height="30" VerticalAlignment="Center" Visibility="Collapsed"/>
         <Button x:Name="CompactCardAction" Content="Буфер" Style="{StaticResource Primary}" Background="#F0F1F3" Foreground="#202124" Margin="0" Padding="10,5" MinWidth="64" Height="30" VerticalAlignment="Center" Click="CompactCardActionClick">
           <Button.Template><ControlTemplate TargetType="Button"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="15" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template>
         </Button>
+        </StackPanel>
+        <StackPanel x:Name="GlassOffer" Grid.ColumnSpan="3" Grid.RowSpan="2" Visibility="Collapsed" VerticalAlignment="Center">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Padding="6,0" Margin="0" Height="22" ToolTip="Закрыть" AutomationProperties.Name="Закрыть" Click="CloseGlassClick">
+              <Path Data="M 1,1 L 11,11 M 11,1 L 1,11" Stroke="{StaticResource Ink}" StrokeThickness="1.4"/>
+            </Button>
+            <TextBlock Text="Попробуйте Adaptive Glass" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14"/>
+          </DockPanel>
+          <TextBlock Text="Остров теперь адаптируется к фону." Foreground="{StaticResource Secondary}" FontSize="13" Margin="0,1,0,6"/>
+          <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource Primary}" Content="Попробовать" Click="TryGlassClick" Height="30" Padding="10,4" Margin="0,0,6,0"/>
+            <Button Style="{StaticResource QuietButton}" Content="Оставить классический" Click="ClassicClick" Height="30" Padding="8,4" Margin="0"/>
+          </StackPanel>
         </StackPanel>
         <TextBlock x:Name="NoticeQueueCount" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" FontSize="11" Foreground="{StaticResource Secondary}" IsHitTestVisible="False"/>
       </Grid>
@@ -95,7 +113,7 @@
             <Path x:Name="ClipboardNoticeIcon" DockPanel.Dock="Left" Width="18" Height="18" Stretch="Uniform" Stroke="#A8C4D4" StrokeThickness="1.5" RenderTransformOrigin="0.5,0.5" Margin="0,0,8,0"/>
             <TextBlock x:Name="ClipboardNoticeTitle" FontWeight="SemiBold" VerticalAlignment="Center"/>
           </DockPanel>
-          <ScrollViewer MaxHeight="88" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0"><TextBlock x:Name="ClipboardNoticeText" TextWrapping="Wrap" FontSize="13"/></ScrollViewer>
+          <ScrollViewer MaxHeight="88" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0"><TextBlock x:Name="ClipboardNoticeText" Style="{StaticResource NoticeResult}" TextWrapping="Wrap" FontSize="13"/></ScrollViewer>
           <Button x:Name="CopyNoticeTranslation" Content="Скопировать перевод" Click="CopyCurrentTranslation" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="6,3" Visibility="Collapsed"/>
         </StackPanel>
       </Border>
@@ -107,7 +125,7 @@
             <TextBlock x:Name="SocialNoticeSource" DockPanel.Dock="Left" Text="Telegram" Foreground="{StaticResource Secondary}" Margin="0,0,10,0" VerticalAlignment="Center"/>
             <TextBlock x:Name="TelegramNoticeTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
-          <ScrollViewer MaxHeight="88" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0"><TextBlock x:Name="TelegramNoticeText" TextWrapping="Wrap" FontSize="13"/></ScrollViewer>
+          <ScrollViewer MaxHeight="88" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0"><TextBlock x:Name="TelegramNoticeText" Style="{StaticResource NoticeResult}" TextWrapping="Wrap" FontSize="13"/></ScrollViewer>
           <Button Content="Открыть источник" Click="OpenTelegram" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="6,3"/>
         </StackPanel>
       </Border>
@@ -134,7 +152,7 @@
                   <ComboBox x:Name="Players" SelectionChanged="SelectPlayer" Margin="0,6,0,0" AutomationProperties.AutomationId="Players"/>
                 </StackPanel>
                 <StackPanel x:Name="IdentityViewport" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,0" ClipToBounds="True">
-                  <Grid x:Name="TrackIdentity" Margin="0,0,0,4" Background="Transparent" MouseLeftButtonUp="OpenTrackClip" ClipToBounds="True">
+                  <Grid x:Name="TrackIdentity" Margin="0,0,0,4" Background="Transparent" ClipToBounds="True">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition x:Name="ArtworkColumn" Width="112"/>
@@ -155,7 +173,7 @@
                       </StackPanel>
                     </Button>
                     <Border x:Name="ArtworkFrame" Width="96" Height="96" Background="#252930" CornerRadius="12" HorizontalAlignment="Left" VerticalAlignment="Center">
-                      <Grid x:Name="ArtworkViewport" Width="96" Height="96" ClipToBounds="True">
+                      <Grid x:Name="ArtworkViewport" MouseLeftButtonUp="OpenTrackClip" Width="96" Height="96" ClipToBounds="True">
                         <Grid.Clip>
                           <RectangleGeometry Rect="0,0,96,96" RadiusX="12" RadiusY="12"/>
                         </Grid.Clip>

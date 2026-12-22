@@ -172,6 +172,9 @@ internal sealed partial class SettingsWindow : Window
                 Hint(content, "Перетаскивайте за часы или пустое место верхней панели. Ctrl + Alt + Пробел скрывает и показывает остров. Escape сворачивает его.");
                 break;
             case 1:
+                Choice(content, "Материал", settings.AdaptiveGlass ? "Adaptive Glass" : "Классический",
+                    ["Adaptive Glass", "Классический"], value => island.ChooseGlass(value == "Adaptive Glass"));
+                island.AddMaterialHint(content);
                 Section(content, "Предпросмотр");
                 if (preview.Parent is Panel oldParent) oldParent.Children.Remove(preview);
                 content.Children.Add(preview); UpdatePreview();

@@ -33,7 +33,8 @@ public partial class MainWindow
     {
         lyricSeekHint=new LyricSeekHint(LyricsScroll,view=>TryGetLyricSeekTarget(view,out double when)?"Перейти к "+FormatTime(when):CanSeekSelectedPlayer?null:"Плеер не разрешает перемотку");
         Closed+=(_,_)=>lyricSeekHint?.Dispose();
-        compactReadAlong = new KaraokeLine(CompactTrack, singleLine: true) { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        CompactLyricFill.Foreground = playbackAccent;
+        compactReadAlong = new KaraokeLine(CompactTrack, singleLine: true, accent: playbackAccent) { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         CompactTextContent.Children.Add(compactReadAlong);
         lyricTimer.Tick += (_, _) =>
         {
@@ -185,7 +186,7 @@ public partial class MainWindow
                 view.MouseLeftButtonUp += async (_, e) => { e.Handled = true; await SeekLyricAsync(view); };
                 view.KeyDown += async (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; await SeekLyricAsync(view); } };
                 var row = new Grid{Background=Brushes.Transparent,Tag=view};
-                var fill = new KaraokeLine(view) { Margin = new Thickness(0, 8, 0, 8), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+                var fill = new KaraokeLine(view, accent: playbackAccent) { Margin = new Thickness(0, 8, 0, 8), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
                 row.Children.Add(view); row.Children.Add(fill);
                 lyricViews.Add(view); lyricFills.Add(fill); LyricsLines.Children.Add(row);
     }
@@ -224,7 +225,7 @@ public partial class MainWindow
     private void UpdateLyricPosition(double position)
     {
         if(clipMode)return;
-        if(draggingWindow)return;
+        if(draggingWindow && (!moveGesture || expanded))return;
         UpdateTrackIntroduction();
         if (closing) return;
         if (media.Available && !seeking && (Timeline.IsVisible || IsolatedMode))
@@ -370,6 +371,7 @@ public partial class MainWindow
         if (yandexPlayback != null) { yandexStateAt = Environment.TickCount64; media.UpdateNativePlayback(yandexPlayback); UpdateMedia(); }
         RefreshVolume(); UpdateYandexRating(); RefreshTrackLyrics(true);
         if (yandexPlayback == null) return status + " Ожидаем доступ к управлению; повторные проверки выполняются автоматически.";
+        if (!IsYandexSelected) return "Яндекс Музыка отвечает, но активный трек Windows не совпадает с плеером.";
         return yandexPlayback.CanLike && yandexPlayback.CanDislike ? "Подключено: звук, перемотка, лайк и дизлайк доступны." : "Плеер подключён. Кнопки оценки пока недоступны: включите обычный трек и откройте панель управления Яндекс Музыки.";
     }
 }

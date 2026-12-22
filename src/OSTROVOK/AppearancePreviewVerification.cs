@@ -34,9 +34,40 @@ public partial class MainWindow
             Check("compact Read Along renders between data refreshes",(example.compactReadAlong?.RenderCount??0)-renders>=8,$"renders={(example.compactReadAlong?.RenderCount??0)-renders}, frames={preview.FrameCount-frames}");
             Check("multiple source words advance within one second",starts.Count>=3,$"words={starts.Count}");
             CaptureVisual(preview,Path.Combine(output,"preview-compact.png"));
+            CaptureVisual(example.Shell,Path.Combine(output,"red-compact.png"));
+            example.moveGesture=example.draggingWindow=example.nativeMove=true;
+            var heldWords=new HashSet<int>();
+            try
+            {
+                foreach(double t in new[]{2.1,2.4,2.8,3.2})
+                {
+                    media.UpdateExternalPosition(t,true,true);
+                    example.AdvanceAppearancePreview(this);
+                    example.UpdateLyricPosition(t);
+                    example.RenderCompactLyrics(null,EventArgs.Empty);
+                    if(example.compactReadAlong?.TimingFrame is {Active:true} held)heldWords.Add(held.Start);
+                }
+                Check("held compact lyrics advance across words",heldWords.Count>=3,$"words={heldWords.Count}");
+            }
+            finally {example.moveGesture=example.draggingWindow=example.nativeMove=false;}
             preview.Play();await Task.Delay(950);
             Check("expanded preview uses the same advancing playback clock",example.AppearancePreviewExpanded&&Math.Abs(example.Timeline.Value-media.Position)<.15);
             CaptureVisual(preview,Path.Combine(output,"preview-expanded.png"));
+            CaptureVisual(example.Shell,Path.Combine(output,"red-expanded.png"));
+            await Task.Delay(1700); // Let the timed expansion return to compact first.
+            var material = VisualDescendants<ComboBox>((FrameworkElement)preferences.Content)
+                .Single(x => x.Items.Contains("Adaptive Glass"));
+            foreach (bool glass in new[]{false,true})
+            {
+                material.SelectedItem = glass ? "Adaptive Glass" : "Классический";
+                await Task.Delay(1050);
+                example=preview.Example!;
+                CaptureVisual(preview, Path.Combine(output,glass ? "settings-glass.png" : "settings-classic.png"));
+                var fill = (System.Windows.Media.LinearGradientBrush)example.Shell.Background;
+                Check($"settings preview glass={glass}", example.ShowingGlass == glass &&
+                    fill.GradientStops.All(stop => stop.Color.A == (glass ? 175 : 255)), $"selected={material.SelectedItem} model={settings.AdaptiveGlass} example={example.ShowingGlass} alpha={fill.GradientStops[0].Color.A}");
+                Check("isolated selection leaves Windows alone", !settings.GlassTransparencyChecked);
+            }
             preferences.WindowState=WindowState.Minimized;await Task.Delay(150);frames=preview.FrameCount;await Task.Delay(250);
             Check("minimized preview stops frame work",preview.FrameCount==frames);
             preferences.WindowState=WindowState.Normal;await Task.Delay(150);

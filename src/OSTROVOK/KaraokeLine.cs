@@ -7,8 +7,9 @@ using OSTROVOK.Services;
 
 namespace OSTROVOK;
 
-internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : FrameworkElement
+internal sealed class KaraokeLine(TextBlock source, bool singleLine = false, Brush? accent = null) : FrameworkElement
 {
+    internal Brush PlayedBrush { get; } = accent ?? Brushes.White;
     private FormattedText? formatted;
     private FormattedText? mutedText,darkText;
     private DrawingGroup? readDrawing,mutedDrawing,darkDrawing;
@@ -99,7 +100,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
             measuredText=text;measuredFamily=source.FontFamily;measuredFontSize=source.FontSize;measuredWeight=source.FontWeight;measuredStyle=source.FontStyle;measuredStretch=source.FontStretch;
             measuredWidth = ActualWidth; measuredDpi = dpi; ResetMarker();highlights.Clear();readDrawing=mutedDrawing=darkDrawing=null;progressCharacter=-1;
             formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                new Typeface(source.FontFamily, source.FontStyle, source.FontWeight, source.FontStretch), source.FontSize, Brushes.White, dpi);
+                new Typeface(source.FontFamily, source.FontStyle, source.FontWeight, source.FontStretch), source.FontSize, PlayedBrush, dpi);
             formatted.MaxTextWidth = singleLine ? Math.Max(ActualWidth, formatted.WidthIncludingTrailingWhitespace + 1) : ActualWidth;
             formatted.LineHeight = singleLine ? source.FontSize * 1.5 : 24;
             FormattedText Copy(Brush brush)
@@ -195,11 +196,12 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
         }
         dc.PushClip(clip); dc.DrawDrawing(readDrawing??=ShapeText(formatted,origin)); dc.Pop();
     }
-    private static DrawingGroup ShapeText(FormattedText text,Point origin)
+    private DrawingGroup ShapeText(FormattedText text,Point origin)
     {
         var drawing=new DrawingGroup();
         using(var dc=drawing.Open())dc.DrawText(text,origin);
-        if(drawing.CanFreeze)drawing.Freeze();
+        // Freezing the glyphs also freezes the shared artwork brush.
+        if(!ReferenceEquals(text,formatted) && drawing.CanFreeze)drawing.Freeze();
         return drawing;
     }
     private Geometry? Highlight(Point origin,int start,int length)
@@ -245,7 +247,7 @@ internal sealed class KaraokeLine(TextBlock source, bool singleLine = false) : F
     {
         if (marker.IsEmpty || alpha <= 0 || formatted == null) return;
         // Keep intermediate animation frames visible instead of clipping them to the next word.
-        dc.PushOpacity(alpha); dc.DrawRoundedRectangle(Brushes.WhiteSmoke, null, marker, 3, 3);
+        dc.PushOpacity(alpha); dc.DrawRoundedRectangle(PlayedBrush, null, marker, 3, 3);
         dc.PushClip(new RectangleGeometry(marker, 3, 3));
         dc.DrawDrawing(darkDrawing??=ShapeText(darkText!,origin));
         dc.Pop(); dc.Pop();

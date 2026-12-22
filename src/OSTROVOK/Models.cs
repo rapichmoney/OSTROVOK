@@ -49,6 +49,9 @@ public sealed class AppSettings
     public bool StartHidden { get; set; }
     public int CollapseDelayMs { get; set; } = 450;
     public double ClockWidthOverride { get; set; }
+    public bool AdaptiveGlass { get; set; } = true;
+    public bool GlassTransparencyChecked { get; set; }
+    public bool MaterialIntroduced { get; set; }
     public bool MiniMode { get; set; }
     public bool ShowKeyboard { get; set; } = true;
     public bool ShowWeather { get; set; } = true;

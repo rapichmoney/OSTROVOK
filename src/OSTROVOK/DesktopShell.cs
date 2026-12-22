@@ -180,13 +180,14 @@ public partial class MainWindow
         bool docked = !settings.Detached && Top <= WindowInterop.WorkArea(handle).Top + 2;
         Shell.CornerRadius = docked ? new CornerRadius(0, 0, settings.Radius, settings.Radius) : new CornerRadius(expanded ? settings.Radius : 20);
         Shell.BorderThickness = docked ? new Thickness(0, 0, 0, 1) : new Thickness(1);
+        if (!expanded) Shell.CornerRadius = new CornerRadius(22);
+        SyncGlass();
         if (!expanded)
         {
             var colors = CompactMaterialColors();
             ApplyShellMaterial(colors.Top,colors.Middle,colors.Bottom,.12);
             Shell.BorderBrush = new LinearGradientBrush(new GradientStopCollection{new(Color.FromArgb(155,colors.Rim.R,colors.Rim.G,colors.Rim.B),0),new(Color.FromArgb(70,colors.Rim.R,colors.Rim.G,colors.Rim.B),.2),new(Color.FromArgb(45,54,56,61),1)},new Point(0,0),new Point(0,1));
             Shell.BorderThickness = new Thickness(0);
-            Shell.CornerRadius = new CornerRadius(22);
         }
         else
         {

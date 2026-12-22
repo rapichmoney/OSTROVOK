@@ -197,6 +197,13 @@ internal sealed class WelcomeWindow : Window
                 }
                 panel.Children.Add(tools);
                 scene.SetTools(MainWindow.CustomTabs.Where(x => !settings.HiddenTabs.Contains(x.Id)).Select(x => x.Id));
+                Section(panel, "Материал острова");
+                panel.Children.Add(MaterialSamples.Picker(settings.AdaptiveGlass, glass =>
+                {
+                    island.ChooseGlass(glass);
+                    scene.SetMaterial(glass);
+                }));
+                island.AddMaterialHint(panel);
                 Section(panel, "На этом компьютере");
                 var fonts = new ComboBox { ItemsSource = new[] { "Segoe UI", InterfaceFonts.Aminahs }, SelectedItem = settings.InterfaceFont, Margin = new Thickness(0, 8, 0, 10) };
                 System.Windows.Automation.AutomationProperties.SetName(fonts, "Шрифт острова"); fonts.SelectionChanged += (_, _) => { if (fonts.SelectedItem is string name) { island.WelcomeSetFont(name); scene.SetFont(name); } }; panel.Children.Add(fonts);

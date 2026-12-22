@@ -9,12 +9,12 @@ public partial class MainWindow
     private bool compactNoticeGeometryActive;
     private string compactNoticeSignature = "";
     private double compactNotificationWidth = 460;
-    private bool HasCompactNotification => UpdateNoticeActive || telegramNoticeActive || (clipboardNoticeActive && settings.ClipboardNotifications) || deviceNoticeActive;
+    private bool HasCompactNotification => materialOffer || UpdateNoticeActive || telegramNoticeActive || (clipboardNoticeActive && settings.ClipboardNotifications) || deviceNoticeActive;
     private double CompactPresentationWidth => trackVisualPending && !HasCompactNotification ? heldWindowWidth : HasCompactNotification ? Math.Max(StandbyCompactWidth, compactNotificationWidth * Math.Clamp(settings.CompactScale, 75, 150) / 100) : StandbyCompactWidth;
     private bool IsVpnDeviceNotice=>DeviceNoticeVisible&&deviceNoticeVpn;
     private bool InlineVpnNotice=>IsVpnDeviceNotice&&!expanded;
-    private double CompactNoticeRowHeight=>IsVpnDeviceNotice?34:62;
-    private double CompactPresentationHeight => HasCompactNotification ? (IsVpnDeviceNotice?44:72) * Math.Clamp(settings.CompactScale, 75, 150) / 100 : CompactHeight;
+    private double CompactNoticeRowHeight=>OfferVisible?102:IsVpnDeviceNotice?34:62;
+    private double CompactPresentationHeight => HasCompactNotification ? (OfferVisible?112:IsVpnDeviceNotice?44:72) * Math.Clamp(settings.CompactScale, 75, 150) / 100 : CompactHeight;
 
     private void UpdateCompactNotification(bool resizeShell)
     {
@@ -33,9 +33,9 @@ public partial class MainWindow
         bool transition = compactVisualNotice != active;
         if (transition) { CaptureCompactTransition(active); compactVisualNotice = active; }
         Header.Visibility = !expanded && !collapseContentActive && !active ? Visibility.Visible : Visibility.Collapsed;
-        System.Windows.Controls.Grid.SetRow(CompactCard, expanded && (UpdateNoticeActive || DeviceNoticeVisible) ? 1 : 0);
+        System.Windows.Controls.Grid.SetRow(CompactCard, expanded && (UpdateNoticeActive || DeviceNoticeVisible || OfferVisible) ? 1 : 0);
         CompactCard.MinHeight = 0;
-        bool cardVisible=!collapseContentActive&&active&&(!expanded||UpdateNoticeActive||DeviceNoticeVisible);
+        bool cardVisible=!collapseContentActive&&active&&(!expanded||UpdateNoticeActive||DeviceNoticeVisible||OfferVisible);
         if(!expanded || !cardVisible && Grid.GetRow(CompactCard)==0)CompactCard.Visibility=cardVisible?Visibility.Visible:Visibility.Collapsed;
         CompactLeftHandle.Visibility = CompactRightHandle.Visibility = expanded || active ? Visibility.Collapsed : Visibility.Visible;
         UpdateLaterButton.Visibility = Visibility.Collapsed; CompactCardAction.IsEnabled = true;
@@ -44,7 +44,9 @@ public partial class MainWindow
         CompactCardBrand.Source = telegramNoticeActive && !UpdateNoticeActive ? currentSocialNotice?.Icon : null;
         CompactCardBrand.Visibility = CompactCardBrand.Source == null ? Visibility.Collapsed : Visibility.Visible;
         if (!DeviceNoticeVisible && !deviceNoticeVpn && playerBanner.Length == 0) deviceNoticeTimer.Stop();
-        if (UpdateNoticeActive) RenderUpdateNotice();
+        GlassOffer.Visibility = OfferVisible ? Visibility.Visible : Visibility.Collapsed;
+        if (OfferVisible) RenderMaterialOffer();
+        else if (UpdateNoticeActive) RenderUpdateNotice();
         else if (DeviceNoticeVisible) RenderDeviceNotice();
         else if (active)
         {

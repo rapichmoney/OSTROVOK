@@ -190,3 +190,25 @@ assert.equal(queueWindow.__islandYandex.playback().nextTrack,null);
 queueState.nextIndex.value=1;queueState.entityList.value[2]=entity('200','Repeat current');
 assert.equal(queueWindow.__islandYandex.playback().nextTrack,null);
 console.log('Queue recovery: fullscreen context without sliders, active state wrapper, explicit shuffled index, end of queue and current-track rejection passed.');
+
+{
+  const visits = [];
+  const links = ['41','42'].map(id => ({
+    closest: () => true, getAttribute: () => '/artist?artistId=' + id, click: () => visits.push(id)
+  }));
+  const artistWindow = {};
+  const data = {id:'777',artists:[{id:41,name:'First'},{id:42,name:'Second'}]};
+  const artistElement = {__reactFiberTest:{dependencies:{firstContext:{memoizedValue:{
+    sonataState:{entityMeta:data},trackLyrics:plain
+  }}}}};
+  vm.runInNewContext(source,{window:artistWindow,document:{
+    querySelectorAll: selector => selector.startsWith('a[') ? links : [artistElement]
+  }});
+  const api=artistWindow.__islandYandex;
+  assert.equal(api.openArtist('777','42'),true);
+  assert.equal(api.openArtist('777','43'),false);
+  data.id='778';
+  assert.equal(api.openArtist('777','41'),false);
+  assert.deepEqual(visits,['42']);
+  console.log('Artist selection and stale track protection passed.');
+}

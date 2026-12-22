@@ -144,7 +144,12 @@ public partial class MainWindow
         PolishedMotion.CancelSwap(CompactCardTitle); PolishedMotion.CancelSwap(CompactCardText);
         CompactCardTitle.Text = deviceNoticeVpn?deviceNoticeConnected?"VPN подключён":"VPN отключён":"iPhone подключён";
         CompactCardText.Text = deviceNoticeVpn?deviceNoticeName:"По USB";
-        if(InlineVpnNotice)CompactCardTitle.Text+=" · "+deviceNoticeName;
+        if(InlineVpnNotice)
+        {
+            CompactCardTitle.Inlines.Add(" · ");
+            CompactCardTitle.Inlines.Add(new System.Windows.Documents.Run(deviceNoticeName)
+                { Foreground=CompactCardText.Foreground });
+        }
         CompactCardIcon.Data = Geometry.Parse(deviceNoticeVpn?"M 5,11 L 19,11 L 19,23 L 5,23 Z M 8,11 L 8,7 A 4,4 0 0 1 16,7 L 16,11 M 12,16 L 12,19":"M 7,1 L 17,1 Q 20,1 20,4 L 20,22 Q 20,25 17,25 L 7,25 Q 4,25 4,22 L 4,4 Q 4,1 7,1 Z M 9,4 L 15,4 M 10,22 L 14,22");
         if (playerBanner.Length > 0)
         {

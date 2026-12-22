@@ -13,6 +13,15 @@ internal sealed class NativeIslandMove : IDisposable
     private readonly ManualResetEventSlim restored=new();
     private IntPtr window;
     private int canceled;
+    // Keep at most one pending frame. Cursor tracking never waits for WPF.
+    private byte[]? pending;
+    private byte[]? spare;
+    internal byte[]? TakeBuffer(int length)
+    {
+        if (Volatile.Read(ref pending) != null || completion.Task.IsCompleted) return null;
+        return Interlocked.Exchange(ref spare,null) ?? new byte[length];
+    }
+    internal void Submit(byte[] frame) => Interlocked.Exchange(ref pending,frame);
     internal Task<Result> Completion=>completion.Task;
     internal const string WindowClass="OSTROVOK.MoveSurface";
     private static readonly object classGate=new();
@@ -64,6 +73,15 @@ internal sealed class NativeIslandMove : IDisposable
                     {
                         int x=left+cursor.X-pressX,y=top+cursor.Y-pressY;
                         if(x!=position.X||y!=position.Y){position.X=x;position.Y=y;SetWindowPos(window,IntPtr.Zero,x,y,0,0,0x15);frames++;}
+                    }
+                    if(Interlocked.Exchange(ref pending,null) is byte[] next)
+                    {
+                        if(next.Length==pixels.Length)
+                        {
+                            Marshal.Copy(next,0,data,next.Length);
+                            UpdateLayeredWindow(window,screen,ref position,ref size,memory,ref origin,0,ref blend,2);
+                        }
+                        Interlocked.Exchange(ref spare,next);
                     }
                     if((GetAsyncKeyState(1)&0x8000)==0)break;
                     pacing.Wait();
