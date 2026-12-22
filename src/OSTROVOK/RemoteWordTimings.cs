@@ -31,13 +31,17 @@ public partial class MainWindow
     private bool applyingRemoteTiming;
     private string timingHistoryOwner="";
     private bool timingHistoryKnown,timingHistoryAttempted,timingHistoryPlaybackAttempted;
+    private string? CurrentLyricsRecordingId => media.Source == "ru.yandex.desktop.music" && media.AudioSource == null
+        ? media.TrackPageUrl.Split('/').LastOrDefault() : null;
     private string RemoteTimingKey=>media.TrackKey+"\n"+media.Duration.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+(media.AudioSource==null?"":"\n"+media.AudioSource.Fingerprint);
     private LyricsResult? AvailableRemoteWordTimings=>clipMode||localLyrics?null:remoteTimingRequest==RemoteTimingKey&&remoteTimingResult?.ServerWordsComplete==true?remoteTimingResult:serverWordTimingsVisible&&lyricsResult?.ServerWordsComplete==true?lyricsResult:null;
     private bool UsesServerWordTimings=>!localLyrics&&(serverWordTimingsVisible||remoteTimingRequest==RemoteTimingKey&&remoteTimingResult!=null);
     private void StageRemoteWordTimings(string key,LyricsResult result)
     {
         if(ReferenceEquals(appliedRemoteResult,result)&&ReferenceEquals(appliedLogicalResult,lyricsResult))return;
-        if(pendingWordTimings.Stage(key,lyricsResult,result,media.Position))pendingRemoteResult=result;
+        if (!pendingWordTimings.Stage(key,lyricsResult,result,media.Position)) return;
+        pendingRemoteResult=result;
+        if (lyricsResult == null && result.ServerWordsComplete) ApplyPendingWordTimings();
     }
     private void RequestRemoteWordTimings()
     {
@@ -87,7 +91,7 @@ public partial class MainWindow
     }
     private void CommitRemoteWordTimings(LyricsResult ready)
     {
-        if(!LyricsIntegrity.Accepted(ready))return;
+        if(!LyricsIntegrity.Accepted(ready,CurrentLyricsRecordingId))return;
         if(lyricsResult?.Synced==true)
         {
             // Existing controls, line scroll and active word animation stay intact.

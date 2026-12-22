@@ -50,6 +50,12 @@ internal sealed class PendingWordTimings
             // Keep the source line grid; new acoustic word times replace estimates.
             candidate=current with{Status=result.Status,ServerWordsComplete=result.ServerWordsComplete,Lines=current.Lines.Select((line,index)=>mapped.TryGetValue(index,out var remote)?line with{Words=remote.Words??line.Words}:line).ToArray()};
         }
+        // There is no visible line to preserve during the intro or after rejecting a bad edition.
+        if (current == null && result.ServerWordsComplete)
+        {
+            owner=trackKey; baseline=null; replacement=candidate; boundary=0;
+            return true;
+        }
         var next=candidate.Lines.FirstOrDefault(x=>x.Seconds>position+.05);
         if(next==null)return false;
         owner=trackKey;baseline=current;replacement=candidate;boundary=scheduled??next.Seconds;

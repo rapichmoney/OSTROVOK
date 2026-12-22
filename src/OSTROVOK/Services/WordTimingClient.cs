@@ -38,12 +38,12 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
         }
     }
 
-    private LyricsResult? ReadWords(string path)
+    private LyricsResult? ReadWords(string path, string id)
     {
         var result=store.Load<LyricsResult?>(path,()=>null);
         if(result?.Lines is not {Length:>0} || result.PlainText==null ||
            result.Lines.Any(line=>line?.Text==null || line.Words?.Any(w=>w==null)==true) ||
-           !result.Lines.Any(line=>line.Words is {Length:>0}) || !LyricsIntegrity.Accepted(result))return null;
+           !result.Lines.Any(line=>line.Words is {Length:>0}) || !LyricsIntegrity.Accepted(result,id))return null;
         return result with{ServerWordsComplete=true};
     }
 
@@ -56,10 +56,10 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
         LyricsResult? cached=null;
         if(index?.Hash is {Length:64} hash && hash.All(char.IsAsciiHexDigit) &&
            Math.Abs(index.Duration-track.Duration)<=.05)
-            cached=ReadWords("word-timings/"+hash+".json");
+            cached=ReadWords("word-timings/"+hash+".json",id);
         if(cached==null)
         {
-            cached=ReadWords(cache);
+            cached=ReadWords(cache,id);
             if(cached!=null)RememberRecording(endpoint,id,track,cache);
         }
         cancellation.ThrowIfCancellationRequested();
@@ -172,6 +172,6 @@ internal sealed class WordTimingClient(HttpClient http,LocalStore store,Func<Tim
         }
         bool growing=result.TryGetProperty("growingGrid",out var grid)&&grid.ValueKind==JsonValueKind.True;
         var parsed=new LyricsResult("Сервер · метки слов",lines.ToArray(),ServerWordsComplete:complete,ServerGrowingGrid:growing);
-        return lines.Count==0||!lines.Any(line=>line.Words?.Length>0)||!LyricsIntegrity.Accepted(parsed)?null:parsed;
+        return lines.Count==0||!lines.Any(line=>line.Words?.Length>0)||!LyricsIntegrity.Accepted(parsed,id)?null:parsed;
     }
 }

@@ -7,6 +7,17 @@ internal static class PendingWordTimingsTests
         var current=new LyricsResult("Строки",[new(0,"Первая строка"),new(5,"Вторая строка"),new(10,"Третья строка")]);
         var acoustic=current with{Status="Сервер · метки слов",Lines=current.Lines.Select(x=>x with{Words=[new(x.Seconds,0,x.Text.Length,x.Seconds+1)]}).ToArray()};
         var stage=new PendingWordTimings();
+        const string wrong="FA2A430782F2659A830BD2D3957ECBE25506A8B635FE4E60F57841CDEE92E75B";
+        check("mismatched edition is scoped to the audited recording",!LyricsIntegrity.AllowedEdition("54989056",wrong) &&
+            LyricsIntegrity.AllowedEdition("other",wrong) && LyricsIntegrity.Accepted(acoustic,"54989056"),"");
+        var intro = new LyricsResult("intro",[new(22.69,"first",24.19,[new(22.69,0,5,23.1)])],ServerWordsComplete:true);
+        check("empty renderer accepts completed lyrics before vocals without shifting the first word",
+            stage.Stage("intro",null,intro,0) && stage.Take("intro",null,0)?.Lines[0].Words?[0].Seconds==22.69,"");
+        check("vocal intro remains unhighlighted until the first timestamp",
+            LyricsService.DisplayLineAt(intro.Lines,5.30)==-1 && LyricsService.DisplayLineAt(intro.Lines,22.68)==-1 &&
+            LyricsService.DisplayLineAt(intro.Lines,22.69)==0,"");
+        check("completed replacement can arrive during the last line after a bad edition was rejected",
+            stage.Stage("intro",null,intro,23) && stage.Take("intro",null,23)==intro,"");
         check("server words are staged without replacing the visible line",stage.Stage("track-a",current,acoustic,2)&&stage.Take("track-a",current,4.999)==null&&current.Lines[0].Words==null,"");
         var ready=stage.Take("track-a",current,5);
         check("server words commit at the next source line boundary",ready?.Lines[1].Words?.Length==1&&ready.Lines[1].Seconds==5&&!stage.HasPending,"");
