@@ -13,11 +13,12 @@ concurrency:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   release:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -33,6 +34,38 @@ jobs:
       - name: Build portable archive
         shell: pwsh
         run: ./build.ps1
+      - name: Authenticate release signer
+        if: vars.OSTROVOK_SIGNING == 'enabled'
+        uses: azure/login@814a0cba87cc67bdd2c5cb469183f1dbdad0e045
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign both Windows executables
+        if: vars.OSTROVOK_SIGNING == 'enabled'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files: |
+            ${{ github.workspace }}/artifacts/portable/OSTROVOK.exe
+            ${{ github.workspace }}/artifacts/portable/DesktopIsland.exe
+          file-digest: SHA256
+          timestamp-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+      - name: Verify the final Windows archive
+        shell: pwsh
+        env:
+          MODE: ${{ vars.OSTROVOK_SIGNING }}
+        run: |
+          if ($env:MODE -notin @('', 'enabled', 'disabled')) { throw 'Unknown signing mode' }
+          $archive = Get-Item 'artifacts/OSTROVOK-*-win-x64.zip'
+          if (@($archive).Count -ne 1) { throw 'Expected one archive' }
+          $signed = $env:MODE -eq 'enabled'
+          if ($signed) { Compress-Archive -Path 'artifacts/portable/*' -DestinationPath $archive.FullName -Force }
+          ./tools/check-package.ps1 -Archive $archive.FullName -RequireSignature:$signed -Scan
+          "CHECKED_SHA256=$((Get-FileHash $archive.FullName).Hash)" >> $env:GITHUB_ENV
       - name: Check YouTube controls
         run: node tools/verify_youtube_controls.mjs
       - name: Check browser overlay in Chromium
@@ -184,6 +217,7 @@ jobs:
           $tag = "v$version"
           $archive = Get-Item "artifacts/OSTROVOK-$version-win-x64.zip"
           $hash = (Get-FileHash $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $env:CHECKED_SHA256) { throw "Archive changed after scanning" }
           [IO.File]::WriteAllText($archive.FullName + '.sha256', $hash + '  ' + $archive.Name + "`n")
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -eq 0) { throw 'This version already has a release. Bump the version before publishing again.' }

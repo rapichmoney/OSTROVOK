@@ -1,0 +1,18 @@
+name: Verify public Windows package
+on:
+  push:
+    branches: [build/release-integrity]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check release 1.2.16
+        shell: pwsh
+        run: |
+          $archive='OSTROVOK-1.2.16-win-x64.zip'
+          Invoke-WebRequest "https://github.com/rapichmoney/OSTROVOK/releases/download/v1.2.16/$archive" -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '7AE670D2DC77203BF3B5A86D1C4FD0E1FD0F11D93A8EC9B24F59275516200EFB') { throw 'Archive mismatch' }
+          ./tools/check-package.ps1 -Archive $archive -Scan
