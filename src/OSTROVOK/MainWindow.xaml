@@ -331,14 +331,14 @@
                 <TextBlock Text="Буфер обмена" Style="{StaticResource Heading}"/>
                 <TextBlock x:Name="ClipboardHint" Text="Включите сбор текста в настройках. История хранится только до закрытия приложения." Style="{StaticResource MutedText}"/>
               </StackPanel>
-              <ListBox x:Name="ClipboardList" Grid.Row="1" Margin="0,14,0,8" MouseDoubleClick="CopyClipboardItem">
+              <ListBox x:Name="ClipboardList" VirtualizingPanel.ScrollUnit="Pixel" Grid.Row="1" Margin="0,14,0,8" MouseDoubleClick="CopyClipboardItem">
                 <ListBox.ItemTemplate>
                   <DataTemplate>
                     <StackPanel>
                       <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="11" Margin="0,5,0,0"/>
                       <TextBlock Text="{Binding TranslationState}" Foreground="#A8C4D4" FontSize="11" Margin="0,4,0,0"/>
-                      <TextBlock Text="{Binding Translation}" TextWrapping="Wrap" MaxHeight="100" Foreground="#E4E9ED" Margin="0,4,0,0"/>
+                      <TextBlock Text="{Binding Translation}" TextWrapping="Wrap" Foreground="#E4E9ED" Margin="0,4,0,0"/>
                     </StackPanel>
                   </DataTemplate>
                 </ListBox.ItemTemplate>

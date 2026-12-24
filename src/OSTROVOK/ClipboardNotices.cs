@@ -27,8 +27,45 @@ public partial class MainWindow
     private void InitializeClipboardNotices()
     {
         clipboardNoticeTimer.Tick += DismissClipboardNotice;
+        MouseEnter += (_, _) => UpdateTranslationHover(!IsolatedMode);
+        MouseLeave += (_, _) => UpdateTranslationHover(false);
         doubleCopyHook.DoubleCopied += TranslateDoubleCopied;
     }
+    private bool translationHeld;
+    private long clipboardDeadline;
+
+    private void StartClipboardCountdown(int seconds)
+    {
+        clipboardNoticeTimer.Stop();
+        translationHeld = false;
+        clipboardNoticeTimer.Interval = TimeSpan.FromSeconds(seconds);
+        clipboardDeadline = Environment.TickCount64 + seconds * 1000L;
+        clipboardNoticeTimer.Start();
+    }
+
+    private void UpdateTranslationHover(bool over)
+    {
+        bool hold = over && clipboardNoticeActive && noticeEntry?.Translation.Length > 0;
+        if (hold == translationHeld) return;
+        translationHeld = hold;
+        if (hold)
+        {
+            clipboardNoticeTimer.Stop();
+            clipboardNoticeTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, clipboardDeadline - Environment.TickCount64));
+        }
+        else if (clipboardNoticeActive)
+        {
+            clipboardDeadline = Environment.TickCount64 + (long)clipboardNoticeTimer.Interval.TotalMilliseconds;
+            clipboardNoticeTimer.Start();
+        }
+        if (expanded || telegramNoticeActive || DeviceNoticeVisible || UpdateNoticeActive || OfferVisible) return;
+        foreach (var clock in new[] { noticeLifetimeClock, noticeLifetimeFadeClock })
+        {
+            if (hold) clock?.Controller?.Pause();
+            else clock?.Controller?.Resume();
+        }
+    }
+
     private ClipboardEntry AddClipboardText(string text)
     {
         lastClipboard = text;
@@ -172,9 +209,10 @@ public partial class MainWindow
         CompactNotice.Text = entry.Translation.Length > 0 ? "Перевод: " + entry.Translation.Replace('\n', ' ') : title;
         CompactNotice.ToolTip = ClipboardNoticeText.Text;
         CopyNoticeTranslation.Visibility = entry.Translation.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        clipboardNoticeTimer.Stop(); clipboardNoticeTimer.Interval = TimeSpan.FromSeconds(seconds); clipboardNoticeTimer.Start();
+        StartClipboardCountdown(seconds);
         AnimateClipboardNotice(busy, entry.Translation.Length > 0);
         UpdateClipboardNoticeVisibility();
+        UpdateTranslationHover(IsMouseOver && !IsolatedMode);
     }
 
     private void AnimateClipboardNotice(bool busy, bool translated)
@@ -217,7 +255,7 @@ public partial class MainWindow
 
     private void DismissClipboardNotice(object? sender, EventArgs e)
     {
-        clipboardNoticeTimer.Stop(); clipboardNoticeActive = false; StopNoticeIndicator(); UpdateClipboardNoticeVisibility();
+        translationHeld = false; clipboardNoticeTimer.Stop(); clipboardNoticeActive = false; StopNoticeIndicator(); UpdateClipboardNoticeVisibility();
         int? returnTab = clipboardReturnTab; clipboardReturnTab = null;
         if (!closing && returnTab is int tab && Navigation.SelectedIndex == 2) Navigation.SelectedIndex = tab;
     }
@@ -229,7 +267,7 @@ public partial class MainWindow
         navigatingForClipboard = true;
         try { SetExpanded(true); Navigation.SelectedIndex = 2; }
         finally { navigatingForClipboard = false; }
-        if (noticeEntry?.Translation.Length > 0) { clipboardNoticeTimer.Stop(); clipboardNoticeTimer.Interval = TimeSpan.FromSeconds(5); clipboardNoticeTimer.Start(); }
+        if (noticeEntry?.Translation.Length > 0) { StartClipboardCountdown(5); UpdateTranslationHover(IsMouseOver && !IsolatedMode); }
         e.Handled = true;
     }
 

@@ -145,7 +145,7 @@ public partial class MainWindow
         noticeLifetimeFadeClock?.Controller?.Resume();
         deviceNoticePaused = false;
         if (telegramNoticeActive) telegramNoticeTimer.Start();
-        if (clipboardNoticeActive) clipboardNoticeTimer.Start();
+        if (clipboardNoticeActive && !translationHeld) clipboardNoticeTimer.Start();
         if (DeviceNoticeVisible&&!deviceNoticeVpn) deviceNoticeTimer.Start();
     }
 }

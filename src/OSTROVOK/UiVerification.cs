@@ -578,6 +578,10 @@ public partial class MainWindow
             Check("collapsed notification morphs with outgoing frame and delayed incoming content", CompactSnapshot.Source != null && CompactCard.HasAnimatedProperties && shellMoving);
             OpenClipboardNotice(this, new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
             Check("opening translated notice remembers previous player page", Navigation.SelectedIndex == 2 && clipboardReturnTab == 0 && clipboardNoticeTimer.Interval == TimeSpan.FromSeconds(5));
+            UpdateTranslationHover(true);
+            Check("translation stays open while reading", !clipboardNoticeTimer.IsEnabled && clipboardNoticeActive);
+            UpdateTranslationHover(false);
+            Check("translation resumes after pointer leaves", clipboardNoticeTimer.IsEnabled);
             var returnWatch = System.Diagnostics.Stopwatch.StartNew();
             while (clipboardNoticeActive && returnWatch.Elapsed < TimeSpan.FromSeconds(6.5)) await Task.Delay(50);
             await AwaitShellAsync();
