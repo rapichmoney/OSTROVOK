@@ -128,6 +128,11 @@ public partial class MainWindow
 
     private void ActivateNotificationBody()
     {
+        if (updateSuccessNoticeActive)
+        {
+            DismissUpdateSuccessNotice();
+            return;
+        }
         if (UpdateNoticeActive) return;
         if(telegramNoticeActive)OpenTelegram(this,new RoutedEventArgs());
         else if(clipboardNoticeActive)OpenClipboardNotice(this,new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left){RoutedEvent=MouseLeftButtonDownEvent});

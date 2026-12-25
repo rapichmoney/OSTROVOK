@@ -403,7 +403,11 @@ public partial class MainWindow
             await AwaitShellAsync();
             Check("successful install uses a check without clipboard actions", CompactCardTitle.Text.Contains("99.1.2")
                 && CompactCardIcon.IsVisible && !CompactCardAction.IsVisible && !UpdateLaterButton.IsVisible && !clipboardNoticeActive);
+            ActivateNotificationBody();
+            Check("left click dismisses the installed version immediately", !updateSuccessNoticeActive && !updateSuccessTimer.IsEnabled && !UpdateNoticeActive);
+            ShowUpdateSuccessNotice(new Version(99,1,2));
             ExpireUpdateSuccessNotice(null, EventArgs.Empty);
+            Check("unattended install notice still expires", !updateSuccessNoticeActive && !updateSuccessTimer.IsEnabled);
             await AwaitShellAsync();
             settings.ReducedMotion = true; Motion.Reduced = true;
             Navigation.SelectedIndex = 7; UpdateToolbar(); UpdateLayout(); await Task.Delay(50);

@@ -35,6 +35,12 @@ public partial class MainWindow
 
     private void ExpireUpdateSuccessNotice(object? sender, EventArgs e)
     {
+        DismissUpdateSuccessNotice();
+    }
+
+    private void DismissUpdateSuccessNotice()
+    {
+        if (!updateSuccessNoticeActive) return;
         updateSuccessTimer.Stop();
         updateSuccessNoticeActive = false;
         UpdateCompactNotification(true);

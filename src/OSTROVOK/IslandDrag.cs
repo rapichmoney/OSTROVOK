@@ -16,6 +16,7 @@ public partial class MainWindow
     [DllImport("user32.dll",EntryPoint="SetForegroundWindow")]private static extern bool ActivateDragWindow(IntPtr window);
     [DllImport("user32.dll",EntryPoint="GetAsyncKeyState")]private static extern short DragKeyState(int key);
     [DllImport("user32.dll",EntryPoint="PostMessageW")]private static extern bool CancelNativeMove(IntPtr window,uint message,IntPtr wParam,IntPtr lParam);
+    private bool pressedUpdateSuccess;
     private bool moveGesture,moveChanged,moveWasCompact,dragMediaPending,nativeMove,moveWasNotice,movePausedTimers;
     private DragPoint movePointer;
     private DragPoint pressPointer;
@@ -59,7 +60,9 @@ public partial class MainWindow
         // already be several pixels ahead when WPF dispatches the event.
         if(pressKnown&&Environment.TickCount64-pressAt<1000){movePointer=pressPointer;moveBounds=pressBounds;}
         moveGesture=draggingWindow=true;moveChanged=false;moveWasCompact=!expanded;moveStarted=Environment.TickCount64;
-        moveWasNotice=moveWasCompact&&HasCompactNotification;movePausedTimers=moveWasNotice;
+        pressedUpdateSuccess = updateSuccessNoticeActive && CompactCard.IsVisible;
+        moveWasNotice = pressedUpdateSuccess || moveWasCompact && HasCompactNotification;
+        movePausedTimers = moveWasNotice;
         if(movePausedTimers)PauseCompactNotificationTimers();
         moveCursor=Cursor;moveCache=Shell.CacheMode;e.Handled=true;
         idleGlow?.Hide();surfaceAudio.SetActive(false);StopCompactTextTransition();
@@ -169,7 +172,13 @@ public partial class MainWindow
             Left=final.Left/dpi.DpiScaleX;Top=final.Top/dpi.DpiScaleY;
         }
         if(moveChanged&&!cancel){settings.Detached=true;ApplyShellAppearance();ClampToMonitor();SaveSettings();}
-        else if(!cancel&&!crossedDragThreshold&&moveWasNotice&&HasCompactNotification&&Environment.TickCount64-moveStarted<450)ActivateNotificationBody();
+        else if (!cancel && !crossedDragThreshold && moveWasNotice && HasCompactNotification)
+        {
+            // A timer may have replaced the card between mouse down and mouse up.
+            if (pressedUpdateSuccess == updateSuccessNoticeActive &&
+                (pressedUpdateSuccess || Environment.TickCount64 - moveStarted < 450))
+                ActivateNotificationBody();
+        }
         else if(!cancel&&!crossedDragThreshold&&!moveWasNotice&&moveWasCompact&&settings.ExpandOnClick&&Environment.TickCount64-moveStarted<450){SelectOpeningTab();SetExpanded(true);}
         if(dragMediaPending){dragMediaPending=false;UpdateMedia();}
         UpdateLyricPosition(media.Position);UpdateIdleGlow();
