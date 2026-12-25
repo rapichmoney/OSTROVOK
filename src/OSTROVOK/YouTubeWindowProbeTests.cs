@@ -51,9 +51,12 @@ internal static class YouTubeWindowProbeTests
         int authors=0;
         var enriched=new YouTubeWindowProbe(()=>windows.Skip(3),_=>true,_=>"sN6TK-JgPvk",_=>{authors++;return Task.FromResult<string?>("Fixture channel");});
         check("window fallback enriches the visible video with its own ID and channel",await enriched.ReadAsync() is {Id:"sN6TK-JgPvk",Artist:"Fixture channel"}&&authors==1,"");
+        check("window controls refuse a different video or stale state",
+            !await enriched.ToggleAsync("Other","sN6TK-JgPvk",true) &&
+            !await enriched.ToggleAsync("Other","abcdefghijk",false),"");
         await enriched.ReadAsync();
         check("repeated window reads reuse public video metadata",authors==1,"");
         var noAddress=new YouTubeWindowProbe(()=>windows.Skip(3),_=>true,_=>throw new System.Windows.Automation.ElementNotAvailableException());
-        check("an inaccessible address bar preserves title-only video playback",await noAddress.ReadAsync() is {Playing:true,Id:""},"");
+        check("an inaccessible address bar preserves title-only video playback",await noAddress.ReadAsync() is {Playing:true,Id:"",CanToggle:true},"");
     }
 }

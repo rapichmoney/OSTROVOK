@@ -284,6 +284,20 @@ public partial class MainWindow
                 }
                 else Check("settings destination remains available: "+destination.Id,false);
             }
+            if (preferences?.Content is FrameworkElement searchRoot)
+            {
+                var queryBox = VisualDescendants<System.Windows.Controls.TextBox>(searchRoot)
+                    .FirstOrDefault(t => System.Windows.Automation.AutomationProperties.GetName(t) == "Поиск настроек");
+                if (queryBox != null) queryBox.Text = "перевод";
+                await Task.Delay(180);
+                var result = VisualDescendants<System.Windows.Controls.Button>(searchRoot)
+                    .FirstOrDefault(b => b.Content?.ToString() == "Вставлять перевод после двойного Ctrl+C");
+                Check("settings search finds translation options", result != null);
+                result?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                await Task.Delay(380);
+                Check("search opens clipboard preferences", queryBox?.Text == "" &&
+                    VisualDescendants<System.Windows.Controls.CheckBox>(searchRoot).Any(c => c.Content?.ToString() == "Сохранять историю скопированного текста"));
+            }
             preferences?.Close();
             TogglePreferences();
             Check("settings button opens preferences", preferences?.IsVisible == true);
@@ -638,6 +652,11 @@ public partial class MainWindow
             RefreshVideoPresentation();
             Check("title-only video removes music placeholder and unknown timeline",ArtworkFrame.Visibility==Visibility.Collapsed&&ArtworkColumn.Width.Value==0&&Timeline.Visibility==Visibility.Collapsed&&TimelineLabels.Visibility==Visibility.Collapsed);
             Check("title-only video shows source and hides unavailable controls and lyrics",VideoSourceBadge.Visibility==Visibility.Visible&&TrackArtist.Visibility==Visibility.Collapsed&&TransportButtons.Visibility==Visibility.Collapsed&&PlayerLyricsArea.Visibility==Visibility.Collapsed);
+            typeof(Services.MediaService).GetProperty(nameof(media.CanPlay))!.SetValue(media,true);
+            RefreshVideoPresentation();
+            Check("title-only YouTube offers playback on its tile",VideoFallback.Visibility==Visibility.Visible && ArtworkFrame.Visibility==Visibility.Visible);
+            typeof(Services.MediaService).GetProperty(nameof(media.CanPlay))!.SetValue(media,false);
+            RefreshVideoPresentation();
             var videoTitleSaved=TrackTitle.Text;
             TrackTitle.Text="Название видео без обложки и длительности занимает всю ширину острова";
             await AwaitShellAsync();Capture(Path.Combine(output,"youtube-title-only.png"));

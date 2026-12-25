@@ -120,9 +120,11 @@ console.log('Word timing: native boundaries preserved; plain lines do not invent
 
 const album = {disabled:false,getAttribute:()=>null,closest:()=>null,parentElement:null};
 const nativeTrack = {disabled:false,getAttribute:()=>null,closest:()=>null,getClientRects:()=>[{}],parentElement:{querySelector:()=>({}),parentElement:null}};
-const ratingContext = {document:{querySelectorAll:()=>[album,nativeTrack]}};
-vm.runInNewContext('globalThis.pick = '+window.__islandYandex.ratingButton.toString().replace(/^ratingButton/, 'function'),ratingContext);
-assert.equal(ratingContext.pick('like'),nativeTrack);
+const ratingWindow = {};
+vm.runInNewContext(source, {window: ratingWindow, document: {
+  querySelectorAll: selector => selector.startsWith('button[data-test-id=') ? [album,nativeTrack] : [element]
+}});
+assert.equal(ratingWindow.__islandYandex.ratingButton('like'),nativeTrack);
 console.log('Ratings recovery: transport buttons are selected without relying on hashed CSS names.');
 
 window.__ymspPlaybackSource = () => ({provider:'uncensored',id:'100',sha256:'a'.repeat(64),duration:106.527325});
@@ -196,19 +198,114 @@ console.log('Queue recovery: fullscreen context without sliders, active state wr
   const links = ['41','42'].map(id => ({
     closest: () => true, getAttribute: () => '/artist?artistId=' + id, click: () => visits.push(id)
   }));
-  const artistWindow = {};
+  const routes = [];
+  const artistWindow = { next: { router: { push: route => routes.push(route) } } };
   const data = {id:'777',artists:[{id:41,name:'First'},{id:42,name:'Second'}]};
+  const fullscreen = { isOpened: true, close() { this.isOpened = false; } };
   const artistElement = {__reactFiberTest:{dependencies:{firstContext:{memoizedValue:{
-    sonataState:{entityMeta:data},trackLyrics:plain
+    sonataState:{entityMeta:data},trackLyrics:plain,fullscreenPlayer:fullscreen
   }}}}};
-  vm.runInNewContext(source,{window:artistWindow,document:{
-    querySelectorAll: selector => selector.startsWith('a[') ? links : [artistElement]
+  vm.runInNewContext(source,{window:artistWindow,URLSearchParams,document:{
+    querySelectorAll: selector => selector.startsWith('a[') ? links :
+      selector.startsWith('button[data-test-id=') ? [] : [artistElement]
   }});
   const api=artistWindow.__islandYandex;
+  assert.deepEqual(Array.from(api.playback().artists, artist => artist.id), ['41','42']);
   assert.equal(api.openArtist('777','42'),true);
   assert.equal(api.openArtist('777','43'),false);
   data.id='778';
   assert.equal(api.openArtist('777','41'),false);
+  data.artists=[{id:44,name:'Solo'}];
+  assert.equal(api.playback().artist,'Solo');
+  assert.equal(api.playback().artists[0].id,'44');
+  assert.equal(api.openArtist('778','44'),true);
+  assert.equal(fullscreen.isOpened,false);
+  assert.equal(api.openArtist('778','45'),false);
   assert.deepEqual(visits,['42']);
-  console.log('Artist selection and stale track protection passed.');
+  assert.deepEqual(routes,['/artist?artistId=44']);
+  links.push({ closest: () => true, getAttribute: () => '/artist?from=player&artistId=44', click: () => visits.push('44') });
+  assert.equal(api.openArtist('778','44'),true);
+  assert.deepEqual(visits,['42','44']);
+  assert.equal(routes.length,1);
+  console.log('Solo and multiple artist links, native route fallback and stale track protection passed.');
+}
+
+{
+  const transportWindow = {};
+  const rows = ['801','802','803','804'].map(id => entity(id,'Track ' + id));
+  const engineState = {
+    queueState: {currentEntity:{}, prevEntity:{}, nextEntity:{}},
+    playerState: {progress:{value:{position:0}}, status:{value:'playing'}}
+  };
+  const displayState = { entityMeta: rows[0].entity.data.meta };
+  const transportContext = {sonataState:displayState,trackLyrics:plain,
+    playbackController:{activePlayback:{value:{state:engineState}}}};
+  const engineElement = {__reactFiberTest:{dependencies:{firstContext:{memoizedValue:transportContext}}}};
+  let step = 0, selected = 0, clicks = 0, onClick, scheduled = [];
+  const nextButton = { disabled:false, closest:() => true, getAttribute:()=>null, click() { clicks++; onClick(1); } };
+  const previousButton = { ...nextButton, click() { clicks++; onClick(-1); } };
+  function advance() {
+    step++;
+    const ready = scheduled.filter(job => job.step <= step);
+    scheduled = scheduled.filter(job => job.step > step);
+    for (const job of ready) job.run();
+  }
+  const select = index => {
+    selected = index;
+    engineState.queueState.currentEntity.value = rows[index];
+    engineState.queueState.prevEntity.value = rows[index-1];
+    engineState.queueState.nextEntity.value = rows[index+1];
+    engineState.playerState.progress.value.position = 0;
+  };
+  select(0);
+  vm.runInNewContext(source,{window:transportWindow, document:{
+    querySelectorAll: selector => selector.startsWith('button[data-test-id="NEXT_TRACK_BUTTON"') ? [nextButton] :
+      selector.startsWith('button[data-test-id="PREVIOUS_TRACK_BUTTON"') ? [previousButton] :
+      selector.startsWith('button[data-test-id="LIKE_BUTTON"') || selector.startsWith('button[data-test-id="DISLIKE_BUTTON"') ? [] : [engineElement]
+  }, setTimeout(resolve) {
+    return queueMicrotask(() => { advance(); resolve(); });
+  }});
+  const api = transportWindow.__islandYandex;
+  onClick = () => {};
+  nextButton.disabled = true;
+  assert.equal((await api.control('next')).success,false);
+  assert.equal(clicks,0);
+  nextButton.disabled = false;
+  assert.equal((await api.control('next')).success,false);
+  assert.equal(api.playback().trackId,'801');
+  assert.equal(api.playback().nextTrack.id,'802');
+
+  onClick = direction => scheduled.push({step: step+5+scheduled.length*4, run: () => select(selected+direction)});
+  const delayed = await api.control('next');
+  assert.equal(delayed.trackId,'802');
+  assert.equal(delayed.previousTrack.id,'801');
+  assert.equal(delayed.nextTrack.id,'803');
+  assert.equal(displayState.entityMeta.id,'801');
+  assert.equal((await api.read()).id,'802');
+
+  const [forward,back] = await Promise.all([api.control('next'),api.control('previous')]);
+  assert.equal(forward.success,true);
+  assert.equal(back.success,true);
+  while (scheduled.length) advance();
+  const settled = api.playback();
+  assert.equal(settled.trackId,'802');
+  assert.equal(settled.previousTrack.id,'801');
+  assert.equal(settled.nextTrack.id,'803');
+  assert.equal((await api.read()).id,'802');
+
+  engineState.playerState.progress.value.position = 11;
+  onClick = () => { engineState.playerState.progress.value.position = 0; };
+  const restarted = await api.control('previous');
+  assert.equal(restarted.success,true);
+  assert.equal(restarted.trackId,'802');
+  assert.equal(restarted.previousTrack.id,'801');
+  onClick = direction => scheduled.push({step: step+45, run: () => select(selected+direction)});
+  assert.equal((await api.control('next')).success,false);
+  assert.equal(api.playback().trackId,'802');
+  while (scheduled.length) advance();
+  assert.equal(api.playback().trackId,'803');
+  assert.equal((await api.read()).id,'803');
+  engineState.queueState.currentEntity.value = undefined;
+  assert.equal(api.playback(),null);
+  console.log('Transport ownership: refused, delayed and rapid skips, restart in place and empty engine samples passed.');
 }

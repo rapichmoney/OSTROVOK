@@ -389,10 +389,22 @@ public partial class MainWindow
             var laterPosition = UpdateLaterButton.TranslatePoint(new Point(), CompactCard);
             var updatePosition = CompactCardAction.TranslatePoint(new Point(), CompactCard);
             Check("update actions share one centered row with a gap", Math.Abs(laterPosition.Y - updatePosition.Y) < 1 && updatePosition.X - laterPosition.X - UpdateLaterButton.ActualWidth >= 7 && updatePosition.X + CompactCardAction.ActualWidth <= CompactCard.ActualWidth + 1);
+            clipboardNoticeActive=true;installingUpdate=true;updateDownloadComplete=false;updateCheckmarkAnimationStarted=false;updateDownloadPercent=99;UpdateCompactNotification(false);
+            Check("update download uses its progress ring before completion",UpdateRing.IsVisible&&!CompactCardIcon.IsVisible&&CompactCardAction.Content?.ToString()=="Установка…");
+            updateDownloadPercent=100;updateDownloadComplete=true;UpdateCompactNotification(false);
+            var checkBrush=CompactCardIcon.Stroke as System.Windows.Media.SolidColorBrush;
+            Check("completed update download replaces the ring with an animated green check and keeps the install action",!UpdateRing.IsVisible&&CompactCardIcon.IsVisible&&checkBrush?.Color==System.Windows.Media.Color.FromRgb(0x72,0xD5,0x8C)&&CompactCardIcon.Data.ToString()==System.Windows.Media.Geometry.Parse("M 3,12 L 9,18 L 21,5").ToString()&&CompactCardAction.Content?.ToString()=="Установка…"&&!CompactCardAction.IsEnabled);
+            installingUpdate=false;clipboardNoticeActive=false;updateDownloadComplete=false;updateCheckmarkAnimationStarted=false;updateDownloadPercent=0;UpdateCompactNotification(false);
             await Task.Delay(350); Capture(Path.Combine(output,"update-notification.png"));
             PostponeAppUpdate(this,new RoutedEventArgs()); await AwaitShellAsync();
             Check("update notice can be postponed", !UpdateNoticeActive);
             availableRelease = null;
+            ShowUpdateSuccessNotice(new Version(99,1,2));
+            await AwaitShellAsync();
+            Check("successful install uses a check without clipboard actions", CompactCardTitle.Text.Contains("99.1.2")
+                && CompactCardIcon.IsVisible && !CompactCardAction.IsVisible && !UpdateLaterButton.IsVisible && !clipboardNoticeActive);
+            ExpireUpdateSuccessNotice(null, EventArgs.Empty);
+            await AwaitShellAsync();
             settings.ReducedMotion = true; Motion.Reduced = true;
             Navigation.SelectedIndex = 7; UpdateToolbar(); UpdateLayout(); await Task.Delay(50);
             Check("reduced motion reaches final selection immediately", animatedTab == 7 && !ToolbarIndicator.HasAnimatedProperties);

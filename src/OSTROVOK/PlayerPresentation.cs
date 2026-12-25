@@ -17,7 +17,14 @@ public partial class MainWindow
         bool titleOnly=video&&media.Artwork==null;
         bool changed=titleOnlyVideo!=titleOnly;
         titleOnlyVideo=titleOnly;
-        ArtworkFrame.Visibility=titleOnly?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
+        bool placeholder = titleOnly && media.CanPlay;
+        VideoFallback.Visibility = placeholder ? Visibility.Visible : Visibility.Collapsed;
+        if (placeholder && !Equals(VideoFallbackIcon.Tag,media.Playing))
+        {
+            VideoFallbackIcon.Tag = media.Playing;
+            VideoFallbackIcon.Data = System.Windows.Media.Geometry.Parse(media.Playing ? "M 2,2 L 8,2 L 8,22 L 2,22 Z M 14,2 L 20,2 L 20,22 L 14,22 Z" : "M 5,2 L 19,12 L 5,22 Z");
+        }
+        ArtworkFrame.Visibility=titleOnly&&!placeholder?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
         bool album=MusicCarousel&&(CoverRollActive||WaitingForTrackIdentity)?albumLayout:AlbumLayoutWanted;
         bool centered=MusicCarousel;
         bool layoutChanged=albumLayout!=album;
@@ -38,7 +45,7 @@ public partial class MainWindow
         double coverRadius=video?8:Math.Clamp(artWidth/8,8,16);
         ArtworkFrame.CornerRadius=new System.Windows.CornerRadius(coverRadius);
         ArtworkViewport.Clip=new System.Windows.Media.RectangleGeometry(new System.Windows.Rect(0,0,artWidth,artHeight),coverRadius,coverRadius);
-        ArtworkColumn.Width=new System.Windows.GridLength(titleOnly||centered?0:video?160:112);
+        ArtworkColumn.Width=new System.Windows.GridLength((titleOnly&&!placeholder)||centered?0:video?160:112);
         System.Windows.Controls.Grid.SetColumn(ArtworkFrame,centered?1:0);
         ArtworkFrame.HorizontalAlignment=centered?System.Windows.HorizontalAlignment.Center:System.Windows.HorizontalAlignment.Left;
         System.Windows.Controls.Grid.SetRow(TrackDetails,centered?1:0);
@@ -65,14 +72,22 @@ public partial class MainWindow
         TrackTitle.MaxHeight=video?140:58;
         TrackArtist.Visibility=video&&string.Equals(media.Artist,"YouTube",System.StringComparison.OrdinalIgnoreCase)?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
         OpenYouTubeButton.Visibility=video&&media.TrackPageUrl.StartsWith("https://www.youtube.com/watch?v=",System.StringComparison.Ordinal)?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+        bool needsConnection = video && youtube && !media.CanPlay && OpenYouTubeButton.Visibility != Visibility.Visible;
+        if (needsConnection) OpenYouTubeButton.Visibility = Visibility.Visible;
+        OpenYouTubeButton.Content = needsConnection ? "Подключить YouTube" : "Открыть в YouTube";
+        VideoLength.Visibility = video && !titleOnly && media.Duration > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (VideoLength.Visibility == Visibility.Visible) VideoLength.Text = FormatTime(media.Duration);
+        PreviousButton.Visibility = !video || media.CanPrevious ? Visibility.Visible : Visibility.Collapsed;
+        NextButton.Visibility = !video || media.CanNext ? Visibility.Visible : Visibility.Collapsed;
         bool hasTime=!video||media.Duration>0;
         Timeline.Visibility=TimelineLabels.Visibility=hasTime?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
-        TransportButtons.Visibility=!video||media.CanPlay?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+        TransportButtons.Visibility=!video||media.CanPlay&&!placeholder?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
         if(!clipMode)PlayerLyricsArea.Visibility=video||album?System.Windows.Visibility.Collapsed:System.Windows.Visibility.Visible;
         if((changed||layoutChanged)&&expanded&&Navigation.SelectedIndex==0)AnimateExpansion(true);
     }
     private void OpenYouTubeVideo(object sender,System.Windows.RoutedEventArgs e)
     {
+        if (media.IsVideo && !media.CanPlay && media.TrackPageUrl.Length == 0) { OpenPreferences(5); preferences?.RevealSetting(YouTubeConnectionAction); return; }
         if(media.IsVideo&&media.TrackPageUrl.StartsWith("https://www.youtube.com/watch?v=",System.StringComparison.Ordinal))Open(media.TrackPageUrl);
     }
     private bool? lastPlaybackVisual;

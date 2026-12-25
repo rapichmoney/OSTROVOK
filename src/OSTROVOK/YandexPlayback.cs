@@ -7,6 +7,7 @@ public partial class MainWindow
     private double? pendingYandexVolume;
     private double lastYandexVolume = .5;
     private long yandexStateAt, yandexCommandRevision;
+    private int yandexTransportInFlight;
     private bool HasYandexVolume => IsYandexSelected && yandexPlayback != null && Environment.TickCount64 - yandexStateAt < 8000;
     private bool IsYandexSelected => media.Source == "ru.yandex.desktop.music";
     private bool CanProbeYandex => IsYandexSelected || media.IsVideo || media.Source.Length==0 ||
@@ -15,7 +16,7 @@ public partial class MainWindow
 
     private async Task RefreshYandexPlaybackAsync()
     {
-        if (closing || pollingYandex || !CanProbeYandex || !settings.YandexLyricsEnabled || writingYandexVolume || seeking || ratingYandex) return;
+        if (closing || pollingYandex || yandexTransportInFlight > 0 || !CanProbeYandex || !settings.YandexLyricsEnabled || writingYandexVolume || seeking || ratingYandex) return;
         pollingYandex = true;
         long revision = yandexCommandRevision;
         try
@@ -48,14 +49,14 @@ public partial class MainWindow
     private void RefreshArtistLinks()
     {
         var state=yandexPlayback;
-        if(!IsYandexSelected || demonstration || state==null || state.Artist!=TrackArtist.Text ||
+        if(!IsYandexSelected || demonstration || state==null || state.TrackId!=media.YandexTrackId || state.Artist!=TrackArtist.Text ||
            state.Title!=TrackTitle.Text || !state.Artists.Any(a=>a.Id.Length>0) ||
            string.Join(", ",state.Artists.Select(a=>a.Name))!=state.Artist)
         {
             if(artistOwner!=null){var text=TrackArtist.Text;TrackArtist.Inlines.Clear();TrackArtist.Text=text;artistOwner=null;}
             return;
         }
-        var owner=state.TrackId+":"+string.Join(",",state.Artists.Select(a=>a.Id));
+        var owner=state.TrackId+":"+state.Artist+":"+string.Join(",",state.Artists.Select(a=>a.Id));
         if(artistOwner==owner)return;
         artistOwner=owner;
         TrackArtist.Inlines.Clear();
@@ -73,7 +74,7 @@ public partial class MainWindow
             link.Click+=async (_,e)=>
             {
                 e.Handled=true;
-                if(IsolatedMode || !IsYandexSelected || artistOwner!=owner || yandexPlayback?.TrackId!=state.TrackId)return;
+                if(IsolatedMode || artistOwner!=owner || media.YandexTrackId!=state.TrackId || yandexPlayback?.TrackId!=state.TrackId)return;
                 if(!await yandexLyrics.OpenArtistAsync(state.TrackId,artist.Id) && !closing)
                     link.ToolTip="Не удалось открыть исполнителя. Проверьте подключение Яндекс Музыки.";
             };
@@ -118,11 +119,11 @@ public partial class MainWindow
         string? command = (sender as System.Windows.Controls.Button)?.Tag as string;
         if (command is not ("like" or "dislike")) return;
         ratingYandex = true; UpdateYandexRating();
-        yandexCommandRevision++;
+        long revision = ++yandexCommandRevision;
         try
         {
             var state = await yandexLyrics.PlaybackAsync(command, expectedTrackId: yandexPlayback.TrackId);
-            if (closing || !IsYandexSelected) return;
+            if (closing || !IsYandexSelected || revision != yandexCommandRevision) return;
             if (state == null) Status.Text = "Яндекс Музыка не приняла оценку. Проверьте подключение и повторите.";
             else { yandexPlayback = state; await media.RefreshAsync(); }
         }
@@ -130,13 +131,13 @@ public partial class MainWindow
     }
     private async Task<bool> SeekSelectedPlayerAsync(double seconds)
     {
-        yandexCommandRevision++;
+        long revision = ++yandexCommandRevision;
         if (IsYandexSelected)
         {
             string expected=yandexPlayback?.TrackId??"";
             if(expected.Length==0)return false;
             var state = await yandexLyrics.PlaybackAsync("seek", Math.Clamp(seconds, 0, media.Duration),expectedTrackId:expected);
-            if(!IsYandexSelected||state?.TrackId!=expected)return false;
+            if(closing || !IsYandexSelected || revision != yandexCommandRevision || state?.TrackId!=expected)return false;
             if (state != null) { yandexPlayback = state; media.UpdateNativePlayback(state); media.UpdateExternalPosition(state.Position, discontinuity: true, isPlaying: state.Playing); return true; }
             return false;
         }
@@ -153,7 +154,9 @@ public partial class MainWindow
             while (pendingYandexVolume is double next && !closing && IsYandexSelected)
             {
                 pendingYandexVolume = null;
+                long revision = yandexCommandRevision;
                 var state = await yandexLyrics.PlaybackAsync("volume", next);
+                if (closing || !IsYandexSelected || revision != yandexCommandRevision) continue;
                 if (state == null)
                 {
                     yandexPlayback = null;
@@ -171,10 +174,24 @@ public partial class MainWindow
     {
         if (IsYandexSelected)
         {
-            yandexCommandRevision++;
-            var state = await yandexLyrics.PlaybackAsync(command);
-            if (state != null) { yandexPlayback = state; media.UpdateNativePlayback(state); UpdateMedia(); return true; }
-            return false;
+            long revision = ++yandexCommandRevision;
+            yandexTransportInFlight++;
+            try
+            {
+                var state = await yandexLyrics.PlaybackAsync(command);
+                if (closing || !IsYandexSelected || revision != yandexCommandRevision) return true;
+                if (state == null) return false;
+                yandexPlayback = state;
+                yandexStateAt = Environment.TickCount64;
+                media.UpdateNativePlayback(state);
+                UpdateMedia();
+                return true;
+            }
+            finally
+            {
+                yandexTransportInFlight--;
+                if (!IsolatedMode) _ = RefreshYandexPlaybackAsync();
+            }
         }
         return await media.CommandAsync(command);
     }

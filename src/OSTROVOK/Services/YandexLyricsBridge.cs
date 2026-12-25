@@ -10,35 +10,32 @@ namespace OSTROVOK.Services;
 public sealed partial class YandexLyricsBridge
 {
     public sealed record ArtistLink(string Name,string Id);
-    public sealed record PlaybackState(double Position, double Volume, string TrackId, bool Liked, bool Disliked, bool CanLike, bool CanDislike, string Title = "", string Artist = "", double Duration = 0, bool Playing = false, string ArtworkUrl = "", ExternalAudioSource? AudioSource = null, bool AudioPending = false) { public ArtistLink[] Artists { get; init; } = []; }
+    internal sealed record QueueTrack(string Id, string Title, string Artist, string ArtworkUrl);
+    public sealed record PlaybackState(double Position, double Volume, string TrackId, bool Liked, bool Disliked, bool CanLike, bool CanDislike, string Title = "", string Artist = "", double Duration = 0, bool Playing = false, string ArtworkUrl = "", ExternalAudioSource? AudioSource = null, bool AudioPending = false)
+    {
+        public ArtistLink[] Artists { get; init; } = [];
+        internal QueueTrack? Next { get; init; }
+        internal QueueTrack? Previous { get; init; }
+    }
     private static readonly HttpClient http = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(2) };
     public int Port { get; set; } = 9226;
     public string Status { get; private set; } = "Не подключено";
     public string PlaybackError { get; private set; } = "";
     public bool HasSyncedLyricsHint { get; private set; }
     public bool PrefetchEnabled { get; set; } = true;
-    internal string NextTitle {get;private set;}="";
-    internal string NextArtist {get;private set;}="";
-    internal string NextOwner {get;private set;}="";
-    internal string NextArtwork {get;private set;}="";
-    internal string PreviousTrackId {get;private set;}="";
-    internal string PreviousArtwork {get;private set;}="";
-    internal string PreviousTitle {get;private set;}="";
-    internal string PreviousArtist {get;private set;}="";
-    internal string NextTrackId {get;private set;}="";
     private readonly string cacheClient = Guid.NewGuid().ToString("N");
     private readonly Dictionary<string, (DateTime At, LyricsResult Result)> warmLyrics = [];
-    private static string WarmKey(LyricTrack track)
+    private static string WarmKey(LyricTrack track, string trackId)
     {
         static string Normalize(string value) => new(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
-        return Normalize(track.Title) + "\n" + Normalize(track.Artist) + "\n" + Math.Round(track.Duration) + (track.AudioSource == null ? "" : "\n" + track.AudioSource.Fingerprint);
+        return trackId + "\n" + Normalize(track.Title) + "\n" + Normalize(track.Artist) + "\n" + Math.Round(track.Duration) + (track.AudioSource == null ? "" : "\n" + track.AudioSource.Fingerprint);
     }
-    internal LyricsResult? TryGetCached(LyricTrack track) => warmLyrics.TryGetValue(WarmKey(track), out var entry) && DateTime.UtcNow - entry.At < TimeSpan.FromHours(1) ? entry.Result : null;
-    private void CacheLyrics(LyricTrack track, LyricsResult? result)
+    internal LyricsResult? TryGetCached(LyricTrack track, string trackId) => trackId.Length > 0 && warmLyrics.TryGetValue(WarmKey(track, trackId), out var entry) && DateTime.UtcNow - entry.At < TimeSpan.FromHours(1) ? entry.Result : null;
+    private void CacheLyrics(LyricTrack track, string trackId, LyricsResult? result)
     {
         if (result?.Synced != true) return;
         if (warmLyrics.Count >= 64) warmLyrics.Remove(warmLyrics.Keys.First());
-        warmLyrics[WarmKey(track)] = (DateTime.UtcNow, result);
+        warmLyrics[WarmKey(track, trackId)] = (DateTime.UtcNow, result);
     }
     private static readonly string bootstrap = ReadBootstrap();
     private static string ReadBootstrap()
@@ -46,10 +43,10 @@ public sealed partial class YandexLyricsBridge
         using var stream = typeof(YandexLyricsBridge).Assembly.GetManifestResourceStream("OSTROVOK.Services.YandexAdapter.js")!;
         using var reader = new StreamReader(stream); return reader.ReadToEnd();
     }
-    public async Task<LyricsResult?> FindAsync(LyricTrack track, CancellationToken cancellation, string? diagnosticTrackId = null, bool plainOnly = false, bool bypassCache = false)
+    public async Task<LyricsResult?> FindAsync(LyricTrack track, CancellationToken cancellation, string? diagnosticTrackId = null, bool plainOnly = false, bool bypassCache = false, string expectedTrackId = "")
     {
         HasSyncedLyricsHint = false;
-        if (!bypassCache && !plainOnly && diagnosticTrackId == null && TryGetCached(track) is LyricsResult warm) { HasSyncedLyricsHint = true; return warm; }
+        if (!bypassCache && !plainOnly && diagnosticTrackId == null && TryGetCached(track, expectedTrackId) is LyricsResult warm) { HasSyncedLyricsHint = true; return warm; }
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
         try
@@ -60,14 +57,18 @@ public sealed partial class YandexLyricsBridge
             if (installed.ValueKind != JsonValueKind.True) { Status = "Откройте окно Яндекс Музыки"; return null; }
             var metadata = await cdp.EvaluateAsync("window.__islandYandex.metadata()", deadline.Token);
             if (metadata.ValueKind != JsonValueKind.Object) { Status = "В Яндекс Музыке нет выбранного трека"; return null; }
-            if (diagnosticTrackId == null && !MetadataMatches(metadata, track)) { Status = "Плеер переключает трек"; return null; }
+            string currentId = metadata.GetProperty("id").GetString() ?? "";
+            if (diagnosticTrackId == null && (!MetadataMatches(metadata, track) || expectedTrackId.Length > 0 && currentId != expectedTrackId))
+            { Status = "Плеер переключает трек"; return null; }
             HasSyncedLyricsHint = metadata.TryGetProperty("hasSyncLyrics", out var hint) && hint.ValueKind == JsonValueKind.True;
-            var idJson = diagnosticTrackId == null ? "null" : JsonSerializer.Serialize(diagnosticTrackId);
+            string id = diagnosticTrackId ?? currentId;
+            string idJson = JsonSerializer.Serialize(id);
             var result = await cdp.EvaluateAsync($"window.__islandYandex.read({idJson},{(plainOnly ? "true" : "false")})", deadline.Token);
+            if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("id", out var readId) || readId.GetString() != id) return null;
             if (diagnosticTrackId == null)
             {
                 var after = await cdp.EvaluateAsync("window.__islandYandex.metadata()", deadline.Token);
-                if (!MetadataMatches(after, track) || after.GetProperty("id").GetString() != metadata.GetProperty("id").GetString()) return null;
+                if (!MetadataMatches(after, track) || after.GetProperty("id").GetString() != currentId) return null;
             }
             var parsed = ParseResult(result);
             if(parsed!=null&&!LyricsIntegrity.Accepted(parsed))parsed=null;
@@ -76,7 +77,7 @@ public sealed partial class YandexLyricsBridge
                 HasSyncedLyricsHint = false;
                 parsed = LyricsService.ForRecording(track, parsed);
             }
-            if (diagnosticTrackId == null) CacheLyrics(track, parsed);
+            if (diagnosticTrackId == null) CacheLyrics(track, currentId, parsed);
             Status = parsed?.Status ?? "Яндекс Музыка не отдала текст этого трека"; return parsed;
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { Status = "Яндекс Музыка не ответила вовремя"; return null; }
@@ -90,36 +91,31 @@ public sealed partial class YandexLyricsBridge
         {
             using var cdp = await ConnectAsync(deadline.Token);
             if (cdp == null || (await cdp.EvaluateAsync(bootstrap, deadline.Token)).ValueKind != JsonValueKind.True) { PlaybackError = "Ожидание плеера"; return null; }
-            string expression = command == null ? PrefetchEnabled ? "(()=>{const a=window.__islandYandex;a.warmNext();return {...a.playback(),prefetched:a.takePrefetch(" + JsonSerializer.Serialize(cacheClient) + ")};})()" : "window.__islandYandex.playback()" : "window.__islandYandex.control(" + JsonSerializer.Serialize(command) + "," + JsonSerializer.Serialize(value) + "," + JsonSerializer.Serialize(expectedTrackId) + ")";
+            string expression = command == null ? PrefetchEnabled ? "(()=>{const a=window.__islandYandex;const state=a.playback();if(!state)return null;a.warmNext();return {...state,prefetched:a.takePrefetch(" + JsonSerializer.Serialize(cacheClient) + ")};})()" : "window.__islandYandex.playback()" : "window.__islandYandex.control(" + JsonSerializer.Serialize(command) + "," + JsonSerializer.Serialize(value) + "," + JsonSerializer.Serialize(expectedTrackId) + ")";
             var result = await cdp.EvaluateAsync(expression, deadline.Token);
             if (result.ValueKind != JsonValueKind.Object || command != null && (!result.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True)) return null;
             PlaybackError = "";
-            if(command==null)
-            {
-                NextOwner=result.GetProperty("trackId").GetString()??"";
-                PreviousTrackId=result.TryGetProperty("previousTrackId",out var previousId)?previousId.GetString()??"":"";
-                bool hasPrevious=result.TryGetProperty("previousTrack",out var previousTrack)&&previousTrack.ValueKind==JsonValueKind.Object;
-                PreviousArtwork=hasPrevious&&previousTrack.TryGetProperty("artworkUrl",out var previousArt)?previousArt.GetString()??"":"";
-                PreviousTitle=hasPrevious&&previousTrack.TryGetProperty("title",out var previousTitle)?previousTitle.GetString()??"":"";
-                PreviousArtist=hasPrevious&&previousTrack.TryGetProperty("artist",out var previousArtist)?previousArtist.GetString()??"":"";
-                bool hasNext=result.TryGetProperty("nextTrack",out var nextTrack)&&nextTrack.ValueKind==JsonValueKind.Object;
-                NextTitle=hasNext&&nextTrack.TryGetProperty("title",out var nextTitle)?nextTitle.GetString()??"":"";
-                NextTrackId=hasNext&&nextTrack.TryGetProperty("id",out var nextId)?nextId.GetString()??"":"";
-                NextArtist=hasNext&&nextTrack.TryGetProperty("artist",out var nextArtist)?nextArtist.GetString()??"":"";
-                NextArtwork=hasNext&&nextTrack.TryGetProperty("artworkUrl",out var nextArt)?nextArt.GetString()??"":"";
-            }
             if (result.TryGetProperty("prefetched", out var prefetched) && prefetched.ValueKind == JsonValueKind.Object)
             {
                 var next = prefetched.GetProperty("track");
-                CacheLyrics(new LyricTrack(next.GetProperty("title").GetString() ?? "", next.GetProperty("artist").GetString() ?? "", "", next.GetProperty("duration").GetDouble()), ParseResult(prefetched.GetProperty("result")));
+                CacheLyrics(new LyricTrack(next.GetProperty("title").GetString() ?? "", next.GetProperty("artist").GetString() ?? "", "", next.GetProperty("duration").GetDouble()),
+                    next.GetProperty("id").GetString() ?? "", ParseResult(prefetched.GetProperty("result")));
             }
             return new(result.GetProperty("position").GetDouble(), result.GetProperty("volume").GetDouble(), result.GetProperty("trackId").GetString() ?? "", result.GetProperty("liked").GetBoolean(), result.GetProperty("disliked").GetBoolean(), result.GetProperty("canLike").GetBoolean(), result.GetProperty("canDislike").GetBoolean(), result.GetProperty("title").GetString() ?? "", result.GetProperty("artist").GetString() ?? "", result.GetProperty("duration").GetDouble(), result.GetProperty("playing").GetBoolean(), result.GetProperty("artworkUrl").GetString() ?? "", result.TryGetProperty("audioSource", out var audioSource) ? ExternalAudioSource.Parse(audioSource) : null, result.TryGetProperty("audioPending", out var audioPending) && audioPending.ValueKind == JsonValueKind.True)
             {
                 Artists = result.TryGetProperty("artists",out var artists) && artists.ValueKind==JsonValueKind.Array
-                    ? artists.EnumerateArray().Select(a=>new ArtistLink(a.GetProperty("name").GetString()??"",a.GetProperty("id").GetString()??"")).ToArray() : []
+                    ? artists.EnumerateArray().Select(a=>new ArtistLink(a.GetProperty("name").GetString()??"",a.GetProperty("id").GetString()??"")).ToArray() : [],
+                Next = ReadQueueTrack(result, "nextTrack"),
+                Previous = ReadQueueTrack(result, "previousTrack")
             };
         }
         catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or WebSocketException or JsonException or InvalidOperationException or KeyNotFoundException) { PlaybackError = ex.GetType().Name + ": " + ex.Message; return null; }
+    }
+    private static QueueTrack? ReadQueueTrack(JsonElement state, string property)
+    {
+        if (!state.TryGetProperty(property, out var track) || track.ValueKind != JsonValueKind.Object) return null;
+        return new(track.GetProperty("id").GetString() ?? "", track.GetProperty("title").GetString() ?? "",
+            track.GetProperty("artist").GetString() ?? "", track.GetProperty("artworkUrl").GetString() ?? "");
     }
     internal async Task<bool> OpenArtistAsync(string trackId,string artistId)
     {

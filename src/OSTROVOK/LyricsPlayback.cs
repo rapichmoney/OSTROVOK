@@ -77,6 +77,7 @@ public partial class MainWindow
             ShowLyrics(null, "Подключаем внешнюю запись…", loading: true); return;
         }
         var track = new LyricTrack(media.Title, media.Artist, media.Album, media.Duration, media.AudioSource);
+        string yandexTrackId = media.YandexTrackId;
         string requestKey = media.Source + "\n" + media.TrackPageUrl + "\n" + track.Key + "\n" + settings.YandexLyricsEnabled;
         if (!force && requestedLyricsKey == requestKey) return;
         App.Diagnostics?.Event(DiagnosticEvent.LyricsRequested, DiagnosticArea.Lyrics);
@@ -84,15 +85,15 @@ public partial class MainWindow
         int revision = ++lyricsRevision;
         lyricCancellation?.Cancel(); lyricCancellation?.Dispose(); lyricCancellation = new CancellationTokenSource();
         var token = lyricCancellation.Token;
-        if (!force && settings.YandexLyricsEnabled && media.Source == "ru.yandex.desktop.music" && yandexLyrics.TryGetCached(track) is LyricsResult cached)
+        if (!force && settings.YandexLyricsEnabled && yandexLyrics.TryGetCached(track, yandexTrackId) is LyricsResult cached)
         {
             ShowLyrics(cached, cached.Status); UpdateLyricPosition(media.Position); return;
         }
         BeginLyricsLoading();
         RequestRemoteWordTimings();
-        _ = FindTrackLyricsAsync(track, revision, token, force);
+        _ = FindTrackLyricsAsync(track, yandexTrackId, revision, token, force);
     }
-    private async Task FindTrackLyricsAsync(LyricTrack track, int revision, CancellationToken token, bool force)
+    private async Task FindTrackLyricsAsync(LyricTrack track, string yandexTrackId, int revision, CancellationToken token, bool force)
     {
         try
         {
@@ -100,14 +101,14 @@ public partial class MainWindow
             if (settings.YandexLyricsEnabled && media.Source == "ru.yandex.desktop.music")
             {
                 LyricsStatus.Text = "Получаем текст из Яндекс Музыки…";
-                result = await yandexLyrics.FindAsync(track, token, bypassCache: force);
+                result = await yandexLyrics.FindAsync(track, token, bypassCache: force, expectedTrackId: yandexTrackId);
             }
             if (result == null) { if (revision == lyricsRevision) LyricsStatus.Text = "Ищем текст во внешних источниках…"; result = await lyricsService.FindAsync(track, token, force); }
             if (closing || token.IsCancellationRequested || revision != lyricsRevision || localLyrics) return;
             if(serverWordTimingsVisible)return;
             ShowLyrics(result, result.Status); UpdateLyricPosition(media.Position);
             if (!result.Synced && settings.YandexLyricsEnabled && media.Source == "ru.yandex.desktop.music")
-                _ = UpgradeYandexLyricsAsync(track, revision, token);
+                _ = UpgradeYandexLyricsAsync(track, yandexTrackId, revision, token);
         }
         catch (OperationCanceledException) { if (!token.IsCancellationRequested && revision == lyricsRevision && !closing&&!serverWordTimingsVisible) ShowLyrics(null, "Сервис текста не ответил. Повторите поиск в настройках музыки."); }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or System.Text.Json.JsonException or InvalidOperationException or KeyNotFoundException)
@@ -116,7 +117,7 @@ public partial class MainWindow
             if (revision == lyricsRevision && !closing && !token.IsCancellationRequested&&!serverWordTimingsVisible) ShowLyrics(null, "Не удалось получить текст. Повторите поиск в настройках музыки.");
         }
     }
-    private async Task UpgradeYandexLyricsAsync(LyricTrack track, int revision, CancellationToken token)
+    private async Task UpgradeYandexLyricsAsync(LyricTrack track, string yandexTrackId, int revision, CancellationToken token)
     {
         try
         {
@@ -126,7 +127,7 @@ public partial class MainWindow
                 int delay = attempt < 3 ? 1200 << attempt : 15000;
                 await Task.Delay(delay, token);
                 if (closing || revision != lyricsRevision || localLyrics || lyricsResult?.Synced == true) return;
-                var timed = await yandexLyrics.FindAsync(track, token);
+                var timed = await yandexLyrics.FindAsync(track, token, expectedTrackId: yandexTrackId);
                 if (closing || revision != lyricsRevision || localLyrics || token.IsCancellationRequested) return;
                 if (timed?.Synced == true) { ShowLyrics(timed, timed.Status); UpdateLyricPosition(media.Position); return; }
             }

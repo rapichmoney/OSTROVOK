@@ -128,6 +128,7 @@ public partial class MainWindow
 
     private void ActivateNotificationBody()
     {
+        if (UpdateNoticeActive) return;
         if(telegramNoticeActive)OpenTelegram(this,new RoutedEventArgs());
         else if(clipboardNoticeActive)OpenClipboardNotice(this,new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left){RoutedEvent=MouseLeftButtonDownEvent});
         // Device and update banners have explicit actions, never open playback.

@@ -139,6 +139,13 @@ public partial class MainWindow
         var label = new TextBlock { Text = title, FontSize = 12, FontWeight = FontWeights.Medium, Margin = new Thickness(8, 0, 0, 0), Visibility = Visibility.Visible, VerticalAlignment = VerticalAlignment.Center };
         var stack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; stack.Children.Add(icon); stack.Children.Add(label); button.Content = stack;
         button.Click += (_, _) => Navigation.SelectedIndex = index;
+        button.PreviewMouseRightButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            int destination = index switch { 0 => media.Available ? 5 : 0, 1 or 6 => 9, 2 => 3, 10 => 2, 11 => 7, _ => 6 };
+            OpenPreferences(destination);
+            if (destination == 6) preferences?.RevealSetting(title);
+        };
         if (index == 0) { button.MouseDoubleClick += CollapseFromPlayerTab; button.ToolTip = "Плеер · двойное нажатие сворачивает остров"; }
         System.Windows.Automation.AutomationProperties.SetAutomationId(button, "IslandTab" + index);
         System.Windows.Automation.AutomationProperties.SetName(button, title);

@@ -29,9 +29,9 @@ internal sealed partial class SettingsWindow : Window
     // Keep page IDs stable for links from the island while ordering navigation by task.
     internal static readonly (int Id, string Title)[] SettingsPages =
     [
-        (0, "Остров"), (1, "Внешний вид"), (6, "Вкладки"), (5, "Музыка и текст"),
-        (10, "Steam и браузер"), (7, "Уведомления"), (3, "Буфер и перевод"), (9, "Файлы и загрузки"),
-        (2, "Погода"), (8, "Discord"), (4, "Приложение")
+        (0, "Остров"), (1, "Внешний вид"), (5, "Музыка и текст"), (6, "Вкладки"),
+        (7, "Уведомления"), (3, "Буфер и перевод"), (9, "Файлы и загрузки"), (2, "Погода"),
+        (10, "Steam и браузер"), (8, "Discord"), (4, "Приложение"), (11, "Обновления")
     ];
     private int SelectedPageId => navigation.SelectedIndex >= 0 ? SettingsPages[navigation.SelectedIndex].Id : 0;
 
@@ -60,10 +60,7 @@ internal sealed partial class SettingsWindow : Window
         sidebar = new DockPanel { Margin = new Thickness(0, 0, 1, 0) };
         var brand = new StackPanel { Margin = new Thickness(20, 24, 10, 24) };
         brand.Children.Add(new TextBlock { Text = "OSTROVOK", FontSize = 19, FontWeight = FontWeights.SemiBold });
-        brand.Children.Add(new TextBlock { Text = "Настройки · " + typeof(App).Assembly.GetName().Version!.ToString(3), Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 4, 0, 0) });
-        ((TextBlock)brand.Children[1]).SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        DockPanel.SetDock(brand, Dock.Top); sidebar.Children.Add(brand);
-        foreach (var entry in SettingsPages) navigation.Items.Add(entry.Title);
+        BuildSidebar(brand);
         navigation.Margin = new Thickness(10, 0, 10, 0); navigation.SelectionChanged += (_, _) => BuildPage(); sidebar.Children.Add(navigation); root.Children.Add(sidebar);
         var scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(32, 24, 24, 24) };
         pageScroll = scroll;
@@ -73,7 +70,7 @@ internal sealed partial class SettingsWindow : Window
         captionBrush.Changed += (_, _) => ApplyNativeCaptionPalette();
         ApplyIslandPalette();
         commit.Tick += (_, _) => { commit.Stop(); island.ApplyPreferences(); };
-        clockTimer.Tick += (_, _) => { preview.Refresh();if (discordStatus != null) discordStatus.Text = island.DiscordPresenceStatus; }; clockTimer.Start();
+        clockTimer.Tick += (_, _) => { RefreshUpdateDot(); preview.Refresh();if (discordStatus != null) discordStatus.Text = island.DiscordPresenceStatus; }; clockTimer.Start();
         island.WeatherCitiesUpdated += RefreshWeatherCities;
         StateChanged += (_, _) => island.RefreshSettingsLayer();
         Closed += (_, _) => { preview.Dispose();island.WeatherCitiesUpdated -= RefreshWeatherCities; commit.Stop(); clockTimer.Stop(); island.ApplyPreferences(); };
@@ -131,6 +128,7 @@ internal sealed partial class SettingsWindow : Window
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
     internal void SelectPage(int id)
     {
+        ClearQuery();
         int target = Array.FindIndex(SettingsPages, entry => entry.Id == id);
         if (target < 0) target = 0;
         if (navigation.SelectedIndex == target) BuildPage(); else navigation.SelectedIndex = target;
@@ -139,12 +137,19 @@ internal sealed partial class SettingsWindow : Window
     private void UpdatePreview() { preview.Configure(settings.AnimationStyle, settings.Radius, settings.AnimationSpeed, settings.SpringStrength); }
     private void BuildPage()
     {
+        ClearQuery();
+        var content = CreateSection(SelectedPageId);
+        PolishedMotion.Swap(page, () => { page.Content = content; pageScroll?.ScrollToTop(); }, 320, 5);
+    }
+
+    private StackPanel CreateSection(int pageId, bool indexing = false)
+    {
         weatherCitiesPanel = null;
         discordStatus = null;
         var content = new StackPanel();
-        string title = navigation.SelectedItem as string ?? "Остров";
+        string title = SettingsPages.First(x => x.Id == pageId).Title;
         content.Children.Add(new TextBlock { Text = title, FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 24) });
-        switch (SelectedPageId)
+        switch (pageId)
         {
             case 0:
                 Section(content, "Открытие и закрепление");
@@ -174,10 +179,10 @@ internal sealed partial class SettingsWindow : Window
             case 1:
                 Choice(content, "Материал", settings.AdaptiveGlass ? "Adaptive Glass" : "Классический",
                     ["Adaptive Glass", "Классический"], value => island.ChooseGlass(value == "Adaptive Glass"));
-                island.AddMaterialHint(content);
+                if (!indexing) island.AddMaterialHint(content);
                 Section(content, "Предпросмотр");
-                if (preview.Parent is Panel oldParent) oldParent.Children.Remove(preview);
-                content.Children.Add(preview); UpdatePreview();
+                if (!indexing && preview.Parent is Panel oldParent) oldParent.Children.Remove(preview);
+                if (!indexing) { content.Children.Add(preview); UpdatePreview(); }
                 Hint(content, settings.ExpandOnClick ? "Нажмите на предпросмотр, чтобы раскрыть остров." : "Наведите курсор на предпросмотр, чтобы раскрыть остров.");
                 Section(content, "Цвет и шрифт");
                 Toggle(content, "Цвет острова по обложке", settings.ArtworkTint, x => settings.ArtworkTint = x);
@@ -190,11 +195,13 @@ internal sealed partial class SettingsWindow : Window
                 Scale(content, "Скругление", settings.Radius, 0, 40, " px", x => settings.Radius = x);
                 Section(content, "Анимация");
                 Toggle(content, "Меньше анимаций", settings.ReducedMotion, x => settings.ReducedMotion = x);
+                var animationStart = content.Children.Count;
                 Choice(content, "Раскрытие", settings.AnimationStyle, AnimationStyles, x => settings.AnimationStyle = x);
                 Scale(content, "Темп переходов", settings.AnimationSpeed, 70, 140, "%", x => settings.AnimationSpeed = x);
                 Scale(content, "Упругость", settings.SpringStrength, 0, 100, "%", x => settings.SpringStrength = x);
                 Choice(content, "Скрытие", settings.HideStyle, ["Капля вверх", "Схлопывание", "Растворение", "Без анимации"], x => settings.HideStyle = x);
                 Action(content, "Повторить предпросмотр", () => { UpdatePreview(); preview.Play(); });
+                BindDependents(content, animationStart, true);
                 Hint(content, "«Меньше анимаций» отключает переходы OSTROVOK.");
                 break;
             case 5:
@@ -219,10 +226,11 @@ internal sealed partial class SettingsWindow : Window
                 Section(content, "Подсветка слов");
                 Toggle(content, "Показывать подключение плеера", settings.PlayerConnectionNotices, x => settings.PlayerConnectionNotices = x);
                 Toggle(content, "Read Along — выделять текущее слово", settings.ReadAlong, x => settings.ReadAlong = x);
+                var wordsStart = content.Children.Count;
                 Hint(content, "Если есть только таймкоды строк, время слов рассчитывается приблизительно.");
                 Hint(content, island.ReadAlongTimingStatus);
-                Section(content, "Сдвиг таймингов");
                 Scale(content, "Сдвиг слов Read Along", settings.ReadAlongAdjustment * 1000, -1000, 1000, " мс", x => settings.ReadAlongAdjustment = x / 1000);
+                BindDependents(content, wordsStart, false);
                 Scale(content, "Сдвиг строк", settings.LyricsAdjustment * 10, -100, 100, " × 0,1 с", x => settings.LyricsAdjustment = x / 10);
                 Hint(content, "Сдвиг строк: плюс — показывать раньше, минус — позже.");
                 Section(content, "Ручные действия с текстом");
@@ -243,18 +251,21 @@ internal sealed partial class SettingsWindow : Window
             case 10:
                 Section(content,"Локальная страница плеера");
                 Toggle(content,"Показывать плеер в браузере",settings.BrowserOverlayEnabled,x=>settings.BrowserOverlayEnabled=x);
+                var overlayStart = content.Children.Count;
                 Hint(content,island.BrowserOverlayStatus);
                 Action(content,"Открыть страницу плеера",()=>{island.OpenBrowserOverlay(false);BuildPage();});
                 Action(content,"Скопировать ссылку для Steam",()=>{island.OpenBrowserOverlay(true);BuildPage();});
                 Section(content,"Оверлей Steam");
                 Hint(content,"В браузере оверлея Steam откройте "+island.BrowserOverlayAddress+" и закрепите окно. OSTROVOK должен оставаться запущенным. Звук воспроизводится в исходном плеере.");
                 Hint(content,"Страница доступна только на этом ПК. На неё передаются сведения о песне, обложка и текст; буфер обмена, сообщения и заметки недоступны.");
+                BindDependents(content, overlayStart, false);
                 break;
             case 2: WeatherPage(content); break;
             case 7: NotificationPage(content); break;
             case 3:
                 Section(content, "Буфер обмена");
                 Toggle(content, "Сохранять историю скопированного текста", settings.ClipboardEnabled, x => { island.SetPrivacyOptions(x, settings.DownloadsEnabled); });
+                var clipboardStart = content.Children.Count;
                 Hint(content, "До 50 записей в памяти. При закрытии приложения история удаляется. Уже скопированный текст при включении не считывается.");
                 Section(content, "Перевод");
                 Toggle(content, "Автоматически переводить иностранный текст на русский", settings.AutoTranslateClipboard, x => settings.AutoTranslateClipboard = x);
@@ -262,17 +273,21 @@ internal sealed partial class SettingsWindow : Window
                 Hint(content, "Двойное Ctrl+C переводит выделенный текст с русского на английский или с английского на русский.");
                 Hint(content, "Автовставка работает в исходном редактируемом поле. При смене окна, выделения или буфера перевод остаётся для ручной вставки.");
                 Hint(content, "Текст отправляется в Google Translate или MyMemory. Обычное копирование оставляет оригинал в буфере. После перевода с английского покажем перевод следующего русского текста. Чтобы скопировать перевод, нажмите Ctrl+C дважды. Оригиналы доступны в истории; предел — 4 000 символов.");
+                BindDependents(content, clipboardStart, false);
                 break;
             case 9:
                 Section(content, "Папка загрузок");
                 Toggle(content, "Отслеживать новые файлы в папке", settings.DownloadsEnabled, x => { island.SetPrivacyOptions(settings.ClipboardEnabled, x); });
+                var downloadStart = content.Children.Count;
                 Hint(content, string.IsNullOrEmpty(settings.DownloadFolder) ? "Папка не выбрана" : settings.DownloadFolder);
                 Action(content, "Выбрать папку", () => { island.ChooseDownloads(); BuildPage(); });
+                BindDependents(content, downloadStart, false);
                 Section(content, "Файлы и данные OSTROVOK"); Action(content, "Открыть папку данных", island.ShowDataFolder);
                 break;
             case 8:
                 Section(content, "Статус в Discord");
                 Toggle(content, "Показывать OSTROVOK в Discord", settings.DiscordPresenceEnabled, x => settings.DiscordPresenceEnabled = x);
+                var discordStart = content.Children.Count;
                 Toggle(content, "Показывать песню и исполнителя", settings.DiscordShowTrack, x => settings.DiscordShowTrack = x);
                 Toggle(content, "Показывать как приложение", settings.DiscordApplicationActivity, x => settings.DiscordApplicationActivity = x);
                 Section(content, "Подключение Discord");
@@ -283,6 +298,13 @@ internal sealed partial class SettingsWindow : Window
                 discordStatus = new TextBlock { Text = island.DiscordPresenceStatus, Foreground = (Brush)FindResource("Secondary"), TextWrapping = TextWrapping.Wrap };
                 content.Children.Add(discordStatus);
                 Hint(content, "Нужен запущенный Discord. Буфер обмена, заметки и уведомления в статус не передаются.");
+                BindDependents(content, discordStart, false);
+                break;
+            case 11:
+                Toggle(content, "Проверять обновления на GitHub", settings.CheckUpdates, x => settings.CheckUpdates = x);
+                Hint(content, island.UpdateStatus);
+                Action(content, "Проверить обновления", async () => { await island.CheckAppUpdatesAsync(true); BuildPage(); });
+                if (island.UpdateStatus.StartsWith("Доступна", StringComparison.Ordinal)) Action(content, "Скачать и установить", async () => await island.InstallAppUpdateAsync());
                 break;
             case 4:
                 Section(content, "Запуск с Windows");
@@ -294,11 +316,6 @@ internal sealed partial class SettingsWindow : Window
                 Section(content, "Устройства");
                 Toggle(content, "Заряд геймпада", settings.ShowGamepadBattery, x => settings.ShowGamepadBattery = x);
                 Hint(content, "Поддерживаются XInput-геймпады. Windows передаёт уровень заряда, а не точный процент; USB-устройства могут не передавать заряд.");
-                Section(content, "Обновления");
-                Toggle(content, "Проверять обновления на GitHub", settings.CheckUpdates, x => settings.CheckUpdates = x);
-                Hint(content, island.UpdateStatus);
-                Action(content, "Проверить обновления", async () => { await island.CheckAppUpdatesAsync(true); BuildPage(); });
-                if (island.UpdateStatus.StartsWith("Доступна", StringComparison.Ordinal)) Action(content, "Скачать и установить", async () => await island.InstallAppUpdateAsync());
                 Section(content, "Журнал и сбои");
                 Hint(content, "Журнал работы и отчёты о сбоях сохраняются только на этом ПК. Автоотправки нет.");
                 Action(content, "Открыть папку журналов", island.ShowDiagnosticsFolder);
@@ -307,7 +324,7 @@ internal sealed partial class SettingsWindow : Window
                 Action(content, "Показать остров", island.PreviewIsland);
                 break;
         }
-        PolishedMotion.Swap(page, () => { page.Content = content; pageScroll?.ScrollToTop(); }, 320, 5);
+        return content;
     }
     private void Toggle(StackPanel parent, string text, bool value, Action<bool> set)
     {

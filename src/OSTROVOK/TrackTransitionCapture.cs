@@ -27,20 +27,19 @@ public partial class MainWindow
             var delayedCover=new TaskCompletionSource<byte[]>();
             media.FetchArtwork=(uri,token)=>uri.AbsolutePath.EndsWith("/2")?delayedCover.Task:Task.FromResult(first);
             neighborFetch=uri=>Task.FromResult(uri.AbsolutePath.EndsWith("/2")?second:first);
-            void Queue(string owner,string nextId,string title,string artist,string art)
-            {
-                foreach(var pair in new[]{("NextOwner",owner),("NextTrackId",nextId),("NextTitle",title),("NextArtist",artist),("NextArtwork",art)})
-                    typeof(YandexLyricsBridge).GetProperty(pair.Item1,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.SetValue(yandexLyrics,pair.Item2);
-            }
             var a=new YandexLyricsBridge.PlaybackState(10,.5,"101",false,false,true,true,"GTA VI","Big Baby Tape",111,true,"https://music-avatars.music.yandex.net/fixture/1");
-            var b=a with{TrackId="102",Title="REVENGE",Artist="XXXTENTACION",ArtworkUrl="https://music-avatars.music.yandex.net/fixture/2"};
-            yandexPlayback=a;yandexStateAt=Environment.TickCount64;Queue("101","102",b.Title,b.Artist,b.ArtworkUrl);
+            var b=a with{TrackId="102",Title="REVENGE",Artist="XXXTENTACION",ArtworkUrl="https://music-avatars.music.yandex.net/fixture/2",Previous=new(a.TrackId,a.Title,a.Artist,a.ArtworkUrl)};
+            a = a with { Next = new(b.TrackId,b.Title,b.Artist,b.ArtworkUrl) };
+            yandexPlayback=a;yandexStateAt=Environment.TickCount64;
             media.UpdateNativePlayback(a);UpdateMedia();
             var lyrics=new LyricsResult("Recording fixture",[new(0,"Первая строка"),new(12,"Следующая строка")]);
             ShowLyrics(lyrics,"");SetExpanded(true);await AwaitShellAsync();await Task.Delay(750);UpdateLayout();
             await MeasurePlaybackWorkAsync(output,a);
+            yandexStateAt=Environment.TickCount64;
             media.UpdateNativePlayback(a);UpdateMedia();ShowLyrics(lyrics,"");
             await Task.Delay(350);
+            bool originalNeighbor = NextCoverButton.Visibility == Visibility.Visible && NextCoverTitle.Text == b.Title;
+            bool queueHeldDuringCoverLoad = false;
             double requestedAt=0,coverAt=0,firstNewTitle=-1;
             void Frame(object? sender,EventArgs args)
             {
@@ -63,13 +62,22 @@ public partial class MainWindow
                 requestedAt=watch.Elapsed.TotalMilliseconds;
                 yandexPlayback=b;yandexStateAt=Environment.TickCount64;
                 media.UpdateNativePlayback(b);UpdateMedia();
-                await Task.Delay(80);Queue("102","101",a.Title,a.Artist,a.ArtworkUrl);
+                await Task.Delay(80);
+                queueHeldDuringCoverLoad = TrackTitle.Text == a.Title && NextCoverTitle.Text == b.Title && !NextCoverButton.IsEnabled;
                 coverAt=watch.Elapsed.TotalMilliseconds;
                 delayedCover.SetResult(second);UpdateMedia();ShowLyrics(lyrics,"");
                 for(int i=0;i<8;i++){await Task.Delay(75);UpdateMedia();RefreshVideoPresentation();}
                 await Task.Delay(700);
             }
             finally{CompositionTarget.Rendering-=Frame;}
+            bool currentNeighbors = TrackTitle.Text == b.Title && PreviousCoverTitle.Text == a.Title
+                && PreviousCoverButton.IsEnabled && PreviousCoverButton.Visibility == Visibility.Visible
+                && NextCoverButton.Visibility == Visibility.Collapsed;
+            yandexPlayback = a;
+            RefreshCarouselNeighbors();
+            bool staleQueueHidden = PreviousCoverButton.Visibility == Visibility.Collapsed && NextCoverButton.Visibility == Visibility.Collapsed;
+            yandexPlayback = b;
+            RefreshCarouselNeighbors();
             Directory.CreateDirectory(Path.Combine(output,"frames"));
             for(int i=0;i<frames.Count;i++)
             {
@@ -83,7 +91,9 @@ public partial class MainWindow
                 frames=frames.Count,frameMedianMs=Percentile(.5),frameP95Ms=Percentile(.95),worstFrameMs=Percentile(1),
                 selectionToTitleMs=firstNewTitle-requestedAt,coverToTitleMs=firstNewTitle-coverAt,
                 renderTier=RenderCapability.Tier>>16,logicalProcessors=Environment.ProcessorCount}));
-            var checks=new[]{new{name="caption commits after matching artwork",pass=firstNewTitle>=coverAt && coverAt>requestedAt},new{name="captured rendered intermediate frames",pass=frames.Count>=20},new{name="caption stays below its moving cover",pass=titleGaps.Count>5&&titleGaps.All(gap=>gap>=2)},new{name="palette changes through intermediate colors",pass=paletteColors.Count>=10}};
+            var checks=new[]{new{name="caption commits after matching artwork",pass=firstNewTitle>=coverAt && coverAt>requestedAt},new{name="captured rendered intermediate frames",pass=frames.Count>=20},new{name="caption stays below its moving cover",pass=titleGaps.Count>5&&titleGaps.All(gap=>gap>=2)},new{name="palette changes through intermediate colors",pass=paletteColors.Count>=10},
+                new{name="queue stays with displayed cover and cannot be clicked during cover load",pass=originalNeighbor&&queueHeldDuringCoverLoad},
+                new{name="confirmed track supplies both carousel sides and stale samples cannot restore its old queue",pass=currentNeighbors&&staleQueueHidden}};
             File.WriteAllText(Path.Combine(output,"capture-report.json"),JsonSerializer.Serialize(new{failures=checks.Count(c=>!c.pass),checks,frameCount=frames.Count,minimumTitleGap=titleGaps.DefaultIfEmpty(0).Min(),paletteColors=paletteColors.Count},new JsonSerializerOptions{WriteIndented=true}));
             Application.Current.Shutdown(checks.All(c=>c.pass)?0:1);
         }

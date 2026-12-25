@@ -11,7 +11,7 @@ namespace OSTROVOK.Services;
 // Read the visible YouTube window and its address bar. Match only the last playing tab by name when it loses focus.
 internal sealed class YouTubeWindowProbe
 {
-    internal sealed record Video(string Title, bool Playing,string Id="",string Artist="YouTube",bool Music=false);
+    internal sealed record Video(string Title, bool Playing,string Id="",string Artist="YouTube",bool Music=false, bool CanToggle=false);
     internal sealed record BrowserWindow(IntPtr Handle,string Caption,string ProcessName);
     private readonly Func<IEnumerable<BrowserWindow>> enumerate;
     private readonly Func<IntPtr,bool> playing;
@@ -33,7 +33,14 @@ internal sealed class YouTubeWindowProbe
         }
         return id!=null&&Regex.IsMatch(id,"^[a-zA-Z0-9_-]{11}$")?id:null;
     }
-    private static string? ReadAddress(IntPtr handle) => ReadLocation(handle,false);
+    private static string? ReadAddress(IntPtr handle)
+    {
+        var document = AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+        if (document?.TryGetCurrentPattern(ValuePattern.Pattern, out var value) == true &&
+            value is ValuePattern pattern && VideoId(pattern.Current.Value) is string id) return id;
+        return ReadLocation(handle, false);
+    }
     private static string? ReadLocation(IntPtr handle,bool music)
     {
         var edits=AutomationElement.FromHandle(handle).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit));
@@ -132,7 +139,7 @@ internal sealed class YouTubeWindowProbe
                 var visible = VideoTitle(candidate.Caption);
                 if (candidate.Handle == lastWindow && lastVideo is { } previous &&
                     (visible == previous.Title || (hasTab ?? HasTab)(candidate.Handle, previous.Title)))
-                    held = previous with { Playing = false };
+                    held = previous with { Playing = false, CanToggle = visible == previous.Title };
                 if(visible is not string title)
                 {
                     if(MusicTitle(candidate.Caption) is string song && MusicPlaying(candidate.Handle))
@@ -150,7 +157,7 @@ internal sealed class YouTubeWindowProbe
                     catch(Exception error)when(error is InvalidOperationException or System.ComponentModel.Win32Exception or COMException or ElementNotAvailableException){ }
                     if(id.Length>0&&!Regex.IsMatch(id,"^[a-zA-Z0-9_-]{11}$"))id="";
                     lastWindow = candidate.Handle;
-                    Status = "Playing"; return lastVideo = new Video(title,true,id,id.Length>0?CachedAuthor(id):"YouTube");
+                    Status = "Playing"; return lastVideo = new Video(title,true,id,id.Length>0?CachedAuthor(id):"YouTube", CanToggle: true);
                 }
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException or ElementNotAvailableException) { Status = ex.GetType().Name; }
@@ -159,12 +166,44 @@ internal sealed class YouTubeWindowProbe
         return lastVideo = held;
     }
     internal static bool IsBrowser(string processName)=>processName.Equals("browser",StringComparison.OrdinalIgnoreCase)||processName.Equals("chrome",StringComparison.OrdinalIgnoreCase)||processName.Equals("msedge",StringComparison.OrdinalIgnoreCase)||processName.Equals("firefox",StringComparison.OrdinalIgnoreCase);
-    private static bool HasPauseButton(IntPtr handle)
+    private static bool HasPauseButton(IntPtr handle) => FindPlaybackButton(handle, true) != null;
+
+    private static AutomationElement? FindPlaybackButton(IntPtr handle, bool pause)
     {
-        var window=AutomationElement.FromHandle(handle);
-        var buttons=new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),
-            new OrCondition(new PropertyCondition(AutomationElement.NameProperty,"Пауза (k)"),new PropertyCondition(AutomationElement.NameProperty,"Pause (k)")));
-        return window.FindFirst(TreeScope.Descendants,buttons)!=null;
+        string[] labels = pause ? ["Пауза (k)", "Pause (k)", "Пауза (л)"]
+            : ["Воспроизвести (k)", "Смотреть (k)", "Play (k)", "Воспроизвести (л)"];
+        var names = labels.Select(label => (System.Windows.Automation.Condition)
+            new PropertyCondition(AutomationElement.NameProperty, label)).ToArray();
+        return AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants,
+            new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+                new OrCondition(names)));
+    }
+
+    internal async Task<bool> ToggleAsync(string title, string id, bool wasPlaying)
+    {
+        var handle = lastWindow;
+        if (handle == IntPtr.Zero || cached is not { CanToggle:true } current ||
+            current.Title != title || current.Id != id || current.Playing != wasPlaying) return false;
+        bool invoked = await Task.Run(() =>
+        {
+            try
+            {
+                bool StillSelected() => enumerate().Any(w => w.Handle == handle && IsBrowser(w.ProcessName)
+                    && VideoTitle(w.Caption) == title) && (id.Length == 0 || address(handle) == id);
+                if (!StillSelected()) return false;
+                var button = FindPlaybackButton(handle, wasPlaying);
+                if (button == null || !button.Current.IsEnabled ||
+                    !button.TryGetCurrentPattern(InvokePattern.Pattern, out var action) ||
+                    action is not InvokePattern invoke || !StillSelected()) return false;
+                invoke.Invoke();
+                return true;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or COMException or ElementNotAvailableException
+                or ElementNotEnabledException or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { return false; }
+        });
+        if (invoked) await Task.Delay(150);
+        sampledAt = Environment.TickCount64 - 2001;
+        return invoked;
     }
     private static IEnumerable<BrowserWindow> EnumerateWindows()
     {

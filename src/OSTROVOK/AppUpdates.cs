@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
+using System.Windows.Threading;
 using System.Windows.Media;
 using OSTROVOK.Services;
 
@@ -11,11 +12,33 @@ public partial class MainWindow
     private readonly AppUpdateService appUpdates = new();
     private AppRelease? availableRelease;
     private bool checkingUpdate, installingUpdate;
+    private bool updateDownloadComplete, updateCheckmarkAnimationStarted;
+    private bool updateSuccessNoticeActive;
+    private string updateSuccessVersion = "";
+    private readonly DispatcherTimer updateSuccessTimer = new() { Interval = TimeSpan.FromSeconds(7) };
     private int updateDownloadPercent;
     private DateTime nextUpdateCheck = DateTime.UtcNow.AddSeconds(8), postponeUpdateUntil;
     private string updateDetail = "", updateStatus = "Проверка обновлений ещё не выполнялась";
-    private bool UpdateNoticeActive => availableRelease != null && (installingUpdate || DateTime.UtcNow >= postponeUpdateUntil && !telegramNoticeActive && !clipboardNoticeActive);
+    private bool UpdateNoticeActive => updateSuccessNoticeActive || availableRelease != null && (installingUpdate || DateTime.UtcNow >= postponeUpdateUntil && !telegramNoticeActive && !clipboardNoticeActive);
     internal string UpdateStatus => updateStatus;
+    internal void ShowUpdateSuccessNotice(Version version)
+    {
+        updateSuccessNoticeActive = true;
+        updateSuccessVersion = version.ToString(3);
+        updateCheckmarkAnimationStarted = false;
+        updateSuccessTimer.Stop();
+        updateSuccessTimer.Tick -= ExpireUpdateSuccessNotice;
+        updateSuccessTimer.Tick += ExpireUpdateSuccessNotice;
+        updateSuccessTimer.Start();
+        UpdateCompactNotification(true);
+    }
+
+    private void ExpireUpdateSuccessNotice(object? sender, EventArgs e)
+    {
+        updateSuccessTimer.Stop();
+        updateSuccessNoticeActive = false;
+        UpdateCompactNotification(true);
+    }
     internal async Task CheckAppUpdatesAsync(bool manual = false)
     {
         if (IsolatedMode || checkingUpdate || installingUpdate || closing || !manual && !settings.CheckUpdates) return;
@@ -43,17 +66,48 @@ public partial class MainWindow
             CompactCardGhostIcon.Opacity = 0;
         }
         compactNotificationWidth = Math.Min(530, Services.WindowInterop.WorkArea(handle).Width - 16);
-        string title = installingUpdate ? "Обновляем OSTROVOK" : "Обновление " + availableRelease!.Version;
-        if (CompactCardTitle.Text != title) PolishedMotion.Swap(CompactCardTitle, () => CompactCardTitle.Text = title, 280, 0);
-        CompactCardText.Text = updateDetail; CompactCardText.ToolTip = updateDetail;
+        string title = updateSuccessNoticeActive ? "Обновлено до " + updateSuccessVersion : installingUpdate ? "Обновляем OSTROVOK" : "Обновление " + availableRelease!.Version;
         CompactCardIcon.Data = Geometry.Parse("M 12,2 L 12,17 M 6,11 L 12,17 L 18,11 M 3,20 L 3,23 L 21,23 L 21,20");
         CompactCardIcon.Stroke = (Brush)FindResource("Ink"); CompactCardIcon.Fill = Brushes.Transparent;
-        CompactCardIcon.Opacity = 1; CompactCardIcon.StrokeDashArray = null; CompactCardIcon.RenderTransform = Transform.Identity;
-        UpdateRing.Visibility=installingUpdate?Visibility.Visible:Visibility.Collapsed;
-        CompactCardIcon.Visibility=installingUpdate?Visibility.Collapsed:Visibility.Visible;
-        if(installingUpdate)UpdateRing.SetProgress(updateDownloadPercent);
+        CompactCardIcon.Opacity = 1; CompactCardIcon.RenderTransform = Transform.Identity;
+        bool showCheckmark = updateSuccessNoticeActive || installingUpdate && updateDownloadComplete;
+        UpdateRing.Visibility=installingUpdate&&!updateDownloadComplete?Visibility.Visible:Visibility.Collapsed;
+        CompactCardIcon.Visibility=installingUpdate&&!showCheckmark?Visibility.Collapsed:Visibility.Visible;
+        if (showCheckmark)
+        {
+            CompactCardIcon.Data = Geometry.Parse("M 3,12 L 9,18 L 21,5");
+            CompactCardIcon.Stroke = new SolidColorBrush(Color.FromRgb(0x72, 0xD5, 0x8C));
+            if (!updateCheckmarkAnimationStarted)
+            {
+                updateCheckmarkAnimationStarted = true;
+                CompactCardIcon.StrokeDashArray = new DoubleCollection { 28, 28 };
+                CompactCardIcon.StrokeDashOffset = 28;
+                if (Motion.Enabled)
+                    Motion.Tween(CompactCardIcon, System.Windows.Shapes.Shape.StrokeDashOffsetProperty, 0, 360,
+                        completed: () => CompactCardIcon.StrokeDashArray = null);
+                else CompactCardIcon.StrokeDashArray = null;
+            }
+        }
+        else
+        {
+            CompactCardIcon.StrokeDashArray = null;
+            CompactCardIcon.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, null);
+            CompactCardIcon.StrokeDashOffset = 0;
+            CompactCardIcon.Data = Geometry.Parse("M 12,2 L 12,17 M 6,11 L 12,17 L 18,11 M 3,20 L 3,23 L 21,23 L 21,20");
+            CompactCardIcon.Stroke = (Brush)FindResource("Ink");
+            if(installingUpdate)UpdateRing.SetProgress(updateDownloadPercent);
+        }
         CompactCardAction.Content = installingUpdate ? "Установка…" : "Обновить"; CompactCardAction.IsEnabled = !installingUpdate;
-        UpdateLaterButton.Visibility = Visibility.Visible; UpdateLaterButton.IsEnabled = !installingUpdate;
+        CompactCardAction.Visibility = updateSuccessNoticeActive ? Visibility.Collapsed : Visibility.Visible;
+        UpdateLaterButton.Visibility = updateSuccessNoticeActive ? Visibility.Collapsed : Visibility.Visible; UpdateLaterButton.IsEnabled = !installingUpdate;
+        if (updateSuccessNoticeActive) CompactCardIcon.Visibility = Visibility.Visible;
+        if (updateSuccessNoticeActive) { CompactCardTitle.Text = title; CompactCardText.Text = "Настройки сохранены"; }
+        else
+        {
+            if (CompactCardTitle.Text != title) PolishedMotion.Swap(CompactCardTitle, () => CompactCardTitle.Text = title, 280, 0);
+            CompactCardText.Text = updateDetail;
+        }
+        CompactCardText.ToolTip = CompactCardText.Text;
         NoticeQueueCount.Text = ""; NoticeLifetime.Visibility = Visibility.Collapsed;
         compactNoticeSignature = "update";
     }
@@ -64,7 +118,7 @@ public partial class MainWindow
     internal async Task InstallAppUpdateAsync()
     {
         if (installingUpdate || availableRelease == null || IsolatedMode) return;
-        installingUpdate = true; updateDownloadPercent=0; UpdateRing.Progress=0; UpdateCompactNotification(true);
+        installingUpdate = true; updateDownloadComplete=false; updateCheckmarkAnimationStarted=false; updateDownloadPercent=0; UpdateRing.Progress=0; UpdateCompactNotification(true);
         App.Diagnostics?.Event(DiagnosticEvent.UpdateInstallStarted, DiagnosticArea.Updates);
         try
         {
@@ -76,6 +130,7 @@ public partial class MainWindow
             {
                 if (percent == last || closing) return; last = percent;
                 updateDownloadPercent=percent;
+                updateDownloadComplete=percent>=100;
                 updateDetail = percent < 100 ? "Скачивание: " + percent + "%" : "Проверяем архив и версию приложения…";
                 UpdateCompactNotification(false);
             });
@@ -95,7 +150,7 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException or System.ComponentModel.Win32Exception or InvalidOperationException or InvalidDataException)
         {
             App.Diagnostics?.Error(DiagnosticArea.Updates, ex);
-            installingUpdate = false; updateDetail = "Не удалось установить. Проверьте соединение и доступ к папке приложения.";
+            installingUpdate = false; updateDownloadComplete=false; updateCheckmarkAnimationStarted=false; updateDetail = "Не удалось установить. Проверьте соединение и доступ к папке приложения.";
             updateStatus = updateDetail; UpdateCompactNotification(true);
         }
     }

@@ -65,6 +65,7 @@ public sealed partial class MediaService : IDisposable
     private string youtubeId = "";
     public string ArtworkUrl => (Source is "youtube.bridge" or "youtube.window")&&youtubeId.Length==11 ? "https://i.ytimg.com/vi/" + youtubeId + "/hqdefault.jpg" : Source == "ru.yandex.desktop.music" && lastNativeState is { } native && native.TrackId == nativeTrackId && native.Title == Title ? native.ArtworkUrl : "";
     public string TrackPageUrl => (Source is "youtube.bridge" or "youtube.window")&&youtubeId.Length==11 ? "https://www.youtube.com/watch?v=" + youtubeId : Source == "ru.yandex.desktop.music" && nativeTrackId.Length > 0 && nativeTrackId.All(char.IsAsciiDigit) ? "https://music.yandex.ru/track/" + nativeTrackId : "";
+    internal string YandexTrackId => Source == "ru.yandex.desktop.music" ? nativeTrackId : "";
     public ExternalAudioSource? AudioSource => Source == "ru.yandex.desktop.music" && lastNativeState is { } native && native.TrackId == nativeTrackId && native.Title == Title ? native.AudioSource : null;
     public bool AudioPending => Source == "ru.yandex.desktop.music" && lastNativeState?.AudioPending == true;
     public bool Playing { get; private set; }
@@ -274,7 +275,7 @@ public sealed partial class MediaService : IDisposable
                     Source = windowSource; IsVideo = !video.Music; Title = video.Title; Artist = video.Artist; Album = "";youtubeId=video.Id;
                     Playing = video.Playing; Duration = 0;
                     if(changed){SelectArtworkOwner(CurrentArtworkOwner);if(youtubeId.Length==11){ArtworkReady=false;LoadYouTubeArtwork(youtubeId);}}
-                    CanPlay = CanNext = CanPrevious = CanSeek = false;
+                    CanPlay = video.CanToggle; CanNext = CanPrevious = CanSeek = false;
                     clock.Sample(0, 0, false, 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
                     Updated?.Invoke(); return;
                 }
@@ -427,6 +428,8 @@ public sealed partial class MediaService : IDisposable
     }
     public async Task<bool> CommandAsync(string command, double seconds = 0)
     {
+        if (Source == "youtube.window")
+            return command == "toggle" && CanPlay && await youTube.ToggleAsync(Title, youtubeId, Playing);
         if (Source == "youtube.bridge")
         {
             if (command != "toggle") return false;

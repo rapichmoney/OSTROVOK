@@ -191,9 +191,9 @@ public partial class MainWindow : Window
         if (Environment.GetCommandLineArgs().Contains("--updated"))
         {
             AddActivity("Обновление установлено", "OSTROVOK " + Services.AppUpdateService.CurrentVersion.ToString(3));
-            ShowClipboardNotice(new ClipboardEntry(), "Обновлено до " + Services.AppUpdateService.CurrentVersion.ToString(3), "Настройки сохранены", 7);
+            ShowUpdateSuccessNotice(Services.AppUpdateService.CurrentVersion);
         }
-        if (Environment.GetCommandLineArgs().Contains("--update-failed")) ShowClipboardNotice(new ClipboardEntry(), "Обновление не установлено", "Предыдущая версия восстановлена. Повторите попытку: Настройки → Приложение.", 8);
+        if (Environment.GetCommandLineArgs().Contains("--update-failed")) ShowClipboardNotice(new ClipboardEntry(), "Обновление не установлено", "Предыдущая версия восстановлена. Повторите попытку в разделе «Обновления».", 8);
         AddActivity("Приложение запущено", "Музыка, файлы, заметки, задачи и календарь готовы.");
     }
 
