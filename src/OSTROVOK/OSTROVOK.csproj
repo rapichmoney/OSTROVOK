@@ -9,6 +9,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Version shared by the installer and release workflow. -->
     <Version>1.2.21</Version>
     <Product>OSTROVOK</Product>
     <AssemblyName>OSTROVOK</AssemblyName>

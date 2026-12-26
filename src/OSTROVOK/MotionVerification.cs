@@ -244,7 +244,12 @@ public partial class MainWindow
                 media.UpdateNativePlayback(new YandexLyricsBridge.PlaybackState(0, .5, "rapid-" + i, false, false, true, true, "Быстрая смена " + i, "Тест", 30, true));
                 UpdateMedia(); await Task.Delay(8);
             }
-            await Task.Delay(650);
+            var offset = PolishedMotion.TrackSlideOffset(TrackIdentity);
+            Check("same-player track changes slide horizontally without queue metadata",
+                offset is Point shift && Math.Abs(shift.Y) < .1);
+            var settle = System.Diagnostics.Stopwatch.StartNew();
+            while (PolishedMotion.SnapshotCount(TrackIdentity) > 0 && settle.ElapsedMilliseconds < 1500)
+                await Task.Delay(25);
             var priorState=yandexPlayback;
             yandexPlayback=new YandexLyricsBridge.PlaybackState(0,.5,"rapid-19",false,false,true,true,TrackTitle.Text,"Тест",30,true)
                 { Artists=[new("Тест","123")] };
