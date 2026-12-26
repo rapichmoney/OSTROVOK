@@ -49,8 +49,25 @@ public partial class MainWindow
     private void RefreshFullscreenOverlay()
     {
         if (IsolatedMode || closing || draggingWindow || hiding || handle == IntPtr.Zero) return;
+        var capture = WindowInterop.CaptureForeground();
+        if (capture != IntPtr.Zero)
+        {
+            YieldFullscreenToCapture(capture);
+            return;
+        }
+
         // The normal shell tick also covers F11 and display changes on the same HWND.
         ApplyFullscreenPresentation(clipFullscreen ? IntPtr.Zero : WindowInterop.FullscreenTarget(handle));
+    }
+
+    private void YieldFullscreenToCapture(IntPtr capture)
+    {
+        // Keep the island visible for the capture, with selection and focus on the capture tool.
+        if (hiddenByFullscreen) ApplyFullscreenPresentation(IntPtr.Zero);
+        fullscreenTargetActive = false;
+        fullscreenOverlayActive = false;
+        if (!WindowInterop.IsTopmost(capture) && Topmost) Topmost = false;
+        if (IsVisible) WindowInterop.YieldToCapture(handle, capture);
     }
 
     private void ApplyFullscreenPresentation(IntPtr target)

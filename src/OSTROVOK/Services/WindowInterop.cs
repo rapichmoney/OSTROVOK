@@ -56,6 +56,37 @@ internal static class WindowInterop
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint process);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+    internal static IntPtr CaptureForeground()
+    {
+        var foreground = GetForegroundWindow();
+        if (foreground == IntPtr.Zero || GetWindowThreadProcessId(foreground, out var processId) == 0) return IntPtr.Zero;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById((int)processId);
+            return IsCaptureProcess(process.ProcessName) ? foreground : IntPtr.Zero;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return IntPtr.Zero;
+        }
+    }
+
+    private static bool IsCaptureProcess(string name) =>
+        name.Equals("SnippingTool", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("ScreenClippingHost", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("ShareX", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Lightshot", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Flameshot", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Greenshot", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsTopmost(IntPtr window) => (GetWindowLongPtr(window, -20).ToInt64() & 8) != 0;
+
+    internal static void YieldToCapture(IntPtr window, IntPtr capture)
+    {
+        const uint noSize = 1, noMove = 2, noActivate = 0x10, noOwnerZOrder = 0x200;
+        if (window == capture || !IsAbove(window, capture)) return;
+        SetWindowPos(window, capture, 0, 0, 0, 0, noSize | noMove | noActivate | noOwnerZOrder);
+    }
     internal static IntPtr FullscreenTarget(IntPtr own)
     {
         var foreground = GetForegroundWindow();
@@ -98,7 +129,11 @@ internal static class WindowInterop
     {
         const uint noSize = 1, noMove = 2, noActivate = 0x10, noOwnerZOrder = 0x200;
         if (target == IntPtr.Zero || IsAbove(window, target) || GetForegroundWindow() != target) return;
-        SetWindowPos(window, new IntPtr(-1), 0, 0, 0, 0, noSize | noMove | noActivate | noOwnerZOrder);
+        // Move only as far as the game. Other topmost windows can stay above both.
+        var preceding = GetWindow(target, 3);
+        if (preceding == window) return;
+        var insertAfter = preceding != IntPtr.Zero && IsTopmost(preceding) ? preceding : new IntPtr(-1);
+        SetWindowPos(window, insertAfter, 0, 0, 0, 0, noSize | noMove | noActivate | noOwnerZOrder);
     }
 
     internal delegate void ForegroundEvent(IntPtr hook, uint eventId, IntPtr hwnd,

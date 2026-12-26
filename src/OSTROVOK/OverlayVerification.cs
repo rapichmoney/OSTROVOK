@@ -27,6 +27,9 @@ public partial class MainWindow
             ApplyFullscreenPresentation(target);
             check("overlay raises without activation", !wasAbove && Topmost && IsHitTestVisible && Opacity == 1 &&
                 Services.WindowInterop.IsAbove(handle, target) && focus == GetForegroundWindow());
+            YieldFullscreenToCapture(target);
+            check("capture stays above the island without hiding it", IsHitTestVisible && Opacity == 1 &&
+                !fullscreenOverlayActive && Services.WindowInterop.IsAbove(target, handle) && focus == GetForegroundWindow());
             settings.HideInFullscreen = true;
             ApplyFullscreenPresentation(target);
             check("opt-out hides the overlay and releases hit testing", hiddenByFullscreen && !IsHitTestVisible && Opacity == 0);
