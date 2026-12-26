@@ -11,6 +11,7 @@
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <Version>1.2.25</Version>
     <Product>OSTROVOK</Product>
+    <FileVersion>$(Version).0</FileVersion>
     <AssemblyName>OSTROVOK</AssemblyName>
     <RootNamespace>OSTROVOK</RootNamespace>
     <Description>Музыка, тексты песен и уведомления на рабочем столе Windows</Description>
