@@ -13,6 +13,11 @@ public partial class MainWindow
         void Check(string name, bool pass, string? detail = null) { checks.Add(new { name, pass, detail }); if (!pass) failures++; }
         var output = Environment.GetCommandLineArgs().SkipWhile(x => x != "--output").Skip(1).FirstOrDefault() ?? Path.Combine(store.Root, "verification");
         Directory.CreateDirectory(output);
+        if (Environment.GetCommandLineArgs().Contains("--verify-recognition"))
+        {
+            await VerifyRecognitionAsync(output);
+            return;
+        }
         if(Environment.GetCommandLineArgs().Contains("--verify-glass")){await VerifyGlassAsync(output);return;}
         if(Environment.GetCommandLineArgs().Contains("--record-track-transition")){await RecordTrackTransitionAsync(output);return;}
         if(Environment.GetCommandLineArgs().Contains("--verify-notice-input")){await VerifyNotificationInputAsync(output);return;}
@@ -843,6 +848,32 @@ public partial class MainWindow
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(visual.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
         bitmap.Render(visual); var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap)); using var stream = File.Create(path); encoder.Save(stream);
     }
+    private async Task VerifyRecognitionAsync(string output)
+    {
+        timer.Stop();
+        lyricTimer.Stop();
+        verificationRecognitionAudio = await File.ReadAllBytesAsync(Path.Combine(output, "sample.wav"));
+        recognitionConsent = true;
+        Pin.IsChecked = true;
+        Navigation.SelectedIndex = 0;
+        SetExpanded(true);
+        await AwaitShellAsync();
+        HomePanel.Visibility = Visibility.Collapsed;
+        MediaPanel.Visibility = Visibility.Visible;
+        UpdateLayout();
+        bool unknown = CurrentRecognitionTrack() == null;
+        RecognizeSong.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        long deadline = Environment.TickCount64 + 38000;
+        while (recognitionCancellation != null && Environment.TickCount64 < deadline)
+            await Task.Delay(50);
+        var result = recognition.History().SingleOrDefault();
+        bool passed = unknown && result != null &&
+            result.Title.Contains("Vesti la Giubba", StringComparison.OrdinalIgnoreCase) &&
+            result.Artist.Contains("Enrico Caruso", StringComparison.OrdinalIgnoreCase);
+        File.WriteAllText(Path.Combine(output, "recognition.json"), JsonSerializer.Serialize(new { passed, unknown, result }));
+        Application.Current.Shutdown(passed ? 0 : 1);
+    }
+
     private async Task AwaitShellAsync()
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();

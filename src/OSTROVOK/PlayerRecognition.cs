@@ -10,10 +10,11 @@ public partial class MainWindow
     private readonly MusicRecognition recognition = new();
     private bool recognitionConsent;
     private CancellationTokenSource? recognitionCancellation;
+    private byte[]? verificationRecognitionAudio;
 
     private void OpenRecognition(object sender, RoutedEventArgs e)
     {
-        if (IsolatedMode || closing) return;
+        if ((IsolatedMode && verificationRecognitionAudio == null) || closing) return;
         if (recognitionCancellation != null) { recognitionCancellation.Cancel(); return; }
         if (CurrentRecognitionTrack() is { } current)
         {
@@ -42,7 +43,7 @@ public partial class MainWindow
         TrackIslandMenu(prompt);
         prompt.Items.Add(new MenuItem { IsEnabled = false, Header = new TextBlock
         {
-            Text = "Song Finder получит до 8 секунд общего звука Windows. В запись могут попасть звонки и уведомления. Микрофон островок не использует.",
+            Text = "Островок создаст отпечаток из 12 секунд общего звука Windows и отправит его в Shazam. Микрофон островок не использует.",
             MaxWidth = 265, TextWrapping = TextWrapping.Wrap
         }});
         var start = new MenuItem { Header = "Разрешить до выхода и распознать" };
@@ -122,7 +123,7 @@ public partial class MainWindow
 
     private async void RecognizeOnce()
     {
-        if (recognitionCancellation != null || closing || IsolatedMode || !recognitionConsent) return;
+        if (recognitionCancellation != null || closing || (IsolatedMode && verificationRecognitionAudio == null) || !recognitionConsent) return;
         var current = CurrentRecognitionTrack();
         using var request = new CancellationTokenSource();
         recognitionCancellation = request;
@@ -146,12 +147,12 @@ public partial class MainWindow
                 if (!closing && !token.IsCancellationRequested) menu.IsOpen = true;
             }, System.Windows.Threading.DispatcherPriority.Background);
             if (!menu.IsOpen) request.Cancel();
-            byte[] wav = await Task.Run(() => MusicRecognition.Capture(token), token);
+            byte[] wav = verificationRecognitionAudio?.ToArray() ?? await Task.Run(() => MusicRecognition.Capture(token), token);
             IdentifiedSong? result;
             try
             {
                 token.ThrowIfCancellationRequested();
-                cancel.Header = "Запрашиваем Song Finder · отменить";
+                cancel.Header = "Ищем совпадение · отменить";
                 result = await MusicRecognition.IdentifyAsync(wav, token);
             }
             finally { Array.Clear(wav); }
@@ -164,10 +165,9 @@ public partial class MainWindow
                 recognition.Remember(result);
             }
         }
-        catch (OperationCanceledException) { message = token.IsCancellationRequested ? "Распознавание отменено" : "Song Finder не ответил вовремя"; }
+        catch (OperationCanceledException) { message = token.IsCancellationRequested ? "Распознавание отменено" : "Распознавание заняло слишком много времени"; }
         catch (InvalidDataException ex) { message = ex.Message; }
-        catch (System.Net.Http.HttpRequestException) { message = "Song Finder недоступен. Повторите позже."; }
-        catch (System.Text.Json.JsonException) { message = "Не удалось прочитать ответ Song Finder."; }
+        catch (System.Text.Json.JsonException) { message = "Не удалось прочитать результат распознавания."; }
         catch (Exception) { message = "Не удалось распознать песню. Проверьте устройство вывода."; }
         finally
         {

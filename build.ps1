@@ -1,5 +1,8 @@
 param([string]$OutputFolder = "$PSScriptRoot\artifacts\portable")
 $ErrorActionPreference = 'Stop'
+if ($env:OSTROVOK_MATCHER_BUILD) {
+    ./tools/build-music-match.ps1 -WorkDirectory $env:OSTROVOK_MATCHER_BUILD
+}
 dotnet publish "$PSScriptRoot\src\OSTROVOK\OSTROVOK.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $OutputFolder
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 # Pre-rename clients validate the legacy file version and start this path.
@@ -23,6 +26,11 @@ Copy-Item -LiteralPath "$PSScriptRoot\tools\install.ps1" -Destination "$OutputFo
 Copy-Item -LiteralPath "$PSScriptRoot\tools\install-files.ps1" -Destination "$OutputFolder\tools\install-files.ps1" -Force
 Copy-Item -LiteralPath "$PSScriptRoot\tools\install.cmd" -Destination "$OutputFolder\Установить.cmd" -Force
 Copy-Item -LiteralPath "$PSScriptRoot\src\OSTROVOK\Package" -Destination $OutputFolder -Recurse -Force
+if ($env:OSTROVOK_MATCHER_BUILD) {
+    $recognition = Join-Path $OutputFolder 'recognition'
+    New-Item -ItemType Directory -Path $recognition -Force | Out-Null
+    Copy-Item -Path (Join-Path $env:OSTROVOK_MATCHER_BUILD 'dist/OSTROVOK.MusicMatch/*') -Destination $recognition -Recurse -Force
+}
 [xml]$project = Get-Content -LiteralPath "$PSScriptRoot\src\OSTROVOK\OSTROVOK.csproj"
 $version = $project.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid project version' }

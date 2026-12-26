@@ -17,7 +17,7 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -26,13 +26,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Check Yandex adapter
         run: node tools/verify_yandex_adapter.mjs
       - name: Check browser overlay timing
         run: node tools/verify_browser_overlay.mjs
       - name: Build portable archive
         shell: pwsh
-        run: ./build.ps1
+        run: |
+          $env:OSTROVOK_MATCHER_BUILD = Join-Path $env:RUNNER_TEMP 'music-matcher'
+          ./build.ps1
+      - name: Recognize unknown recording from one player click
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'recognition'
+          New-Item -ItemType Directory -Force $output | Out-Null
+          if (!(Get-Command ffmpeg -ErrorAction Ignore)) { choco install ffmpeg -y --no-progress }
+          curl.exe -fsSL --retry 2 -o "$output/caruso.ogg" 'https://upload.wikimedia.org/wikipedia/commons/f/fb/Vesti_La_Giubba.ogg'
+          if ($LASTEXITCODE) { throw 'Public domain fixture download failed' }
+          ffmpeg -v error -ss 40 -i "$output/caruso.ogg" -map_metadata -1 -t 12 -ac 1 "$output/sample.wav"
+          if ($LASTEXITCODE) { throw 'Public domain fixture conversion failed' }
+          $exe = Join-Path $PWD 'artifacts/portable/OSTROVOK.exe'
+          $process = Start-Process $exe -ArgumentList "--verify-ui --verify-recognition --output `"$output`"" -WindowStyle Hidden -PassThru
+          if (!$process.WaitForExit(55000)) { $process.Kill(); throw 'Recognition check timed out' }
+          $report = Get-Content "$output/recognition.json" -Raw | ConvertFrom-Json
+          $report | ConvertTo-Json -Depth 3
+          if ($process.ExitCode -ne 0 -or !$report.passed) { throw 'The packaged player did not recognize the unknown recording' }
       - name: Check YouTube controls
         run: node tools/verify_youtube_controls.mjs
       - name: Check browser overlay in Chromium

@@ -1,5 +1,5 @@
 using System.Net.Http;
-using System.Net.Http.Headers;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Threading;
 using NAudio.CoreAudioApi;
@@ -32,45 +32,58 @@ internal sealed class MusicRecognition
 
     internal void Clear() => recent.Clear();
 
-    internal static async Task<IdentifiedSong?> IdentifyAsync(byte[] wav, CancellationToken token, HttpClient? transport = null)
+    internal static async Task<IdentifiedSong?> IdentifyAsync(byte[] wav, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        // Song Finder's documented command-line client contract for file recognition.
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://songfinder.dev/api/music/recognize");
-        request.Headers.UserAgent.ParseAdd("OSTROVOK/1.2");
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        request.Headers.Add("X-SongFinder-Client", "cli");
-        var form = new MultipartFormDataContent();
-        request.Content = form;
-        form.Add(new StringContent("cli"), "source");
-        var clip = new ByteArrayContent(wav);
-        clip.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
-        form.Add(clip, "file", "sample.wav");
-        using var response = await (transport ?? client).SendAsync(request, token);
-        if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
-            throw new InvalidDataException("Слишком много запросов. Попробуйте через минуту.");
-        response.EnsureSuccessStatusCode();
-        return Parse(await response.Content.ReadAsStringAsync(token));
+        string helper = Path.Combine(AppContext.BaseDirectory, "recognition", "OSTROVOK.MusicMatch.exe");
+        if (!File.Exists(helper))
+            throw new InvalidDataException("Компонент распознавания отсутствует. Переустановите OSTROVOK.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var info = new ProcessStartInfo(helper)
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("Не удалось запустить распознавание.");
+        try
+        {
+            var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var errors = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.StandardInput.BaseStream.WriteAsync(wav, timeout.Token);
+            process.StandardInput.Close();
+            await process.WaitForExitAsync(timeout.Token);
+            await errors;
+            if (process.ExitCode != 0)
+                throw new InvalidDataException("Сервис распознавания недоступен. Попробуйте позже.");
+            return Parse(await output);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                try { process.Kill(entireProcessTree: true); }
+                catch (InvalidOperationException) { }
+                await process.WaitForExitAsync();
+            }
+        }
     }
 
     internal static IdentifiedSong? Parse(string json)
     {
         using var data = JsonDocument.Parse(json);
-        var root = data.RootElement;
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("code", out var code) ||
-            code.ValueKind != JsonValueKind.Number || !code.TryGetInt32(out int status) || status != 0 ||
-            !root.TryGetProperty("data", out var result) || result.ValueKind != JsonValueKind.Object ||
-            !result.TryGetProperty("matched", out var matched) || matched.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-            throw new InvalidDataException("Song Finder временно недоступен. Попробуйте позже.");
-        if (!matched.GetBoolean()) return null;
+        var result = data.RootElement;
+        if (result.ValueKind == JsonValueKind.Null) return null;
+        if (result.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Не удалось прочитать результат распознавания.");
 
         string? Read(string name) => result.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()?.Trim() : null;
         string? title = Read("title");
         string? artist = Read("artist");
         if (string.IsNullOrEmpty(title) || string.IsNullOrEmpty(artist) || title.Length > 512 || artist.Length > 512)
-            throw new InvalidDataException("Song Finder вернул неполные данные о треке.");
-        return new(artist, title, ArtworkAddress(Read("artworkUrl"))?.AbsoluteUri);
+            throw new InvalidDataException("В результате нет названия или исполнителя.");
+        return new(artist, title, ArtworkAddress(Read("artwork"))?.AbsoluteUri);
     }
 
     internal static Uri? ArtworkAddress(string? template)
@@ -103,7 +116,7 @@ internal sealed class MusicRecognition
         int rate = format.SampleRate;
         if (rate is < 8000 or > 192000 || format.Channels is < 1 or > 32)
             throw new InvalidDataException("Выберите другое устройство вывода.");
-        var samples = new short[rate * 8];
+        var samples = new short[rate * 12];
         int count = 0;
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var gate = new object();
@@ -128,7 +141,7 @@ internal sealed class MusicRecognition
         };
         token.ThrowIfCancellationRequested();
         capture.StartRecording();
-        try { stopped.Task.WaitAsync(TimeSpan.FromSeconds(9), token).GetAwaiter().GetResult(); }
+        try { stopped.Task.WaitAsync(TimeSpan.FromSeconds(13), token).GetAwaiter().GetResult(); }
         catch (TimeoutException) { }
         finally
         {

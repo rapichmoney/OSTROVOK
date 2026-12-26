@@ -22,3 +22,7 @@ Telegram, ВКонтакте и Discord используются для обоз
 Оригинальные значки получены из ресурсов Telegram Desktop, библиотеки VKCOM/icons и сайта Discord. Точные URL, SHA-256 оригиналов и файлов PNG приведены в [Assets/Notifications/sources.json](Assets/Notifications/sources.json). SVG из VKCOM/icons распространяется по лицензии MIT; текст включён в `Licenses/VKCOM-icons-MIT.txt`.
 
 Обложка альбома *17* и короткий фрагмент **Save Me — XXXTentacion** используются в галерее для показа музыкального интерфейса. Они не входят в лицензию MIT на исходный код приложения. Обложка получена из подключённого плеера Яндекс Музыки.
+
+## Распознавание песен
+
+OSTROVOK использует ShazamIO для поиска по звуковому отпечатку. Лицензии ShazamIO и зависимостей включены в папку recognition/licenses. Shazam принадлежит Apple.
