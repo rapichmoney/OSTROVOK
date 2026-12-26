@@ -29,6 +29,22 @@ internal static class FileConversionVerification
         check("file conversion writes a new JPEG and preserves source and existing destination",
             result != occupied && jpeg.Length > 10 && jpeg[0] == 255 && jpeg[1] == 216 &&
             (await File.ReadAllBytesAsync(source)).SequenceEqual(before) && await File.ReadAllTextAsync(occupied) == "existing", "");
+        check("conversion offers HEIC input and gates external encoders on availability",
+            LocalFileConversion.FormatsFor("test.HEIC", false).Any(x => x.Extension == ".png") &&
+            LocalFileConversion.FormatsFor("test.png", true).Any(x => x.Extension == ".webp") &&
+            LocalFileConversion.FormatsFor("test.mp4", false).Length == 0 &&
+            LocalFileConversion.FormatsFor("test.mp4", true).Any(x => x.Extension == ".flac"), "");
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        bool cancelled = false;
+        try
+        {
+            await LocalFileConversion.ConvertAsync(source, directory, format, 82, null,
+                new Progress<ConversionProgress>(), cancel.Token);
+        }
+        catch (OperationCanceledException) { cancelled = true; }
+        check("cancelled conversion preserves all existing files", cancelled &&
+            Directory.GetFiles(directory).Length == 3 && (await File.ReadAllBytesAsync(source)).SequenceEqual(before), "");
         check("file conversion removes staging files", !Directory.EnumerateFiles(directory, ".ostrovok-*").Any(), "");
     }
 }
