@@ -724,6 +724,7 @@ public partial class MainWindow : Window
         offerTimeout.Stop();
         closing = true;browserOverlay?.Dispose();browserOverlay=null;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
         ShutDownLocalSend();
+        recognitionCancellation?.Cancel();
         conversionCancellation?.Cancel();
         StopActivityServer();
         StopFullscreenOverlay();

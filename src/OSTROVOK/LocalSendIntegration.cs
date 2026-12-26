@@ -43,7 +43,8 @@ public partial class MainWindow
 
             var run = new CancellationTokenSource();
             localSendRun = run;
-            var options = new LocalSendReceiveOptions(bind, folder, ConfirmIncomingFilesAsync, ShowIncomingProgressAsync, MaximumFiles: 64);
+            var options = new LocalSendReceiveOptions(bind, folder, ConfirmIncomingFilesAsync, ShowIncomingProgressAsync, MaximumFiles: 64,
+                OnRegistration: (remote, info) => localSendSender?.AcceptRegistration(remote, info));
             try
             {
                 var receiver = await Task.Run(() => LocalSendReceiver.StartAsync(options, run.Token), run.Token);

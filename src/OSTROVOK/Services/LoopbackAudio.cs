@@ -10,7 +10,7 @@ internal sealed class LoopbackAudio : IDisposable
     private readonly object gate=new();
     private WasapiCapture? capture;
     private MMDevice? captureDevice;
-    private sealed class OutputCapture(MMDevice device):WasapiCapture(device,false,40)
+    internal sealed class OutputCapture(MMDevice device):WasapiCapture(device,false,40)
     {
         protected override AudioClientStreamFlags GetAudioClientStreamFlags()=>base.GetAudioClientStreamFlags()|AudioClientStreamFlags.Loopback;
     }

@@ -290,6 +290,15 @@ internal sealed class LocalSendSender : IAsyncDisposable
         }
     }
 
+    // Phones can answer our multicast announcement only over HTTPS.
+    internal void AcceptRegistration(IPAddress address, DeviceInfo info)
+    {
+        if (Volatile.Read(ref disposed) != 0 || !IsOnConnectedPrivateSubnet(address)) return;
+        if (TryCreatePeer(info, address, out var peer) &&
+            !string.Equals(peer!.Fingerprint, options.Fingerprint, StringComparison.OrdinalIgnoreCase))
+            UpsertPeer(peer);
+    }
+
     private async Task ReceiveAnnouncementsAsync(UdpClient socket, CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
@@ -557,7 +566,7 @@ internal sealed class LocalSendSender : IAsyncDisposable
         protected override bool TryComputeLength(out long length) { length = file.Size; return true; }
     }
 
-    private sealed class DeviceInfo
+    internal sealed class DeviceInfo
     {
         [JsonPropertyName("alias")] public string? Alias { get; set; }
         [JsonPropertyName("version")] public string? Version { get; set; }

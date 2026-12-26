@@ -31,6 +31,7 @@ internal static class LocalSendVerification
         int requests = 0;
         var final = new TaskCompletionSource<LocalSendReceiveProgress>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        await using var discovery = new LocalSendSender(new(address, "Fixture", port, "https", new string('b', 64)));
         var options = new LocalSendReceiveOptions(address, inbox, (transfer, _) =>
         {
             requests++;
@@ -39,7 +40,7 @@ internal static class LocalSendVerification
         {
             if (p.IsTerminal) final.TrySetResult(p);
             return ValueTask.CompletedTask;
-        }, Port: port);
+        }, Port: port, OnRegistration: discovery.AcceptRegistration);
         await using var receiver = await LocalSendReceiver.StartAsync(options, timeout.Token);
         using var handler = new HttpClientHandler
         {
@@ -48,6 +49,13 @@ internal static class LocalSendVerification
                 string.Equals(Convert.ToHexString(SHA256.HashData(cert.RawData)), receiver.CertificateFingerprintSha256, StringComparison.OrdinalIgnoreCase)
         };
         using var http = new HttpClient(handler) { BaseAddress = new Uri($"https://{address}:{receiver.Port}/api/localsend/v2/") };
+        using var registration = await http.PostAsJsonAsync("register", new
+        {
+            alias = "Phone", version = "2.0", protocol = "https", deviceType = "mobile",
+            fingerprint = new string('c', 64), port = 53317
+        }, timeout.Token);
+        check("LocalSend receives a phone registration over HTTPS", registration.IsSuccessStatusCode &&
+            discovery.Peers.SingleOrDefault()?.Alias == "Phone", "");
         var manifest = new
         {
             info = new { alias = "Fixture", version = "2.0", deviceType = "desktop" },
@@ -58,6 +66,14 @@ internal static class LocalSendVerification
         check("LocalSend rejects unapproved files without writing to disk", denied.StatusCode == HttpStatusCode.Forbidden &&
             Directory.EnumerateFiles(inbox).Count() == 1, "");
 
+        using var invalid = await http.PostAsJsonAsync("prepare-upload", new
+        {
+            manifest.info,
+            files = new Dictionary<string,object> { ["unsafe"] = new { id = "unsafe", fileName = "../outside.txt",
+                size = content.Length, fileType = "text/plain" } }
+        }, timeout.Token);
+        check("LocalSend rejects paths before asking for consent", invalid.StatusCode == HttpStatusCode.BadRequest &&
+            requests == 1 && !File.Exists(Path.Combine(root, "outside.txt")), "");
         consent = true;
         string sendFolder = Path.Combine(root, "localsend-outbound-fixture");
         Directory.CreateDirectory(sendFolder);

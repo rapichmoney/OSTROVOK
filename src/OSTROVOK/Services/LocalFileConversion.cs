@@ -59,6 +59,7 @@ internal static class LocalFileConversion
     internal static async Task<string> ConvertAsync(string input, string outputDirectory, ConversionFormat format,
         int quality, string? ffmpeg, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(input) || !Directory.Exists(outputDirectory) ||
             !FormatsFor(input, ffmpeg != null).Contains(format)) throw new InvalidOperationException("Формат или файл недоступен.");
         input = Path.GetFullPath(input);

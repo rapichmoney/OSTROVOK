@@ -55,7 +55,8 @@ internal sealed record LocalSendReceiveOptions(
     int MaximumFiles = 100,
     long MaximumFileBytes = 2L * 1024 * 1024 * 1024,
     long MaximumTransferBytes = 4L * 1024 * 1024 * 1024,
-    TimeSpan? SessionLifetime = null);
+    TimeSpan? SessionLifetime = null,
+    Action<IPAddress,LocalSendSender.DeviceInfo>? OnRegistration = null);
 
 /// <summary>
 /// Explicitly started, single-interface LocalSend v2 HTTPS upload receiver.
@@ -112,7 +113,7 @@ internal static class LocalSendReceiver
         app.MapPost("/api/localsend/v2/prepare-upload", context => PrepareUploadAsync(context, state));
         app.MapPost("/api/localsend/v2/upload", context => UploadAsync(context, state));
         app.MapPost("/api/localsend/v2/cancel", context => CancelAsync(context, state));
-        app.MapPost("/api/localsend/v2/register", context => RegisterAsync(context, fingerprint));
+        app.MapPost("/api/localsend/v2/register", context => RegisterAsync(context, fingerprint, options));
         app.MapGet("/api/localsend/v2/info", context => InfoAsync(context, fingerprint));
 
         try
@@ -390,8 +391,19 @@ internal static class LocalSendReceiver
         context.Response.StatusCode = StatusCodes.Status200OK;
     }
 
-    private static async Task RegisterAsync(HttpContext context, string fingerprint)
+    private static async Task RegisterAsync(HttpContext context, string fingerprint, LocalSendReceiveOptions options)
     {
+        IPAddress remote = NormalizeAddress(context.Connection.RemoteIpAddress);
+        if (!IsPrivateLanAddress(remote)) { context.Response.StatusCode = 403; return; }
+        if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is {} limit)
+            limit.MaxRequestBodySize = 16384;
+        try
+        {
+            var info = await JsonSerializer.DeserializeAsync<LocalSendSender.DeviceInfo>(
+                context.Request.Body, JsonOptions, context.RequestAborted);
+            if (info != null) options.OnRegistration?.Invoke(remote, info);
+        }
+        catch (JsonException) { context.Response.StatusCode = 400; return; }
         await InfoAsync(context, fingerprint).ConfigureAwait(false);
     }
 
