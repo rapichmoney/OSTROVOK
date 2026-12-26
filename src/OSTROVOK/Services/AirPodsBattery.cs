@@ -39,14 +39,17 @@ internal static class AirPodsBattery
 
     private static int? Percent(int level) => level <= 10 ? level * 10 : null;
 
-    internal static async Task<AirPodsCharge?> ReadNearbyAsync(CancellationToken token)
+    internal static async Task<AirPodsCharge?> ReadNearbyAsync(CancellationToken token, string? address = null, string? name = null)
     {
         var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Passive };
+        bool targeted = address != null || name != null;
+        var matched = new TaskCompletionSource<AirPodsCharge>(TaskCreationOptions.RunContinuationsAsynchronously);
         var received = new ConcurrentDictionary<ulong, AirPodsCharge>();
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Received += (_, args) =>
         {
             if (args.RawSignalStrengthInDBm < -72) return;
+            if (targeted && !MatchesDevice(address, name, args.BluetoothAddress, args.Advertisement.LocalName)) return;
             foreach (var section in args.Advertisement.ManufacturerData)
             {
                 if (section.CompanyId != 0x004C || section.Data.Length > 255) continue;
@@ -54,15 +57,22 @@ internal static class AirPodsBattery
                 var bytes = new byte[reader.UnconsumedBufferLength];
                 reader.ReadBytes(bytes);
                 if (Parse(bytes) is { } charge)
+                {
                     received[args.BluetoothAddress] = charge;
+                    if (targeted && charge.Left != null && charge.Right != null && charge.Case != null)
+                        matched.TrySetResult(charge);
+                }
             }
         };
         watcher.Stopped += (_, _) => stopped.TrySetResult();
         watcher.Start();
         try
         {
-            var delay = Task.Delay(TimeSpan.FromSeconds(8), token);
-            if (await Task.WhenAny(delay, stopped.Task).ConfigureAwait(false) == stopped.Task)
+            var delay = Task.Delay(TimeSpan.FromSeconds(targeted ? 4 : 8), token);
+            var completed = await Task.WhenAny(delay, stopped.Task, matched.Task).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (completed == matched.Task) return await matched.Task.ConfigureAwait(false);
+            if (completed == stopped.Task)
                 throw new InvalidOperationException("Windows остановила поиск Bluetooth LE.");
             await delay.ConfigureAwait(false);
             var readings = received.Values.ToArray();
@@ -71,5 +81,13 @@ internal static class AirPodsBattery
             return readings.SingleOrDefault();
         }
         finally { watcher.Stop(); }
+    }
+
+    internal static bool MatchesDevice(string? address, string? name, ulong advertisedAddress, string advertisedName)
+    {
+        string? normalized = address?.Replace(":", "").Replace("-", "");
+        return (normalized?.Length == 12 && ulong.TryParse(normalized, System.Globalization.NumberStyles.HexNumber,
+                System.Globalization.CultureInfo.InvariantCulture, out ulong expected) && expected == advertisedAddress)
+            || (!string.IsNullOrWhiteSpace(name) && string.Equals(name, advertisedName, StringComparison.OrdinalIgnoreCase));
     }
 }

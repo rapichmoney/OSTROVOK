@@ -47,6 +47,10 @@ internal static class SelfTests
             Check("AirPods Pro follows the advertising earbud when ordering left and right",
                 AirPodsBattery.Parse(airPodsFrame) == new AirPodsCharge(30, null, 80));
             Check("AirPods Pro rejects truncated advertising data", AirPodsBattery.Parse(airPodsFrame.AsSpan(0, 8)) == null);
+            Check("AirPods charge is attached only to a matching Bluetooth device",
+                AirPodsBattery.MatchesDevice("00:11:22:33:44:55", "Headphones", 0x001122334455, "") &&
+                AirPodsBattery.MatchesDevice(null, "My AirPods", 0x001122334455, "My AirPods") &&
+                !AirPodsBattery.MatchesDevice("00:11:22:33:44:56", "My AirPods", 0x001122334455, ""));
             await using (var bluetooth = new BluetoothDeviceMonitor())
             {
                 var enumerated = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using System.Threading;
 using System.Windows.Threading;
 using OSTROVOK.Services;
 
@@ -11,7 +12,12 @@ public partial class MainWindow
     private readonly HashSet<string> bluetoothLowBattery = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, BluetoothDeviceSnapshot>? bluetoothSnapshot;
     private BluetoothNotice? bluetoothNotice;
-    private sealed record BluetoothNotice(string Title, string Detail);
+    private sealed class BluetoothNotice(string title, string detail)
+    {
+        internal string Title { get; } = title;
+        internal string Detail { get; set; } = detail;
+    }
+    private readonly CancellationTokenSource bluetoothChargeLifetime = new();
     internal IReadOnlyList<BluetoothDeviceSnapshot> BluetoothDevices => bluetoothMonitor.Snapshot;
 
     internal void ShowAirPodsCharge(AirPodsCharge charge)
@@ -29,6 +35,8 @@ public partial class MainWindow
     private void StopBluetoothNotices()
     {
         bluetoothMonitor.DevicesChanged -= OnBluetoothDevicesChanged;
+        bluetoothChargeLifetime.Cancel();
+        bluetoothChargeLifetime.Dispose();
         _ = bluetoothMonitor.DisposeAsync();
         bluetoothNotices.Clear();
     }
@@ -73,12 +81,39 @@ public partial class MainWindow
             string detail = device.BatteryPercent is int percent ? $"{device.Name} · {percent}%" : device.Name;
             bool low = device.BatteryPercent is <= 20;
             if (device.BatteryPercent is >= 25) bluetoothLowBattery.Remove(key);
+            if (before != null && !before.ContainsKey(key))
+            {
+                var notice = new BluetoothNotice("Bluetooth подключён", detail);
+                QueueBluetoothNotice(notice);
+                if (!IsolatedMode) _ = AddConnectedAirPodsChargeAsync(key, device, notice, bluetoothChargeLifetime.Token);
+            }
             if (low && bluetoothLowBattery.Add(key))
                 QueueBluetoothNotice(new("Низкий заряд Bluetooth", detail));
-            else if (before != null && !before.ContainsKey(key))
-                QueueBluetoothNotice(new("Bluetooth подключён", detail));
         }
         ShowNextBluetoothNotice();
+    }
+
+    private async Task AddConnectedAirPodsChargeAsync(string key, BluetoothDeviceSnapshot device,
+        BluetoothNotice notice, CancellationToken token)
+    {
+        try
+        {
+            var charge = await AirPodsBattery.ReadNearbyAsync(token, device.Address, device.Name);
+            if (charge == null || closing || !settings.BluetoothNotifications ||
+                bluetoothSnapshot?.ContainsKey(key) != true) return;
+            notice.Detail = charge.Summary;
+            if (ReferenceEquals(bluetoothNotice, notice) && DeviceNoticeVisible)
+            {
+                RenderBluetoothNotice();
+                if (deviceNoticeTimer.IsEnabled)
+                {
+                    deviceNoticeTimer.Stop();
+                    deviceNoticeTimer.Start();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or InvalidDataException or
+            InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
     }
 
     private void QueueBluetoothNotice(BluetoothNotice notice)
