@@ -292,6 +292,20 @@ public partial class MainWindow
             }
             if (preferences?.Content is FrameworkElement searchRoot)
             {
+                preferences.SelectPage(0);
+                searchRoot.UpdateLayout();
+                var categories = VisualDescendants<System.Windows.Controls.ListBox>(searchRoot)
+                    .FirstOrDefault(list => list.Items.OfType<System.Windows.Controls.ListBoxItem>().Any(item =>
+                        System.Windows.Automation.AutomationProperties.GetName(item) == "Файлы и буфер"));
+                Check("settings sidebar contains five categories", categories?.Items.Count == 5);
+                var appearance = VisualDescendants<System.Windows.Controls.Button>(searchRoot)
+                    .FirstOrDefault(button => System.Windows.Automation.AutomationProperties.GetName(button) == "Внешний вид");
+                appearance?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                Check("appearance opens inside the island category", appearance != null &&
+                    categories?.SelectedIndex == 0 &&
+                    VisualDescendants<System.Windows.Controls.Button>(searchRoot).Any(button =>
+                        System.Windows.Automation.AutomationProperties.GetName(button) == "Внешний вид" &&
+                        System.Windows.Automation.AutomationProperties.GetItemStatus(button) == "Открыт"));
                 var queryBox = VisualDescendants<System.Windows.Controls.TextBox>(searchRoot)
                     .FirstOrDefault(t => System.Windows.Automation.AutomationProperties.GetName(t) == "Поиск настроек");
                 if (queryBox != null) queryBox.Text = "перевод";

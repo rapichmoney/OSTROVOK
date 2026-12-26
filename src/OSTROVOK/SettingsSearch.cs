@@ -13,6 +13,7 @@ internal sealed partial class SettingsWindow
 {
     private readonly TextBox query = new() { Height = 32, Padding = new Thickness(6, 3, 6, 3) };
     private readonly System.Windows.Shapes.Ellipse updateDot = new() { Width = 6, Height = 6, Margin = new Thickness(8,0,0,0) };
+    private readonly System.Windows.Shapes.Ellipse updatePageDot = new() { Width = 6, Height = 6, Margin = new Thickness(8,0,0,0) };
     private readonly List<(int Page, string Label)> searchIndex = [];
     private bool clearing;
 
@@ -33,16 +34,17 @@ internal sealed partial class SettingsWindow
         DockPanel.SetDock(version, Dock.Bottom);
         sidebar.Children.Add(version);
         updateDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"Accent");
+        updatePageDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"Accent");
         RefreshUpdateDot();
-        foreach (var entry in SettingsPages)
+        foreach (var entry in SettingsCategories)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new TextBlock { Text = entry.Title });
-            if (entry.Id == 11) row.Children.Add(updateDot);
+            if (entry.Pages.Contains(11)) row.Children.Add(updateDot);
             var item = new ListBoxItem { Content = row, Padding = new Thickness(10,8,4,8),
-                Margin = new Thickness(0,entry.Id is 7 or 10 or 4 ? 8 : 0,0,1) };
+                Margin = new Thickness(0,0,0,1) };
             System.Windows.Automation.AutomationProperties.SetName(item,entry.Title);
-            item.PreviewMouseLeftButtonDown += (_, _) => { if (item.IsSelected && query.Text.Length > 0) SelectPage(entry.Id); };
+            item.PreviewMouseLeftButtonDown += (_, _) => { if (item.IsSelected && query.Text.Length > 0) SelectPage(selectedPageId); };
             navigation.Items.Add(item);
         }
         query.TextChanged += (_, _) =>
@@ -64,7 +66,38 @@ internal sealed partial class SettingsWindow
         };
     }
 
-    private void RefreshUpdateDot() => updateDot.Visibility = island.HasAvailableRelease ? Visibility.Visible : Visibility.Collapsed;
+    private void RefreshUpdateDot() => updateDot.Visibility = updatePageDot.Visibility =
+        island.HasAvailableRelease ? Visibility.Visible : Visibility.Collapsed;
+
+    private void BuildCategoryPages()
+    {
+        if (updatePageDot.Parent is StackPanel updateRow) updateRow.Children.Remove(updatePageDot);
+        categoryPages.Children.Clear();
+        int[] ids = SettingsCategories[navigation.SelectedIndex].Pages;
+        categoryPages.Visibility = ids.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (ids.Length == 1) return;
+
+        foreach (int id in ids)
+        {
+            string title = SettingsPages.First(entry => entry.Id == id).Title;
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(new TextBlock { Text = title, FontWeight = id == selectedPageId ? FontWeights.SemiBold : FontWeights.Normal });
+            if (id == 11) row.Children.Add(updatePageDot);
+            var button = new Button { Content = row, Margin = new Thickness(0,0,6,6), Padding = new Thickness(9,5,9,5) };
+            System.Windows.Automation.AutomationProperties.SetName(button, title);
+            System.Windows.Automation.AutomationProperties.SetItemStatus(button, id == selectedPageId ? "Открыт" : "");
+            if (id == selectedPageId) button.SetResourceReference(BorderBrushProperty, "Accent");
+            button.Click += (_, _) =>
+            {
+                if (id == selectedPageId) return;
+                bool focused = button.IsKeyboardFocused;
+                SelectPage(id);
+                if (focused) categoryPages.Children.OfType<Button>().First(item =>
+                    System.Windows.Automation.AutomationProperties.GetName(item) == title).Focus();
+            };
+            categoryPages.Children.Add(button);
+        }
+    }
 
     private void ClearQuery()
     {
@@ -113,6 +146,7 @@ internal sealed partial class SettingsWindow
     {
         var terms = NormalizeQuery(query.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (terms.Length == 0) { BuildPage(); return; }
+        categoryPages.Visibility = Visibility.Collapsed;
         if (searchIndex.Count == 0)
         {
             foreach (var entry in SettingsPages)

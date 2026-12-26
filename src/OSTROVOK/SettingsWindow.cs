@@ -12,6 +12,7 @@ internal sealed partial class SettingsWindow : Window
     private readonly MainWindow island;
     private readonly AppSettings settings;
     private readonly ListBox navigation = new();
+    private readonly WrapPanel categoryPages = new() { Margin = new Thickness(32, 16, 24, 0) };
     private readonly ContentControl page = new();
     private readonly DispatcherTimer commit = new() { Interval = TimeSpan.FromMilliseconds(140) };
     private readonly DispatcherTimer clockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -33,7 +34,16 @@ internal sealed partial class SettingsWindow : Window
         (7, "Уведомления"), (3, "Буфер и перевод"), (9, "Файлы и загрузки"), (2, "Погода"),
         (10, "Steam и браузер"), (8, "Discord"), (4, "Приложение"), (11, "Обновления")
     ];
-    private int SelectedPageId => navigation.SelectedIndex >= 0 ? SettingsPages[navigation.SelectedIndex].Id : 0;
+    private static readonly (string Title, int[] Pages)[] SettingsCategories =
+    [
+        ("Остров", [0, 1, 6, 2]),
+        ("Музыка", [5, 10, 8]),
+        ("Уведомления", [7]),
+        ("Файлы и буфер", [9, 3]),
+        ("Приложение", [4, 11])
+    ];
+    private int selectedPageId;
+    private bool selectingCategory;
 
     public SettingsWindow(MainWindow island, AppSettings settings)
     {
@@ -61,11 +71,21 @@ internal sealed partial class SettingsWindow : Window
         var brand = new StackPanel { Margin = new Thickness(20, 24, 10, 24) };
         brand.Children.Add(new TextBlock { Text = "OSTROVOK", FontSize = 19, FontWeight = FontWeights.SemiBold });
         BuildSidebar(brand);
-        navigation.Margin = new Thickness(10, 0, 10, 0); navigation.SelectionChanged += (_, _) => BuildPage(); sidebar.Children.Add(navigation); root.Children.Add(sidebar);
+        navigation.Margin = new Thickness(10, 0, 10, 0);
+        navigation.SelectionChanged += (_, _) =>
+        {
+            if (!selectingCategory && navigation.SelectedIndex >= 0)
+                SelectPage(SettingsCategories[navigation.SelectedIndex].Pages[0]);
+        };
+        sidebar.Children.Add(navigation); root.Children.Add(sidebar);
         var scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(32, 24, 24, 24) };
         pageScroll = scroll;
         scroll.Resources[SystemParameters.VerticalScrollBarWidthKey] = 10d;
-        Grid.SetColumn(scroll, 1); root.Children.Add(scroll);
+        var details = new DockPanel();
+        DockPanel.SetDock(categoryPages, Dock.Top);
+        details.Children.Add(categoryPages);
+        details.Children.Add(scroll);
+        Grid.SetColumn(details, 1); root.Children.Add(details);
         windowFrame = new Border { BorderThickness = new Thickness(1), Child = root }; Content = windowFrame;
         captionBrush.Changed += (_, _) => ApplyNativeCaptionPalette();
         ApplyIslandPalette();
@@ -129,16 +149,21 @@ internal sealed partial class SettingsWindow : Window
     internal void SelectPage(int id)
     {
         ClearQuery();
-        int target = Array.FindIndex(SettingsPages, entry => entry.Id == id);
-        if (target < 0) target = 0;
-        if (navigation.SelectedIndex == target) BuildPage(); else navigation.SelectedIndex = target;
+        int category = Array.FindIndex(SettingsCategories, entry => entry.Pages.Contains(id));
+        if (category < 0) { id = 0; category = 0; }
+        selectedPageId = id;
+        selectingCategory = true;
+        try { navigation.SelectedIndex = category; }
+        finally { selectingCategory = false; }
+        BuildPage();
     }
     private void Changed() { if (!initialized) return; commit.Stop(); commit.Start(); UpdatePreview(); }
     private void UpdatePreview() { preview.Configure(settings.AnimationStyle, settings.Radius, settings.AnimationSpeed, settings.SpringStrength); }
     private void BuildPage()
     {
         ClearQuery();
-        var content = CreateSection(SelectedPageId);
+        BuildCategoryPages();
+        var content = CreateSection(selectedPageId);
         PolishedMotion.Swap(page, () => { page.Content = content; pageScroll?.ScrollToTop(); }, 320, 5);
     }
 
