@@ -126,7 +126,12 @@ public partial class MainWindow
         if (UpdateNoticeActive) { await InstallAppUpdateAsync(); return; }
         if (LocalSendPromptVisible) { OpenLocalSendPrompt(); return; }
         if (LiveActivityVisible) { OpenLiveActivities(); return; }
-        if (DeviceNoticeVisible && bluetoothNotice != null) { Open("ms-settings:bluetooth"); return; }
+        if (DeviceNoticeVisible && bluetoothNotice != null)
+        {
+            OpenPreferences(4);
+            preferences?.RevealSetting("Проверить заряд AirPods Pro");
+            return;
+        }
         if (!telegramNoticeActive && clipboardNoticeActive && copiedNoticeFiles.Length > 0) { AddPaths(copiedNoticeFiles); DismissClipboardNotice(this, EventArgs.Empty); return; }
         if (telegramNoticeActive) OpenTelegram(sender, e);
         else OpenClipboardNotice(sender, new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent });

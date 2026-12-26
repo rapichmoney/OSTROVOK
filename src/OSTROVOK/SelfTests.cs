@@ -35,6 +35,18 @@ internal static class SelfTests
                     endpointAttempts == 2);
             }
             await MusicRecognitionVerification.RunAsync(Check);
+            var airPodsFrame = new byte[27];
+            byte[] advertised = [0x07, 0x19, 0x01, 0x0E, 0x20, 0x55, 0xAA, 0xB8];
+            advertised.CopyTo(airPodsFrame, 0);
+            Check("AirPods Pro exposes separate levels for both earbuds and the case",
+                AirPodsBattery.Parse(airPodsFrame) == new AirPodsCharge(100, 100, 80));
+            airPodsFrame[6] = 0xF3;
+            Check("AirPods Pro omits an unavailable level",
+                AirPodsBattery.Parse(airPodsFrame) == new AirPodsCharge(null, 30, 80));
+            airPodsFrame[5] |= 0x20;
+            Check("AirPods Pro follows the advertising earbud when ordering left and right",
+                AirPodsBattery.Parse(airPodsFrame) == new AirPodsCharge(30, null, 80));
+            Check("AirPods Pro rejects truncated advertising data", AirPodsBattery.Parse(airPodsFrame.AsSpan(0, 8)) == null);
             await using (var bluetooth = new BluetoothDeviceMonitor())
             {
                 var enumerated = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -14,6 +14,12 @@ public partial class MainWindow
     private sealed record BluetoothNotice(string Title, string Detail);
     internal IReadOnlyList<BluetoothDeviceSnapshot> BluetoothDevices => bluetoothMonitor.Snapshot;
 
+    internal void ShowAirPodsCharge(AirPodsCharge charge)
+    {
+        QueueBluetoothNotice(new("Заряд AirPods Pro", charge.Summary));
+        ShowNextBluetoothNotice();
+    }
+
     private void StartBluetoothNotices()
     {
         bluetoothMonitor.DevicesChanged += OnBluetoothDevicesChanged;
