@@ -22,6 +22,18 @@ internal static class SelfTests
             await ActivityPipeVerification.RunAsync(Check);
             await LocalSendVerification.RunAsync(root, Check);
             await FileConversionVerification.RunAsync(root, Check);
+            int endpointAttempts = 0;
+            using (var testEndpointMonitor = new EndpointVolumeMonitor(() =>
+            {
+                if (++endpointAttempts == 1) throw new ArgumentException("Unavailable endpoint");
+                throw new System.Runtime.InteropServices.COMException("Endpoint removed");
+            }))
+            {
+                testEndpointMonitor.FollowDefault(_ => { });
+                testEndpointMonitor.FollowDefault(_ => { });
+                Check("volume monitoring survives invalid and disconnected endpoints and retries on refresh",
+                    endpointAttempts == 2);
+            }
             MusicRecognitionVerification.Run(root, Check);
             bool savedMotion=Motion.Reduced;
             Motion.Reduced=false;
