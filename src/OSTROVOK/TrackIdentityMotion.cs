@@ -2,10 +2,18 @@ namespace OSTROVOK;
 
 public partial class MainWindow
 {
+    private string identitySource = "";
     private string identityOwner="",identityNext="",identityPrevious="";
     private bool WaitingForTrackIdentity=>media.Available&&!media.ArtworkReady&&identityOwner.Length>0&&identityOwner!=media.TrackPageUrl;
     internal static int TrackSlideDirection(string next,string previous,string selected) =>
         selected.Length == 0 || next == previous ? 0 : selected == next ? -1 : selected == previous ? 1 : 0;
+    internal static int ConfirmedTrackDirection(string oldNext, string oldPrevious, string selected,
+        string oldTrack, string newNext, string newPrevious)
+    {
+        int direction = TrackSlideDirection(oldNext, oldPrevious, selected);
+        if (direction != 0) return direction;
+        return TrackSlideDirection(newNext, newPrevious, oldTrack) == -1 ? 1 : -1;
+    }
     private void PresentTrackIdentity(Action commit,bool changed,bool previouslyAvailable)
     {
         string owner=media.TrackPageUrl;
@@ -18,11 +26,15 @@ public partial class MainWindow
         }
         if(changed&&expanded&&previouslyAvailable)
         {
-            if(newTrack)
+            if (newTrack || MusicCarousel && identitySource == media.Source && changed && TrackTitle.Text != media.Title)
             {
                 var state = CurrentCarouselState;
-                int direction = state != null ? TrackSlideDirection(identityNext, identityPrevious, selected) : 0;
-                if(direction!=0&&MusicCarousel)
+                string oldTrack = identityOwner.StartsWith("https://music.yandex.ru/track/", StringComparison.Ordinal)
+                    ? identityOwner.Split('/').Last() : "";
+                int direction = state != null && oldTrack.Length > 0
+                    ? ConfirmedTrackDirection(identityNext, identityPrevious, selected, oldTrack, state.Next?.Id ?? "", state.Previous?.Id ?? "")
+                    : MusicCarousel && identitySource == media.Source ? -1 : 0;
+                if (direction != 0 && state != null && MusicCarousel)
                 {
                     var outgoingTrack = direction < 0 ? state?.Previous : state?.Next;
                     var previousArtwork = outgoingTrack?.Id == identityOwner.Split('/').Last() ? Artwork.Source : null;
@@ -48,6 +60,7 @@ public partial class MainWindow
         else commit();
         if (owner != identityOwner) identityNext = identityPrevious = "";
         identityOwner=owner;
+        identitySource=media.Source;
         CaptureTrackNeighbors();
     }
     private void CaptureTrackNeighbors()

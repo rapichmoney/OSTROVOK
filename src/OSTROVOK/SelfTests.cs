@@ -122,6 +122,13 @@ internal static class SelfTests
             bool rejectedVideoId = false;
             try { YouTubeBrowserBridge.ToggleExpression("invalid-video-id"); } catch (ArgumentException) { rejectedVideoId = true; }
             Check("YouTube playback command rejects invalid video identifiers", rejectedVideoId);
+            Check("Yandex desktop music keeps its music layout on incomplete session metadata",
+                !MediaService.VideoSource("ru.yandex.desktop.music", "", Windows.Media.MediaPlaybackType.Video) &&
+                MediaService.VideoSource("chrome.exe", "YouTube", Windows.Media.MediaPlaybackType.Video));
+            Check("queue transitions stay horizontal when neighbors are missing",
+                MainWindow.ConfirmedTrackDirection("", "", "2", "1", "", "1") == -1 &&
+                MainWindow.ConfirmedTrackDirection("", "", "1", "2", "2", "") == 1 &&
+                MainWindow.ConfirmedTrackDirection("", "", "3", "2", "1", "") == -1);
             var videoHold = new MediaSourceStability();
             Check("video holds through a missed browser sample", !videoHold.Accept("browser","",false,0,true) && !videoHold.Accept("browser","",false,3000,true));
             Check("video recovery resets loss timer", videoHold.Accept("browser","browser",false,3100,true) && !videoHold.Accept("browser","",false,5000,true));

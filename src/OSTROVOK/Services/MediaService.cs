@@ -40,8 +40,8 @@ public sealed partial class MediaService : IDisposable
     public string Album { get; private set; } = "";
     public bool IsVideo { get; private set; }
     public static bool VideoSource(string source, string artist, Windows.Media.MediaPlaybackType? type) =>
-        type == Windows.Media.MediaPlaybackType.Video || artist.Contains("YouTube", StringComparison.OrdinalIgnoreCase) || source.Contains("youtube", StringComparison.OrdinalIgnoreCase) ||
-        (type != Windows.Media.MediaPlaybackType.Music && new[] { "chrome", "msedge", "firefox", "browser" }.Any(x => source.Contains(x, StringComparison.OrdinalIgnoreCase)));
+        source != "ru.yandex.desktop.music" && (type == Windows.Media.MediaPlaybackType.Video || artist.Contains("YouTube", StringComparison.OrdinalIgnoreCase) || source.Contains("youtube", StringComparison.OrdinalIgnoreCase) ||
+        (type != Windows.Media.MediaPlaybackType.Music && new[] { "chrome", "msedge", "firefox", "browser" }.Any(x => source.Contains(x, StringComparison.OrdinalIgnoreCase))));
     public static int SessionPriority(bool playing, bool video) => playing ? video ? 2 : 3 : 0;
     private string? yandexSessionId;
     internal static bool GeneratedSource(string source) =>
@@ -235,6 +235,11 @@ public sealed partial class MediaService : IDisposable
             var selected=winner<0?null:candidates[winner];
             var next=selected?.Session;
             bool playingMusic=selected?.Rank.Priority==3;
+            if (Source == "ru.yandex.desktop.music" && lastNativeState is { Playing: true } && Environment.TickCount64 - nativeMetadataAt < 3200 &&
+                !playingMusic && !desktopGone)
+            {
+                DisconnectSession(); nativeAvailable = true; IsVideo = false; return;
+            }
             var browserVideo = nativeOnly || App.SelfTestMode || App.VerificationMode || playingMusic ||
                 (lastNativeState is {Playing:true} && Environment.TickCount64-nativeMetadataAt<3200)
                 ? null : await YouTubeBrowserBridge.Shared.ReadAsync();
@@ -279,11 +284,6 @@ public sealed partial class MediaService : IDisposable
                     clock.Sample(0, 0, false, 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
                     Updated?.Invoke(); return;
                 }
-            }
-            if (Source == "ru.yandex.desktop.music" && lastNativeState is { Playing: true } && Environment.TickCount64 - nativeUpdatedAt < 3200 &&
-                !playingMusic)
-            {
-                DisconnectSession(); nativeAvailable = true; IsVideo = false; return;
             }
             if (next == null)
             {
