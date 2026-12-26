@@ -14,7 +14,7 @@ public partial class MainWindow
     private readonly Dictionary<string, LiveActivity> liveActivityStore = new(StringComparer.Ordinal);
     private readonly ObservableCollection<LiveActivity> liveActivityRows = [];
     private LiveActivity? compactActivity;
-    private bool LiveActivityVisible => compactActivity != null && !expanded && !HasPrimaryCompactNotification;
+    private bool LiveActivityVisible => compactActivity != null && !expanded && !HasPrimaryCompactNotification && !LocalSendPromptVisible;
 
     private void CaptureBuiltInActivities()
     {

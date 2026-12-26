@@ -312,6 +312,19 @@
                 <StackPanel VerticalAlignment="Center" Margin="20"><Path Data="M 2,6 L 9,6 L 11,9 L 22,9 L 22,21 L 2,21 Z" Stroke="{StaticResource Muted}" StrokeThickness="1.5" Stretch="Uniform" Width="28" Height="24" HorizontalAlignment="Center" Margin="0,0,0,12"/><TextBlock Text="Перетащите сюда файлы" FontSize="14" HorizontalAlignment="Center"/></StackPanel>
               </Border>
               <StackPanel Grid.Row="2" x:Name="ShelfActions">
+                <StackPanel x:Name="LocalSendIncoming" Visibility="Collapsed" Margin="0,0,0,8">
+                  <TextBlock Text="Входящие файлы" FontWeight="SemiBold"/>
+                  <TextBlock x:Name="LocalSendIncomingInfo" TextWrapping="Wrap" MaxHeight="48" Style="{StaticResource MutedText}" Margin="0,4"/>
+                  <UniformGrid Columns="2">
+                    <Button Content="Отклонить" Tag="reject" Click="AnswerLocalSend" Margin="0,0,4,0"/>
+                    <Button Content="Принять" Tag="accept" Click="AnswerLocalSend" Margin="4,0,0,0"/>
+                  </UniformGrid>
+                </StackPanel>
+                <Button x:Name="LocalSendCancelButton" Visibility="Collapsed" Content="Отменить отправку" Click="CancelLocalSend"
+                  HorizontalAlignment="Left" Style="{StaticResource QuietButton}"/>
+                <Button x:Name="LocalSendShelfButton" Visibility="Collapsed" Content="Отправить на устройство"
+                  Click="SendShelfFile" AllowDrop="True" DragOver="LocalSendFilesOver" Drop="DropForLocalSend"
+                  HorizontalAlignment="Left" Padding="10,6" Margin="0,0,0,6"/>
                 <UniformGrid Columns="2" Margin="0,0,0,8">
                   <Button Content="Добавить файлы" Click="AddFiles" Margin="0,0,4,0"/>
                   <Button Content="Добавить ссылку" Click="AddShelfLink" Margin="4,0,0,0"/>

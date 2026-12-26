@@ -9,7 +9,7 @@ public partial class MainWindow
     private bool compactNoticeGeometryActive;
     private string compactNoticeSignature = "";
     private double compactNotificationWidth = 460;
-    private bool HasCompactNotification => HasPrimaryCompactNotification || LiveActivityVisible;
+    private bool HasCompactNotification => HasPrimaryCompactNotification || LocalSendPromptVisible || LiveActivityVisible;
     private bool HasPrimaryCompactNotification => materialOffer || UpdateNoticeActive || telegramNoticeActive || (clipboardNoticeActive && settings.ClipboardNotifications) || deviceNoticeActive;
     private double CompactPresentationWidth => trackVisualPending && !HasCompactNotification ? heldWindowWidth : HasCompactNotification ? Math.Max(StandbyCompactWidth, compactNotificationWidth * Math.Clamp(settings.CompactScale, 75, 150) / 100) : StandbyCompactWidth;
     private bool IsVpnDeviceNotice=>DeviceNoticeVisible&&deviceNoticeVpn;
@@ -34,9 +34,9 @@ public partial class MainWindow
         bool transition = compactVisualNotice != active;
         if (transition) { CaptureCompactTransition(active); compactVisualNotice = active; }
         Header.Visibility = !expanded && !collapseContentActive && !active ? Visibility.Visible : Visibility.Collapsed;
-        System.Windows.Controls.Grid.SetRow(CompactCard, expanded && (UpdateNoticeActive || DeviceNoticeVisible || OfferVisible) ? 1 : 0);
+        System.Windows.Controls.Grid.SetRow(CompactCard, expanded && (UpdateNoticeActive || DeviceNoticeVisible || OfferVisible || LocalSendPromptVisible) ? 1 : 0);
         CompactCard.MinHeight = 0;
-        bool cardVisible=!collapseContentActive&&active&&(!expanded||UpdateNoticeActive||DeviceNoticeVisible||OfferVisible);
+        bool cardVisible=!collapseContentActive&&active&&(!expanded||UpdateNoticeActive||DeviceNoticeVisible||OfferVisible||LocalSendPromptVisible);
         if(!expanded || !cardVisible && Grid.GetRow(CompactCard)==0)CompactCard.Visibility=cardVisible?Visibility.Visible:Visibility.Collapsed;
         CompactLeftHandle.Visibility = CompactRightHandle.Visibility = expanded || active ? Visibility.Collapsed : Visibility.Visible;
         UpdateLaterButton.Visibility = Visibility.Collapsed; CompactCardAction.IsEnabled = true;
@@ -49,6 +49,7 @@ public partial class MainWindow
         if (OfferVisible) RenderMaterialOffer();
         else if (UpdateNoticeActive) RenderUpdateNotice();
         else if (DeviceNoticeVisible) RenderDeviceNotice();
+        else if (LocalSendPromptVisible) RenderLocalSendPrompt();
         else if (LiveActivityVisible) RenderLiveActivity();
         else if (active)
         {
@@ -123,6 +124,7 @@ public partial class MainWindow
     private async void CompactCardActionClick(object sender, RoutedEventArgs e)
     {
         if (UpdateNoticeActive) { await InstallAppUpdateAsync(); return; }
+        if (LocalSendPromptVisible) { OpenLocalSendPrompt(); return; }
         if (LiveActivityVisible) { OpenLiveActivities(); return; }
         if (DeviceNoticeVisible && bluetoothNotice != null) { Open("ms-settings:bluetooth"); return; }
         if (!telegramNoticeActive && clipboardNoticeActive && copiedNoticeFiles.Length > 0) { AddPaths(copiedNoticeFiles); DismissClipboardNotice(this, EventArgs.Empty); return; }
@@ -138,6 +140,7 @@ public partial class MainWindow
             return;
         }
         if (UpdateNoticeActive) return;
+        if (LocalSendPromptVisible) { OpenLocalSendPrompt(); return; }
         if (LiveActivityVisible) { OpenLiveActivities(); return; }
         if(telegramNoticeActive)OpenTelegram(this,new RoutedEventArgs());
         else if(clipboardNoticeActive)OpenClipboardNotice(this,new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left){RoutedEvent=MouseLeftButtonDownEvent});

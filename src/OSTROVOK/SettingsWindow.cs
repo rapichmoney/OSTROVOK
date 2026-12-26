@@ -70,7 +70,7 @@ internal sealed partial class SettingsWindow : Window
         captionBrush.Changed += (_, _) => ApplyNativeCaptionPalette();
         ApplyIslandPalette();
         commit.Tick += (_, _) => { commit.Stop(); island.ApplyPreferences(); };
-        clockTimer.Tick += (_, _) => { RefreshBluetoothSettings(); RefreshUpdateDot(); preview.Refresh();if (discordStatus != null) discordStatus.Text = island.DiscordPresenceStatus; }; clockTimer.Start();
+        clockTimer.Tick += (_, _) => { RefreshBluetoothSettings(); RefreshLocalSendSettings(); RefreshUpdateDot(); preview.Refresh();if (discordStatus != null) discordStatus.Text = island.DiscordPresenceStatus; }; clockTimer.Start();
         island.WeatherCitiesUpdated += RefreshWeatherCities;
         StateChanged += (_, _) => island.RefreshSettingsLayer();
         Closed += (_, _) => { preview.Dispose();island.WeatherCitiesUpdated -= RefreshWeatherCities; commit.Stop(); clockTimer.Stop(); island.ApplyPreferences(); };
@@ -145,6 +145,7 @@ internal sealed partial class SettingsWindow : Window
     private StackPanel CreateSection(int pageId, bool indexing = false)
     {
         bluetoothSettingsStatus = null;
+        localSendSettingsStatus = null;
         weatherCitiesPanel = null;
         discordStatus = null;
         var content = new StackPanel();
@@ -284,6 +285,7 @@ internal sealed partial class SettingsWindow : Window
                 Hint(content, string.IsNullOrEmpty(settings.DownloadFolder) ? "Папка не выбрана" : settings.DownloadFolder);
                 Action(content, "Выбрать папку", () => { island.ChooseDownloads(); BuildPage(); });
                 BindDependents(content, downloadStart, false);
+                AddLocalSendSettings(content);
                 Section(content, "Файлы и данные OSTROVOK"); Action(content, "Открыть папку данных", island.ShowDataFolder);
                 break;
             case 8:

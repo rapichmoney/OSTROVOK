@@ -158,6 +158,7 @@ public partial class MainWindow : Window
         RefreshSystem(); RefreshVolume(); UpdateClock(); RefreshIdleContent(); timer.Start();
         InitializeDeviceNotices();
         ConfigureActivityServer();
+        ConfigureLocalSend();
         if(IsolatedMode&&Environment.GetCommandLineArgs().Contains("--preview-ui-patterns")){timer.Stop();lyricTimer.Stop();leaveTimer.Stop();Opacity=0;IsHitTestVisible=false;LoadWelcomeReviewPreferences();_ = RunCoreMotionPreviewAsync();return;}
         if (IsolatedMode && Environment.GetCommandLineArgs().Contains("--preview-welcome"))
         {
@@ -721,6 +722,7 @@ public partial class MainWindow : Window
         FinishClipLayoutMotion();
         offerTimeout.Stop();
         closing = true;browserOverlay?.Dispose();browserOverlay=null;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
+        ShutDownLocalSend();
         StopActivityServer();
         StopFullscreenOverlay();
         endpointVolumeMonitor.Dispose();

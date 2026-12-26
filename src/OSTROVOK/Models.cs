@@ -36,6 +36,9 @@ public sealed class AppSettings
     public bool AutoTranslateClipboard { get; set; } = true;
     public bool AutoPasteDoubleCopy { get; set; }
     public bool DownloadsEnabled { get; set; }
+    public bool LocalSendEnabled { get; set; }
+    public string LocalSendAddress { get; set; } = "";
+    public string LocalSendFolder { get; set; } = "";
     public string DownloadFolder { get; set; } = "";
     public bool HideInFullscreen { get; set; }
     public bool Topmost { get; set; } = true;
