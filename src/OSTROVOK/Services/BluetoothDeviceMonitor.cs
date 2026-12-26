@@ -16,13 +16,12 @@ namespace OSTROVOK.Services;
 /// </summary>
 internal sealed class BluetoothDeviceMonitor : IAsyncDisposable
 {
-    private const string ClassicProtocolId = "{e0cbf06c-cd8b-4647-bb8a-263b43f0f974}";
-    private const string LowEnergyProtocolId = "{bb7bb05e-5972-42b5-94fc-76eaa7084d49}";
     private const string ConnectedProperty = "System.Devices.Aep.IsConnected";
+    private const string AddressProperty = "System.Devices.Aep.DeviceAddress";
     private const string BatteryProperty = "System.Devices.BatteryLife";
     private static readonly Guid BatteryServiceId = new("0000180F-0000-1000-8000-00805F9B34FB");
     private static readonly Guid BatteryLevelCharacteristicId = new("00002A19-0000-1000-8000-00805F9B34FB");
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan BatteryRefreshInterval = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan BatteryExpiryInterval = TimeSpan.FromMinutes(15);
 
@@ -30,6 +29,7 @@ internal sealed class BluetoothDeviceMonitor : IAsyncDisposable
     private CancellationTokenSource? _stop;
     private Task? _pollTask;
     private BluetoothDeviceSnapshot[] _snapshot = Array.Empty<BluetoothDeviceSnapshot>();
+    private bool _hasSnapshot;
     private readonly Dictionary<string, BatteryCacheEntry> _batteryCache = new(StringComparer.OrdinalIgnoreCase);
 
     internal event EventHandler<IReadOnlyList<BluetoothDeviceSnapshot>>? DevicesChanged;
@@ -81,22 +81,26 @@ internal sealed class BluetoothDeviceMonitor : IAsyncDisposable
     private async Task PollAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(PollInterval);
+        bool queryFailed = false;
         do
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 await RefreshAsync(cancellationToken).ConfigureAwait(false);
+                queryFailed = false;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
-            catch
+            catch (Exception ex)
             {
                 // A missing radio, driver error, or denied device access must not
                 // take down the host application or turn a failed query into a disconnect.
                 MarkConnectionStateUnknown();
+                if (!queryFailed) App.Diagnostics?.Error(DiagnosticArea.Connections, ex);
+                queryFailed = true;
             }
         }
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false));
@@ -104,26 +108,20 @@ internal sealed class BluetoothDeviceMonitor : IAsyncDisposable
 
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        string[] requestedProperties = { ConnectedProperty, BatteryProperty };
-        var classicSelector = $"(System.Devices.Aep.ProtocolId:=\"{ClassicProtocolId}\") AND (System.Devices.Aep.IsPaired:=true)";
-        var lowEnergySelector = $"(System.Devices.Aep.ProtocolId:=\"{LowEnergyProtocolId}\") AND (System.Devices.Aep.IsPaired:=true)";
+        var endpoints = (await Task.WhenAll(
+            FindEndpointsAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
+                BluetoothDevice.GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus.Connected), false, cancellationToken),
+            FindEndpointsAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
+                BluetoothLEDevice.GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus.Connected), true, cancellationToken)
+        ).ConfigureAwait(false)).SelectMany(items => items).ToArray();
 
-        var endpoints = new List<(DeviceInformation Info, bool IsLowEnergy)>();
-        var classic = await DeviceInformation.FindAllAsync(classicSelector, requestedProperties, DeviceInformationKind.AssociationEndpoint);
-        cancellationToken.ThrowIfCancellationRequested();
-        endpoints.AddRange(classic.Select(info => (info, false)));
-
-        var lowEnergy = await DeviceInformation.FindAllAsync(lowEnergySelector, requestedProperties, DeviceInformationKind.AssociationEndpoint);
-        cancellationToken.ThrowIfCancellationRequested();
-        endpoints.AddRange(lowEnergy.Select(info => (info, true)));
-
-        var refreshed = new List<BluetoothDeviceSnapshot>(endpoints.Count);
+        var refreshed = new List<BluetoothDeviceSnapshot>(endpoints.Length);
         var now = DateTimeOffset.UtcNow;
         foreach (var endpoint in endpoints)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var info = endpoint.Info;
-            var connected = ReadBoolean(info.Properties, ConnectedProperty);
+            var connected = endpoint.Connected;
             var battery = ReadBatteryProperty(info.Properties);
             DateTimeOffset? batteryReadAt = null;
             if (battery.HasValue)
@@ -154,7 +152,7 @@ internal sealed class BluetoothDeviceMonitor : IAsyncDisposable
                 endpoint.IsLowEnergy,
                 battery,
                 batteryReadAt,
-                ReadString(info.Properties, "System.Devices.Aep.DeviceAddress")));
+                ReadString(info.Properties, AddressProperty)));
         }
 
         var next = refreshed
@@ -166,7 +164,8 @@ internal sealed class BluetoothDeviceMonitor : IAsyncDisposable
         EventHandler<IReadOnlyList<BluetoothDeviceSnapshot>>? handler = null;
         lock (_gate)
         {
-            var changed = !_snapshot.SequenceEqual(next, BluetoothSnapshotComparer.Instance);
+            var changed = !_hasSnapshot || !_snapshot.SequenceEqual(next, BluetoothSnapshotComparer.Instance);
+            _hasSnapshot = true;
             _snapshot = next;
             if (!changed)
                 return;
@@ -174,6 +173,20 @@ internal sealed class BluetoothDeviceMonitor : IAsyncDisposable
         }
 
         NotifyChanged(handler, next);
+    }
+
+    private static async Task<(DeviceInformation Info, bool IsLowEnergy, bool Connected)[]> FindEndpointsAsync(
+        string pairedSelector, string connectedSelector, bool lowEnergy, CancellationToken token)
+    {
+        string[] properties = [ConnectedProperty, BatteryProperty, AddressProperty];
+        var paired = await DeviceInformation.FindAllAsync(pairedSelector, properties, DeviceInformationKind.AssociationEndpoint).AsTask(token);
+        var active = await DeviceInformation.FindAllAsync(connectedSelector, properties, DeviceInformationKind.AssociationEndpoint).AsTask(token);
+        var activeIds = active.Where(info => info.Pairing.IsPaired && ReadBoolean(info.Properties, ConnectedProperty) != false)
+            .Select(info => info.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return paired.Concat(active).Where(info => info.Pairing.IsPaired)
+            .DistinctBy(info => info.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(info => (info, lowEnergy, activeIds.Contains(info.Id) || ReadBoolean(info.Properties, ConnectedProperty) == true))
+            .ToArray();
     }
 
     private void MarkConnectionStateUnknown()

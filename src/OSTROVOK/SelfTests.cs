@@ -35,6 +35,21 @@ internal static class SelfTests
                     endpointAttempts == 2);
             }
             await MusicRecognitionVerification.RunAsync(Check);
+            await using (var bluetooth = new BluetoothDeviceMonitor())
+            {
+                var enumerated = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                bluetooth.DevicesChanged += (_, _) => enumerated.TrySetResult(true);
+                await bluetooth.StartAsync();
+                try
+                {
+                    await enumerated.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                    Check("Windows accepts the Bluetooth Classic and LE device queries", true);
+                }
+                catch (TimeoutException)
+                {
+                    Check("Windows accepts the Bluetooth Classic and LE device queries", false, "No successful snapshot");
+                }
+            }
             bool savedMotion=Motion.Reduced;
             Motion.Reduced=false;
             Check("app transitions honor the app preference without a verification override",Motion.Enabled);
