@@ -173,7 +173,8 @@ internal sealed partial class SettingsWindow : Window
                 Section(content, "Положение и видимость");
                 Toggle(content, "Открепить от верхнего края", settings.Detached, x => settings.Detached = x);
                 Toggle(content, "Поверх других окон", settings.Topmost, x => settings.Topmost = x);
-                Toggle(content, "Скрывать в полноэкранных приложениях", settings.HideInFullscreen, x => settings.HideInFullscreen = x);
+                Toggle(content, "Поверх полноэкранных приложений", !settings.HideInFullscreen, x => settings.HideInFullscreen = !x);
+                Hint(content, "Для игр выберите в игре режим «Окно без рамки». Оверлей появляется на экране с островком.");
                 Hint(content, "Перетаскивайте за часы или пустое место верхней панели. Ctrl + Alt + Пробел скрывает и показывает остров. Escape сворачивает его.");
                 break;
             case 1:

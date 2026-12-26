@@ -20,7 +20,7 @@ public partial class MainWindow
     private void UpdateIdleGlow()
     {
         if (IsolatedMode || !IsLoaded || handle == IntPtr.Zero) return;
-        bool visible = !closing && !hiding && !draggingWindow && Opacity > .99 && IsVisible && !expanded && !shellMoving && settings.IdleGlow && !(preferences?.IsVisible == true && preferences.WindowState != WindowState.Minimized) && !(welcome?.IsVisible == true && welcome.WindowState != WindowState.Minimized);
+        bool visible = !hiddenByFullscreen && !closing && !hiding && !draggingWindow && Opacity > .99 && IsVisible && !expanded && !shellMoving && settings.IdleGlow && !(preferences?.IsVisible == true && preferences.WindowState != WindowState.Minimized) && !(welcome?.IsVisible == true && welcome.WindowState != WindowState.Minimized);
         if (!visible) { idleGlow?.Hide(); return; }
         idleGlow ??= new IdleGlowWindow { Owner = this };
         idleGlow.Follow(this);

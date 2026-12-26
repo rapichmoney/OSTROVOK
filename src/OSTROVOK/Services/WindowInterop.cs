@@ -53,16 +53,63 @@ internal static class WindowInterop
         }
         return new System.Windows.Rect(0,0,SystemParameters.PrimaryScreenWidth,SystemParameters.PrimaryScreenHeight);
     }
-    public static bool OtherAppFullscreen(IntPtr own)
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint process);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+    internal static IntPtr FullscreenTarget(IntPtr own)
     {
         var foreground = GetForegroundWindow();
-        if (foreground == IntPtr.Zero || foreground == own || !GetWindowRect(foreground, out var window)) return false;
+        if (foreground == IntPtr.Zero || foreground == own || IsIconic(foreground)) return IntPtr.Zero;
+        GetWindowThreadProcessId(foreground, out var process);
+        if (process == Environment.ProcessId || !CoversMonitor(own, foreground)) return IntPtr.Zero;
+        return foreground;
+    }
+
+    internal static bool CoversMonitor(IntPtr own, IntPtr candidate)
+    {
+        const uint nearest = 2;
+        var monitor = MonitorFromWindow(own, nearest);
+        if (monitor == IntPtr.Zero || MonitorFromWindow(candidate, nearest) != monitor ||
+            !GetWindowRect(candidate, out var bounds)) return false;
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        if (!GetMonitorInfo(MonitorFromWindow(foreground, 2), ref info)) return false;
-        // Exclude desktop shell windows.
-        var className = new System.Text.StringBuilder(256); GetClassName(foreground, className, className.Capacity);
-        if (className.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd") return false;
-        return window.Left <= info.Monitor.Left && window.Top <= info.Monitor.Top && window.Right >= info.Monitor.Right && window.Bottom >= info.Monitor.Bottom;
+        if (!GetMonitorInfo(monitor, ref info)) return false;
+        var screen = info.Monitor;
+        if (bounds.Left > screen.Left || bounds.Top > screen.Top ||
+            bounds.Right < screen.Right || bounds.Bottom < screen.Bottom) return false;
+        var name = new System.Text.StringBuilder(256);
+        if (GetClassName(candidate, name, name.Capacity) == 0) return false;
+        return name.ToString() is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd");
+    }
+
+    internal static bool IsAbove(IntPtr window, IntPtr other)
+    {
+        const uint previous = 3;
+        // Bound the walk in case a window is destroyed or reordered during enumeration.
+        for (int i = 0; i < 128; i++)
+        {
+            window = GetWindow(window, previous);
+            if (window == IntPtr.Zero) return true;
+            if (window == other) return false;
+        }
+        return true;
+    }
+
+    internal static void RaiseOverlay(IntPtr window, IntPtr target)
+    {
+        const uint noSize = 1, noMove = 2, noActivate = 0x10, noOwnerZOrder = 0x200;
+        if (target == IntPtr.Zero || IsAbove(window, target) || GetForegroundWindow() != target) return;
+        SetWindowPos(window, new IntPtr(-1), 0, 0, 0, 0, noSize | noMove | noActivate | noOwnerZOrder);
+    }
+
+    internal delegate void ForegroundEvent(IntPtr hook, uint eventId, IntPtr hwnd,
+        int objectId, int childId, uint threadId, uint eventTime);
+    [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint first, uint last, IntPtr module,
+        ForegroundEvent callback, uint process, uint thread, uint flags);
+    [DllImport("user32.dll")] internal static extern bool UnhookWinEvent(IntPtr hook);
+    internal static IntPtr WatchForeground(ForegroundEvent callback)
+    {
+        const uint foreground = 3, outOfContext = 0;
+        return SetWinEventHook(foreground, foreground, IntPtr.Zero, callback, 0, 0, outOfContext);
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int capacity);
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }

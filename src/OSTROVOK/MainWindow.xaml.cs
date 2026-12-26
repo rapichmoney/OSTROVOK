@@ -86,7 +86,7 @@ public partial class MainWindow : Window
         Shelf.ItemsSource = files; TaskList.ItemsSource = tasks; ClipboardList.ItemsSource = clipboard;
         DownloadList.ItemsSource = downloads.Items; ActivityList.ItemsSource = activity;
         Pin.IsChecked = settings.Pinned; StayOnTop.IsChecked = settings.Topmost;
-        HideFullscreen.IsChecked = settings.HideInFullscreen; WatchClipboard.IsChecked = settings.ClipboardEnabled;
+        ShowFullscreenOverlay.IsChecked = !settings.HideInFullscreen; WatchClipboard.IsChecked = settings.ClipboardEnabled;
         WatchDownloads.IsChecked = settings.DownloadsEnabled; DownloadFolderText.Text = string.IsNullOrEmpty(settings.DownloadFolder) ? "Папка не выбрана" : settings.DownloadFolder;
         Topmost = settings.Topmost;
         if (!IsolatedMode)
@@ -118,6 +118,7 @@ public partial class MainWindow : Window
         WindowInterop.HideFromAltTab(handle);
         source = HwndSource.FromHwnd(handle); source?.AddHook(WindowMessage);
         if (IsolatedMode) return;
+        StartFullscreenOverlay();
         PrepareGlass(false);
         hotkeyRegistered = WindowInterop.RegisterHotKey(handle, WindowInterop.HotkeyId, 0x4003, 0x20);
         if (!hotkeyRegistered) AddActivity("Горячая клавиша", "Ctrl + Alt + Пробел занята другим приложением. Остров можно открыть через трей.");
@@ -224,12 +225,13 @@ public partial class MainWindow : Window
         ticking = true;
         try
         {
+            RefreshFullscreenOverlay();
             if (DateTime.UtcNow >= nextUpdateCheck) _ = CheckAppUpdatesAsync();
             UpdateClock(); CheckReminders(); downloads.Tick();
             RefreshIdleContent();
             if (!IsolatedMode)
                 ObservePlayerConnection(media.Available && !media.IsVideo && !string.IsNullOrWhiteSpace(media.Title) ? media.Source : "", Environment.TickCount64);
-            if (pendingMaterialOffer && !IsolatedMode && !WindowInterop.OtherAppFullscreen(handle)) TryMaterialOffer();
+            if (pendingMaterialOffer && !IsolatedMode && !fullscreenTargetActive) TryMaterialOffer();
             UpdateDiscordPresence();
             if (!IsolatedMode) _ = RefreshYandexPlaybackAsync();
             if (tickCount % 60 == 0 && !IsolatedMode) _ = LoadWeatherAsync();
@@ -239,15 +241,6 @@ public partial class MainWindow : Window
                 _ = media.RefreshAsync();
                 if (tickCount % 10 == 0) _ = RefreshDeviceLabelAsync();
             }
-            var hideForFullscreen = !clipFullscreen && settings.HideInFullscreen && WindowInterop.OtherAppFullscreen(handle);
-            if(hiddenByFullscreen!=hideForFullscreen)
-            {
-                hiddenByFullscreen=hideForFullscreen;
-                if (settings.AdaptiveGlass) SyncGlass();
-                RefreshPlaybackWork();
-            }
-            Opacity = hideForFullscreen ? 0 : 1;
-            IsHitTestVisible = !hideForFullscreen;
         }
         catch (Exception ex) { App.Diagnostics?.Error(DiagnosticArea.UiTick, ex); Status.Text = "Обновление: " + ex.Message; }
         finally { ticking = false; }
@@ -296,7 +289,7 @@ public partial class MainWindow : Window
         Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
         MaxHeight = area.Height;
     }
-    public void Reveal() { collapseUntilPointerLeaves = false; bool wasHidden = !IsVisible || hiding; ++hideRevision; hiding = false; BeginAnimation(OpacityProperty, null); BeginAnimation(TopProperty, null); Motion.ClearContentMotion(Shell); ClearCollapseFrame(); Opacity = 1; Show(); IsHitTestVisible = true; SelectOpeningTab(); SetExpanded(true); if (wasHidden) AnimateRevealShell(); Activate(); }
+    public void Reveal() { collapseUntilPointerLeaves = false; bool wasHidden = !IsVisible || hiding; ++hideRevision; hiding = false; BeginAnimation(OpacityProperty, null); BeginAnimation(TopProperty, null); Motion.ClearContentMotion(Shell); ClearCollapseFrame(); Opacity = 1; Show(); IsHitTestVisible = true; SelectOpeningTab(); SetExpanded(true); if (wasHidden) AnimateRevealShell(); if (!fullscreenOverlayActive) Activate(); }
     private void SelectOpeningTab() { if (!expanded && (settings.OpeningTab == "Всегда первая вкладка" || settings.OpeningTab == "Плеер, если играет музыка" && media.Available)) Navigation.SelectedIndex = 0; }
     private void Expand(object sender, MouseEventArgs e) { if (suppressHover || collapseUntilPointerLeaves) return; leaveTimer.Stop(); if (!expanded && HasCompactNotification) { if (settings.HoldNoticesOnHover) PauseCompactNotificationTimers(); return; } if (!expanded && CompactEdgeAt(e.GetPosition(this).X)) return; if (!settings.ExpandOnClick && !draggingWindow) { SelectOpeningTab(); SetExpanded(true); } }
     private void Collapse(object sender, MouseEventArgs e) { collapseUntilPointerLeaves = false; if (suppressHover||draggingWindow) return; if (!expanded && HasCompactNotification) { if (settings.HoldNoticesOnHover) ResumeCompactNotificationTimers(); return; } leaveTimer.Start(); }
@@ -577,6 +570,12 @@ public partial class MainWindow : Window
     {
         if(message is 0x031E or 0x001A or 0x007E or 0x02E0 or 0x031A)
             Dispatcher.BeginInvoke(new Action(RefreshGlassSupport));
+        const int mouseActivate = 0x0021, keepFocus = 3;
+        if (message == mouseActivate && fullscreenOverlayActive && (!expanded || Navigation.SelectedIndex == 0))
+        {
+            handled = true;
+            return new IntPtr(keepFocus);
+        }
         if(message==0x0201)RememberIslandPress(hwnd,lParam);
         if (message == 0x0219 && wParam.ToInt64() is 7 or 0x8000 or 0x8004) UsbDevicesChanged();
         if (message is 0x007E or 0x02E0) Dispatcher.BeginInvoke(new Action(() => { if (closing || draggingWindow) return; StopShellMotion(true); ApplyShellAppearance(); AnimateExpansion(expanded); ClampToMonitor(); }));
@@ -667,8 +666,8 @@ public partial class MainWindow : Window
 
     private void SettingsChanged(object sender, RoutedEventArgs e)
     {
-        settings.Pinned = Pin.IsChecked == true; settings.Topmost = StayOnTop.IsChecked == true; settings.HideInFullscreen = HideFullscreen.IsChecked == true;
-        Topmost = settings.Topmost; SaveSettings();
+        settings.Pinned = Pin.IsChecked == true; settings.Topmost = StayOnTop.IsChecked == true; settings.HideInFullscreen = ShowFullscreenOverlay.IsChecked != true;
+        RefreshFullscreenOverlay(); SaveSettings();
     }
     private void AutostartChanged(object sender, RoutedEventArgs e)
     {
@@ -720,6 +719,7 @@ public partial class MainWindow : Window
         FinishClipLayoutMotion();
         offerTimeout.Stop();
         closing = true;browserOverlay?.Dispose();browserOverlay=null;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
+        StopFullscreenOverlay();
         StopDeviceNotices();
         StopShellMotion(true);
         StopLyrics();

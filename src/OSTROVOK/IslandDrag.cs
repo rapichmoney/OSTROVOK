@@ -66,7 +66,7 @@ public partial class MainWindow
         if(movePausedTimers)PauseCompactNotificationTimers();
         moveCursor=Cursor;moveCache=Shell.CacheMode;e.Handled=true;
         idleGlow?.Hide();surfaceAudio.SetActive(false);StopCompactTextTransition();
-        ActivateDragWindow(handle);
+        if (!fullscreenOverlayActive) ActivateDragWindow(handle);
         PreviewMouseMove+=StartNativeIslandMove;PreviewMouseLeftButtonUp+=ReleaseIslandMove;LostMouseCapture+=LostIslandMove;
         if(!Mouse.Capture(this,CaptureMode.SubTree))FinishIslandMove(true);
     }

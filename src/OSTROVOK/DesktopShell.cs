@@ -299,11 +299,11 @@ public partial class MainWindow
         ConfigureBrowserOverlay();
         if (!settings.AutoTranslateClipboard || !settings.ClipboardEnabled) { StopClipboardTranslation(); translationGate.Reset(); }
         settings.CompactScale = Math.Clamp(settings.CompactScale, 75, 150); settings.ExpandedScale = Math.Clamp(settings.ExpandedScale, 80, 150); settings.Radius = Math.Clamp(settings.Radius, 0, 40);
-        Pin.IsChecked = settings.Pinned; StayOnTop.IsChecked = settings.Topmost; HideFullscreen.IsChecked = settings.HideInFullscreen;
+        Pin.IsChecked = settings.Pinned; StayOnTop.IsChecked = settings.Topmost; ShowFullscreenOverlay.IsChecked = !settings.HideInFullscreen;
         LessMotion.IsChecked = settings.ReducedMotion; Motion.Reduced = settings.ReducedMotion;
         WeatherScene.RefreshMotion();
         ApplyTabVisibility();
-        Topmost = settings.Topmost; if (preferences != null) preferences.Topmost = Topmost; ApplyShellAppearance(); RefreshIdleContent();
+        RefreshFullscreenOverlay(); if (preferences != null) preferences.Topmost = Topmost; ApplyShellAppearance(); RefreshIdleContent();
         foreach (var fill in lyricFills) fill.ReadAlong = settings.ReadAlong;
         RefreshTrackLyrics();
         StopShellMotion(); AnimateExpansion(expanded); SaveSettings();
