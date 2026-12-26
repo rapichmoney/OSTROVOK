@@ -106,6 +106,7 @@ public partial class MainWindow : Window
         BuildMonth(); BuildToolbar();
         InitializeLyrics();
         InitializeClipboardNotices();
+        InitializeFileConversion();
         InitializeTelegramNotices();
         InitializeNotificationInbox();
         if (settings.LastTab is >= 0 and <= 11 && settings.LastTab != 9) Navigation.SelectedIndex = settings.LastTab;
@@ -723,6 +724,7 @@ public partial class MainWindow : Window
         offerTimeout.Stop();
         closing = true;browserOverlay?.Dispose();browserOverlay=null;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
         ShutDownLocalSend();
+        conversionCancellation?.Cancel();
         StopActivityServer();
         StopFullscreenOverlay();
         endpointVolumeMonitor.Dispose();

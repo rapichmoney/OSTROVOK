@@ -325,6 +325,7 @@
                 <Button x:Name="LocalSendShelfButton" Visibility="Collapsed" Content="Отправить на устройство"
                   Click="SendShelfFile" AllowDrop="True" DragOver="LocalSendFilesOver" Drop="DropForLocalSend"
                   HorizontalAlignment="Left" Padding="10,6" Margin="0,0,0,6"/>
+                <Button x:Name="ShelfConversionCancel" Visibility="Collapsed" Content="Отменить конвертацию" Click="CancelShelfConversion" Style="{StaticResource QuietButton}" HorizontalAlignment="Left"/>
                 <UniformGrid Columns="2" Margin="0,0,0,8">
                   <Button Content="Добавить файлы" Click="AddFiles" Margin="0,0,4,0"/>
                   <Button Content="Добавить ссылку" Click="AddShelfLink" Margin="4,0,0,0"/>

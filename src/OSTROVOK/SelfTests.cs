@@ -21,6 +21,7 @@ internal static class SelfTests
             await BrowserOverlayTests.RunAsync(Check);
             await ActivityPipeVerification.RunAsync(Check);
             await LocalSendVerification.RunAsync(root, Check);
+            await FileConversionVerification.RunAsync(root, Check);
             bool savedMotion=Motion.Reduced;
             Motion.Reduced=false;
             Check("app transitions honor the app preference without a verification override",Motion.Enabled);
