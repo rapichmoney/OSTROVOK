@@ -244,9 +244,9 @@ public partial class MainWindow
                 media.UpdateNativePlayback(new YandexLyricsBridge.PlaybackState(0, .5, "rapid-" + i, false, false, true, true, "Быстрая смена " + i, "Тест", 30, true));
                 UpdateMedia(); await Task.Delay(8);
             }
-            var offset = PolishedMotion.TrackSlideOffset(TrackIdentity);
+            var transitionOffset = PolishedMotion.TrackSlideOffset(TrackIdentity);
             Check("same-player track changes slide horizontally without queue metadata",
-                offset is Point shift && Math.Abs(shift.Y) < .1);
+                transitionOffset is Point shift && Math.Abs(shift.Y) < .1);
             var settle = System.Diagnostics.Stopwatch.StartNew();
             while (PolishedMotion.SnapshotCount(TrackIdentity) > 0 && settle.ElapsedMilliseconds < 1500)
                 await Task.Delay(25);
