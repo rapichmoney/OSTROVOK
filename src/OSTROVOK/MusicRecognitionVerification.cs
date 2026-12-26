@@ -18,13 +18,18 @@ internal static class MusicRecognitionVerification
         var match = MusicRecognition.Parse("""{"status":"success","result":{"artist":"A & B","title":"Test #1"}}""");
         check("recognition handles match and missing result", match == new IdentifiedSong("A & B", "Test #1")
             && MusicRecognition.Parse("""{"status":"success","result":null}""") == null, "");
+        var withCover = MusicRecognition.Parse("""{"status":"success","result":{"artist":"A & B","title":"Test #1","apple_music":{"artwork":{"url":"https://is1-ssl.mzstatic.com/image/thumb/Music/a/{w}x{h}bb.jpg"}}}}""");
+        check("recognition uses thumbnails from the artwork host only", withCover?.Artwork ==
+            "https://is1-ssl.mzstatic.com/image/thumb/Music/a/96x96bb.jpg" &&
+            MusicRecognition.ArtworkAddress("https://is1-ssl.mzstatic.com.example.org/image/thumb/test.jpg") == null &&
+            MusicRecognition.ArtworkAddress("file:///C:/test.jpg") == null, "");
         check("recognition search escapes titles", match!.Search(false).EndsWith("A%20%26%20B%20Test%20%231") &&
             match.Search(true).StartsWith("https://open.spotify.com/search/"), "");
         service.Remember(match);
         service.Remember(new("C", "Second"));
-        service.Remember(match);
+        service.Remember(withCover!);
         check("recognition history moves repeats to front and clears", service.History().Length == 2 &&
-            service.History()[0] == match && service.Clear() && service.History().Length == 0, "");
+            service.History()[0] == withCover && service.Clear() && service.History().Length == 0, "");
         short[] mono = new short[2];
         int frames = MusicRecognition.Downmix(new WaveFormat(48000, 16, 2), [2,0,4,0,0,0,0,0,5,0,5,0], mono);
         check("recognition caps stereo frames and averages both channels", frames == 2 && mono[0] == 3 && mono[1] == 0, "");

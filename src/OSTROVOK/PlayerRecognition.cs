@@ -69,19 +69,56 @@ public partial class MainWindow
             Add("История распознавания");
             foreach (var song in history)
             {
-                var item = new MenuItem { Header = new TextBlock { Text = song.Title + " · " + song.Artist,
-                    MaxWidth = 245, TextTrimming = TextTrimming.CharacterEllipsis }, ToolTip = song.Title + " · " + song.Artist };
-                foreach (bool spotify in new[] { false, true })
-                {
-                    var search = new MenuItem { Header = spotify ? "Искать в Spotify" : "Искать в Яндекс Музыке" };
-                    search.Click += (_, _) => Open(song.Search(spotify));
-                    item.Items.Add(search);
-                }
-                menu.Items.Add(item);
+                menu.Items.Add(SongMenuItem(song));
             }
-            Add("Очистить историю", () => { if (!Recognition.Clear()) AddActivity("История", "Не удалось очистить историю."); });
+            Add("Очистить историю", () => { songArt.Clear(); if (!Recognition.Clear()) AddActivity("История", "Не удалось очистить историю."); });
         }
         menu.IsOpen = true;
+    }
+
+    private MenuItem SongMenuItem(IdentifiedSong song)
+    {
+        var item = new MenuItem { Header = new TextBlock { Text = song.Title + " · " + song.Artist,
+            MaxWidth = 245, TextTrimming = TextTrimming.CharacterEllipsis }, ToolTip = song.Title + " · " + song.Artist };
+        item.Loaded += (_, _) => ShowSongArtwork(item, song);
+        foreach (bool spotify in new[] { false, true })
+        {
+            var search = new MenuItem { Header = spotify ? "Искать в Spotify" : "Искать в Яндекс Музыке" };
+            search.Click += (_, _) => Open(song.Search(spotify));
+            item.Items.Add(search);
+        }
+        return item;
+    }
+
+    private readonly Dictionary<Uri, System.Windows.Media.Imaging.BitmapImage> songArt = new();
+
+    private async void ShowSongArtwork(MenuItem item, IdentifiedSong song)
+    {
+        if (MusicRecognition.ArtworkAddress(song.Artwork) is not Uri uri || item.Icon != null) return;
+        try
+        {
+            if (!songArt.TryGetValue(uri, out var bitmap))
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+                using var stream = new MemoryStream(await MusicRecognition.FetchArtworkAsync(uri, timeout.Token));
+                if (!item.IsLoaded || closing) return;
+                bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bitmap.DecodePixelWidth = 72;
+                bitmap.StreamSource = stream;
+                bitmap.EndInit();
+                bitmap.Freeze();
+                if (songArt.Count >= 20) songArt.Clear();
+                songArt[uri] = bitmap;
+            }
+            item.Icon = new Image { Width = 24, Height = 24, Source = bitmap, Stretch = System.Windows.Media.Stretch.UniformToFill };
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or System.Net.Http.HttpRequestException
+            or NotSupportedException or InvalidOperationException or ArgumentException or InvalidDataException or FormatException)
+        {
+            // Search and history work even when the image host is unavailable.
+        }
     }
 
     private async void RecognizeOnce()
@@ -98,21 +135,33 @@ public partial class MainWindow
         var cancel = new MenuItem { Header = "Слушаем звук Windows · отменить" };
         cancel.Click += (_, _) => CancelRecognition();
         menu.Items.Add(cancel);
+        IdentifiedSong? found = null;
         string message;
         try
         {
+            menu.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(request, recognitionCancellation)) request.Cancel();
+            };
             await Dispatcher.InvokeAsync(() =>
             {
                 if (!closing && !token.IsCancellationRequested) menu.IsOpen = true;
             }, System.Windows.Threading.DispatcherPriority.Background);
+            if (!menu.IsOpen) request.Cancel();
             byte[] wav = await Task.Run(() => MusicRecognition.Capture(token), token);
-            token.ThrowIfCancellationRequested();
-            cancel.Header = "Запрашиваем AudD · отменить";
-            var result = await MusicRecognition.IdentifyAsync(key, wav, token);
+            IdentifiedSong? result;
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                cancel.Header = "Запрашиваем AudD · отменить";
+                result = await MusicRecognition.IdentifyAsync(key, wav, token);
+            }
+            finally { Array.Clear(wav); }
             token.ThrowIfCancellationRequested();
             if (result == null) message = "Песня не найдена. Попробуйте другой фрагмент.";
             else
             {
+                found = result;
                 message = result.Title + " · " + result.Artist;
                 if (!Recognition.Remember(result)) message += " · Не удалось сохранить в истории";
             }
@@ -123,10 +172,16 @@ public partial class MainWindow
         catch (Exception) { message = "Не удалось распознать песню. Проверьте устройство вывода."; }
         finally
         {
-            menu.IsOpen = false;
             recognitionCancellation = null;
             RecognizeSong.ToolTip = "Распознать песню";
         }
-        if (!closing) AddActivity("Распознавание музыки", message, true);
+        if (closing) return;
+        AddActivity("Распознавание музыки", message, found == null || !menu.IsOpen);
+        if (found != null && menu.IsOpen && RecognizeSong.IsVisible)
+        {
+            menu.Items.Clear();
+            menu.Items.Add(SongMenuItem(found));
+        }
+        else menu.IsOpen = false;
     }
 }

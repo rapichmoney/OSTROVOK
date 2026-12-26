@@ -9,7 +9,7 @@ using NAudio.Wave;
 
 namespace OSTROVOK.Services;
 
-internal sealed record IdentifiedSong(string Artist, string Title)
+internal sealed record IdentifiedSong(string Artist, string Title, string? Artwork = null)
 {
     internal string Search(bool spotify) => (spotify ? "https://open.spotify.com/search/" :
         "https://music.yandex.ru/search?text=") + Uri.EscapeDataString(Artist + " " + Title);
@@ -55,7 +55,7 @@ internal sealed class MusicRecognition(LocalStore store)
         .Where(x => !string.IsNullOrWhiteSpace(x?.Title) && !string.IsNullOrWhiteSpace(x.Artist)).Take(20).ToArray();
 
     internal bool Remember(IdentifiedSong song) =>
-        store.Save(HistoryFile, History().Prepend(song).Distinct().Take(20).ToArray());
+        store.Save(HistoryFile, History().Prepend(song).DistinctBy(x => (x.Artist, x.Title)).Take(20).ToArray());
 
     internal bool Clear() => store.Save(HistoryFile, Array.Empty<IdentifiedSong>());
 
@@ -63,6 +63,7 @@ internal sealed class MusicRecognition(LocalStore store)
     {
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(key), "api_token");
+        form.Add(new StringContent("apple_music"), "return");
         var clip = new ByteArrayContent(wav);
         clip.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
         form.Add(clip, "file", "sample.wav");
@@ -83,7 +84,32 @@ internal sealed class MusicRecognition(LocalStore store)
         string? artist = result.GetProperty("artist").GetString()?.Trim();
         if (string.IsNullOrEmpty(title) || string.IsNullOrEmpty(artist) || title.Length > 512 || artist.Length > 512)
             throw new InvalidDataException("AudD вернул неполные данные о треке.");
-        return new(artist, title);
+        string? artwork = null;
+        if (result.TryGetProperty("apple_music", out var apple) && apple.ValueKind == JsonValueKind.Object &&
+            apple.TryGetProperty("artwork", out var image) && image.ValueKind == JsonValueKind.Object &&
+            image.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String)
+            artwork = ArtworkAddress(url.GetString())?.AbsoluteUri;
+        return new(artist, title, artwork);
+    }
+
+    internal static Uri? ArtworkAddress(string? template)
+    {
+        if (string.IsNullOrEmpty(template) || template.Length > 2048) return null;
+        string address = template.Replace("{w}", "96").Replace("{h}", "96");
+        return Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
+            uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
+            uri.IdnHost.EndsWith(".mzstatic.com", StringComparison.OrdinalIgnoreCase) &&
+            uri.AbsolutePath.StartsWith("/image/thumb/", StringComparison.Ordinal) ? uri : null;
+    }
+
+    internal static async Task<byte[]> FetchArtworkAsync(Uri address, CancellationToken token)
+    {
+        if (ArtworkAddress(address.AbsoluteUri) == null) throw new InvalidDataException();
+        using var response = await client.GetAsync(address, token);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentType?.MediaType is not ("image/jpeg" or "image/png"))
+            throw new InvalidDataException();
+        return await response.Content.ReadAsByteArrayAsync(token);
     }
 
     internal static byte[] Capture(CancellationToken token)
