@@ -10,3 +10,4 @@ inspection/
 *.log
 .env
 .env.*
+**/*_wpftmp.csproj
