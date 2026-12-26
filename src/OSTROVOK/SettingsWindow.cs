@@ -221,7 +221,6 @@ internal sealed partial class SettingsWindow : Window
                 connect.Click += async (_, _) => { connect.IsEnabled = false; try { connectStatus.Text = await island.ConnectYandexAsync(); } catch (Exception) { connectStatus.Text = "Не удалось подключиться. Откройте окно плеера и повторите."; } finally { connect.IsEnabled = true; } };
                 content.Children.Add(connect); content.Children.Add(connectStatus);
                 Action(content, island.YouTubeConnectionAction, async () => { await island.ToggleYouTubeConnectionAsync(); BuildPage(); });
-                AddRecognitionSettings(content);
                 Section(content, "Текст песни");
                 Toggle(content, "Автоматически искать текст", settings.LyricsEnabled, x => settings.LyricsEnabled = x);
                 Toggle(content, "Использовать текст из Яндекс Музыки", settings.YandexLyricsEnabled, x => settings.YandexLyricsEnabled = x);

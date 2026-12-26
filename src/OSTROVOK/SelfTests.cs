@@ -34,7 +34,7 @@ internal static class SelfTests
                 Check("volume monitoring survives invalid and disconnected endpoints and retries on refresh",
                     endpointAttempts == 2);
             }
-            MusicRecognitionVerification.Run(root, Check);
+            await MusicRecognitionVerification.RunAsync(Check);
             bool savedMotion=Motion.Reduced;
             Motion.Reduced=false;
             Check("app transitions honor the app preference without a verification override",Motion.Enabled);

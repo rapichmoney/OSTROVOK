@@ -4,46 +4,58 @@ using OSTROVOK.Services;
 
 namespace OSTROVOK;
 
-internal sealed partial class SettingsWindow
-{
-    private void AddRecognitionSettings(StackPanel content)
-    {
-        Section(content, "Распознавание песен");
-        Hint(content, "Кнопка со звуковой волной в плеере открывает распознавание. По команде «Распознать песню» AudD получит до 8 секунд общего звука Windows, включая звонки и уведомления. Приложение не записывает микрофон.");
-        Hint(content, "Проверьте остаток запросов в кабинете AudD. Стоимость зависит от тарифа.");
-        Action(content, "Открыть кабинет AudD", island.OpenRecognitionProvider);
-        var key = new PasswordBox { MaxLength = 256, Padding = new Thickness(6), Margin = new Thickness(0,8,0,0) };
-        System.Windows.Automation.AutomationProperties.SetName(key, "Ключ AudD");
-        Hint(content, "Ключ AudD");
-        content.Children.Add(key);
-        var status = new TextBlock { Text = island.Recognition.Configured ? "Ключ сохранён для текущего пользователя Windows." : "Введите ключ из кабинета AudD.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,6,0,0) };
-        content.Children.Add(status);
-        Action(content, "Сохранить ключ", () =>
-        {
-            string value = key.Password.Trim();
-            if (value.Length == 0) { status.Text = "Введите ключ AudD."; return; }
-            status.Text = island.Recognition.SetKey(value) ? "Ключ сохранён." : "Не удалось сохранить ключ.";
-            key.Clear();
-        });
-        Action(content, "Удалить ключ", () =>
-        {
-            island.CancelRecognition();
-            key.Clear();
-            status.Text = island.Recognition.SetKey("") ? "Ключ удалён." : "Не удалось удалить ключ.";
-        });
-    }
-}
-
 public partial class MainWindow
 {
-    internal MusicRecognition Recognition => new(store);
-    internal void OpenRecognitionProvider() => Open("https://dashboard.audd.io/");
+    private const string RecognitionTip = "Распознать песню · правый клик открывает историю";
+    private readonly MusicRecognition recognition = new();
+    private bool recognitionConsent;
     private CancellationTokenSource? recognitionCancellation;
-    internal void CancelRecognition() => recognitionCancellation?.Cancel();
 
     private void OpenRecognition(object sender, RoutedEventArgs e)
     {
-        if (demonstration || closing) return;
+        if (IsolatedMode || closing) return;
+        if (recognitionCancellation != null) { recognitionCancellation.Cancel(); return; }
+        if (CurrentRecognitionTrack() is { } current)
+        {
+            var result = new ContextMenu { PlacementTarget = RecognizeSong };
+            TrackIslandMenu(result);
+            result.Items.Add(new MenuItem { Header = "Из плеера", IsEnabled = false });
+            result.Items.Add(SongMenuItem(current));
+            var search = new MenuItem { Header = "Распознать по звуку" };
+            search.Click += (_, _) => PromptRecognition();
+            result.Items.Add(search);
+            result.IsOpen = true;
+            return;
+        }
+        PromptRecognition();
+    }
+
+    private IdentifiedSong? CurrentRecognitionTrack() =>
+        media.Available && media.Playing && !media.IsVideo && !string.IsNullOrWhiteSpace(media.Title) &&
+        !string.IsNullOrWhiteSpace(media.Artist) ? new IdentifiedSong(media.Artist, media.Title) : null;
+
+    private void PromptRecognition()
+    {
+        if (recognitionConsent) { RecognizeOnce(); return; }
+
+        var prompt = new ContextMenu { PlacementTarget = RecognizeSong, MaxWidth = 340 };
+        TrackIslandMenu(prompt);
+        prompt.Items.Add(new MenuItem { IsEnabled = false, Header = new TextBlock
+        {
+            Text = "Song Finder получит до 8 секунд общего звука Windows. В запись могут попасть звонки и уведомления. Микрофон островок не использует.",
+            MaxWidth = 265, TextWrapping = TextWrapping.Wrap
+        }});
+        var start = new MenuItem { Header = "Разрешить до выхода и распознать" };
+        start.Click += (_, _) => { recognitionConsent = true; RecognizeOnce(); };
+        prompt.Items.Add(start);
+        prompt.Items.Add(new MenuItem { Header = "Отмена" });
+        prompt.IsOpen = true;
+    }
+
+    private void ShowRecognitionHistory(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (IsolatedMode || closing) return;
+        e.Handled = true;
         var menu = new ContextMenu { PlacementTarget = RecognizeSong, MaxWidth = 350 };
         TrackIslandMenu(menu);
         void Add(string caption, Action? action = null)
@@ -53,26 +65,13 @@ public partial class MainWindow
             menu.Items.Add(item);
         }
 
-        if (recognitionCancellation != null)
-            Add("Отменить распознавание", CancelRecognition);
-        else if (Recognition.Configured)
-        {
-            Add("Распознать песню", RecognizeOnce);
-            Add("AudD получит до 8 секунд звука всех приложений.");
-        }
-        else Add("Настроить распознавание в «Музыке и тексте»", () => OpenPreferences(5));
-
-        var history = Recognition.History();
+        var history = recognition.History();
+        Add(history.Length == 0 ? "За этот сеанс пока нет результатов" : "Распознано за этот сеанс");
+        foreach (var song in history) menu.Items.Add(SongMenuItem(song));
         if (history.Length > 0)
-        {
-            menu.Items.Add(new Separator());
-            Add("История распознавания");
-            foreach (var song in history)
-            {
-                menu.Items.Add(SongMenuItem(song));
-            }
-            Add("Очистить историю", () => { songArt.Clear(); if (!Recognition.Clear()) AddActivity("История", "Не удалось очистить историю."); });
-        }
+            Add("Очистить историю", () => { songArt.Clear(); recognition.Clear(); });
+        if (recognitionConsent)
+            Add("Отозвать разрешение", () => { recognitionConsent = false; recognitionCancellation?.Cancel(); });
         menu.IsOpen = true;
     }
 
@@ -123,9 +122,8 @@ public partial class MainWindow
 
     private async void RecognizeOnce()
     {
-        if (recognitionCancellation != null || closing || demonstration) return;
-        string key = Recognition.GetKey();
-        if (key.Length == 0) { OpenPreferences(5); return; }
+        if (recognitionCancellation != null || closing || IsolatedMode || !recognitionConsent) return;
+        var current = CurrentRecognitionTrack();
         using var request = new CancellationTokenSource();
         recognitionCancellation = request;
         var token = request.Token;
@@ -133,7 +131,7 @@ public partial class MainWindow
         var menu = new ContextMenu { PlacementTarget = RecognizeSong };
         TrackIslandMenu(menu);
         var cancel = new MenuItem { Header = "Слушаем звук Windows · отменить" };
-        cancel.Click += (_, _) => CancelRecognition();
+        cancel.Click += (_, _) => request.Cancel();
         menu.Items.Add(cancel);
         IdentifiedSong? found = null;
         string message;
@@ -153,8 +151,8 @@ public partial class MainWindow
             try
             {
                 token.ThrowIfCancellationRequested();
-                cancel.Header = "Запрашиваем AudD · отменить";
-                result = await MusicRecognition.IdentifyAsync(key, wav, token);
+                cancel.Header = "Запрашиваем Song Finder · отменить";
+                result = await MusicRecognition.IdentifyAsync(wav, token);
             }
             finally { Array.Clear(wav); }
             token.ThrowIfCancellationRequested();
@@ -163,25 +161,36 @@ public partial class MainWindow
             {
                 found = result;
                 message = result.Title + " · " + result.Artist;
-                if (!Recognition.Remember(result)) message += " · Не удалось сохранить в истории";
+                recognition.Remember(result);
             }
         }
-        catch (OperationCanceledException) { message = token.IsCancellationRequested ? "Распознавание отменено" : "AudD не ответил вовремя"; }
+        catch (OperationCanceledException) { message = token.IsCancellationRequested ? "Распознавание отменено" : "Song Finder не ответил вовремя"; }
         catch (InvalidDataException ex) { message = ex.Message; }
-        catch (System.Net.Http.HttpRequestException) { message = "Не удалось связаться с AudD. Проверьте сеть и ключ."; }
+        catch (System.Net.Http.HttpRequestException) { message = "Song Finder недоступен. Повторите позже."; }
+        catch (System.Text.Json.JsonException) { message = "Не удалось прочитать ответ Song Finder."; }
         catch (Exception) { message = "Не удалось распознать песню. Проверьте устройство вывода."; }
         finally
         {
             recognitionCancellation = null;
-            RecognizeSong.ToolTip = "Распознать песню";
+            RecognizeSong.ToolTip = RecognitionTip;
         }
         if (closing) return;
-        AddActivity("Распознавание музыки", message, found == null || !menu.IsOpen);
-        if (found != null && menu.IsOpen && RecognizeSong.IsVisible)
+        if (token.IsCancellationRequested) { menu.IsOpen = false; return; }
+        bool fallback = found == null && current != null && media.Playing && media.Available &&
+            !media.IsVideo && media.Artist == current.Artist && media.Title == current.Title;
+        AddActivity("Распознавание музыки", message, !menu.IsOpen);
+        if (!menu.IsOpen || !RecognizeSong.IsVisible) { menu.IsOpen = false; return; }
+        menu.Items.Clear();
+        if (found != null) menu.Items.Add(SongMenuItem(found));
+        else
         {
-            menu.Items.Clear();
-            menu.Items.Add(SongMenuItem(found));
+            menu.Items.Add(new MenuItem { IsEnabled = false, Header = new TextBlock { Text = message,
+                TextWrapping = TextWrapping.Wrap, MaxWidth = 245 } });
+            if (fallback)
+            {
+                menu.Items.Add(new MenuItem { Header = "Из плеера", IsEnabled = false });
+                menu.Items.Add(SongMenuItem(current!));
+            }
         }
-        else menu.IsOpen = false;
     }
 }

@@ -1,7 +1,5 @@
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using NAudio.CoreAudioApi;
@@ -15,59 +13,42 @@ internal sealed record IdentifiedSong(string Artist, string Title, string? Artwo
         "https://music.yandex.ru/search?text=") + Uri.EscapeDataString(Artist + " " + Title);
 }
 
-internal sealed class MusicRecognition(LocalStore store)
+internal sealed class MusicRecognition
 {
-    private const string HistoryFile = "recognized.json";
-    private const string KeyFile = "audd.bin";
+    private readonly List<IdentifiedSong> recent = [];
     private static readonly HttpClient client = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
-        Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 131072
+        Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 131072
     };
 
-    internal bool Configured => File.Exists(Path.Combine(store.Root, KeyFile));
+    internal IdentifiedSong[] History() => recent.ToArray();
 
-    internal bool SetKey(string key)
+    internal void Remember(IdentifiedSong song)
     {
-        if (key.Length == 0)
-        {
-            try { File.Delete(Path.Combine(store.Root, KeyFile)); return true; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
-        }
-        try
-        {
-            var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(key), null, DataProtectionScope.CurrentUser);
-            return store.SaveText(KeyFile, Convert.ToBase64String(bytes));
-        }
-        catch (CryptographicException) { return false; }
+        recent.RemoveAll(x => x.Artist == song.Artist && x.Title == song.Title);
+        recent.Insert(0, song);
+        if (recent.Count > 20) recent.RemoveAt(recent.Count - 1);
     }
 
-    internal string GetKey()
+    internal void Clear() => recent.Clear();
+
+    internal static async Task<IdentifiedSong?> IdentifyAsync(byte[] wav, CancellationToken token, HttpClient? transport = null)
     {
-        try
-        {
-            byte[] data = Convert.FromBase64String(store.LoadText(KeyFile));
-            return Encoding.UTF8.GetString(ProtectedData.Unprotect(data, null, DataProtectionScope.CurrentUser));
-        }
-        catch (Exception ex) when (ex is FormatException or CryptographicException) { return ""; }
-    }
-
-    internal IdentifiedSong[] History() => store.Load<IdentifiedSong[]>(HistoryFile, () => [])
-        .Where(x => !string.IsNullOrWhiteSpace(x?.Title) && !string.IsNullOrWhiteSpace(x.Artist)).Take(20).ToArray();
-
-    internal bool Remember(IdentifiedSong song) =>
-        store.Save(HistoryFile, History().Prepend(song).DistinctBy(x => (x.Artist, x.Title)).Take(20).ToArray());
-
-    internal bool Clear() => store.Save(HistoryFile, Array.Empty<IdentifiedSong>());
-
-    internal static async Task<IdentifiedSong?> IdentifyAsync(string key, byte[] wav, CancellationToken token)
-    {
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(key), "api_token");
-        form.Add(new StringContent("apple_music"), "return");
+        token.ThrowIfCancellationRequested();
+        // Song Finder's documented command-line client contract for file recognition.
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://songfinder.dev/api/music/recognize");
+        request.Headers.UserAgent.ParseAdd("OSTROVOK/1.2");
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Add("X-SongFinder-Client", "cli");
+        var form = new MultipartFormDataContent();
+        request.Content = form;
+        form.Add(new StringContent("cli"), "source");
         var clip = new ByteArrayContent(wav);
         clip.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
         form.Add(clip, "file", "sample.wav");
-        using var response = await client.PostAsync("https://api.audd.io/", form, token);
+        using var response = await (transport ?? client).SendAsync(request, token);
+        if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            throw new InvalidDataException("Слишком много запросов. Попробуйте через минуту.");
         response.EnsureSuccessStatusCode();
         return Parse(await response.Content.ReadAsStringAsync(token));
     }
@@ -76,20 +57,20 @@ internal sealed class MusicRecognition(LocalStore store)
     {
         using var data = JsonDocument.Parse(json);
         var root = data.RootElement;
-        if (root.GetProperty("status").GetString() != "success")
-            throw new InvalidDataException("Проверьте ключ и лимит запросов AudD.");
-        var result = root.GetProperty("result");
-        if (result.ValueKind == JsonValueKind.Null) return null;
-        string? title = result.GetProperty("title").GetString()?.Trim();
-        string? artist = result.GetProperty("artist").GetString()?.Trim();
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("code", out var code) ||
+            code.ValueKind != JsonValueKind.Number || !code.TryGetInt32(out int status) || status != 0 ||
+            !root.TryGetProperty("data", out var result) || result.ValueKind != JsonValueKind.Object ||
+            !result.TryGetProperty("matched", out var matched) || matched.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new InvalidDataException("Song Finder временно недоступен. Попробуйте позже.");
+        if (!matched.GetBoolean()) return null;
+
+        string? Read(string name) => result.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()?.Trim() : null;
+        string? title = Read("title");
+        string? artist = Read("artist");
         if (string.IsNullOrEmpty(title) || string.IsNullOrEmpty(artist) || title.Length > 512 || artist.Length > 512)
-            throw new InvalidDataException("AudD вернул неполные данные о треке.");
-        string? artwork = null;
-        if (result.TryGetProperty("apple_music", out var apple) && apple.ValueKind == JsonValueKind.Object &&
-            apple.TryGetProperty("artwork", out var image) && image.ValueKind == JsonValueKind.Object &&
-            image.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String)
-            artwork = ArtworkAddress(url.GetString())?.AbsoluteUri;
-        return new(artist, title, artwork);
+            throw new InvalidDataException("Song Finder вернул неполные данные о треке.");
+        return new(artist, title, ArtworkAddress(Read("artworkUrl"))?.AbsoluteUri);
     }
 
     internal static Uri? ArtworkAddress(string? template)
@@ -98,8 +79,9 @@ internal sealed class MusicRecognition(LocalStore store)
         string address = template.Replace("{w}", "96").Replace("{h}", "96");
         return Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
             uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
-            uri.IdnHost.EndsWith(".mzstatic.com", StringComparison.OrdinalIgnoreCase) &&
-            uri.AbsolutePath.StartsWith("/image/thumb/", StringComparison.Ordinal) ? uri : null;
+            ((uri.IdnHost.EndsWith(".mzstatic.com", StringComparison.OrdinalIgnoreCase) &&
+              uri.AbsolutePath.StartsWith("/image/thumb/", StringComparison.Ordinal)) ||
+             (uri.IdnHost == "i.scdn.co" && uri.AbsolutePath.StartsWith("/image/", StringComparison.Ordinal))) ? uri : null;
     }
 
     internal static async Task<byte[]> FetchArtworkAsync(Uri address, CancellationToken token)
