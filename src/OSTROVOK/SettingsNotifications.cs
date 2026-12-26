@@ -12,6 +12,7 @@ internal sealed partial class SettingsWindow
         Toggle(content,"Удерживать уведомление при наведении",settings.HoldNoticesOnHover,x=>settings.HoldNoticesOnHover=x);
         Toggle(content,"Уведомлять о копировании в острове",settings.ClipboardNotifications,x=>settings.ClipboardNotifications=x);
         Toggle(content,"Уведомлять о подключении VPN",settings.VpnNotifications,x=>settings.VpnNotifications=x);
+        Toggle(content,"Подключение и заряд Bluetooth-устройств",settings.BluetoothNotifications,x=>settings.BluetoothNotifications=x);
         Section(content,"Приём уведомлений Windows");
         Hint(content, "Приём через Windows. Пароли и токены соцсетей не нужны. В самих приложениях должны быть включены системные уведомления.");
         var status = new TextBlock { Text = island.TelegramNotificationStatus, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) };

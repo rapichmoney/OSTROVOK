@@ -67,6 +67,7 @@ public partial class MainWindow
         };
         if (IsolatedMode) return;
         InitializeVpnNotices();
+        StartBluetoothNotices();
         usbPoll.Start();
         _ = ScanUsbAsync();
     }
@@ -102,6 +103,7 @@ public partial class MainWindow
     private void ShowIphoneNotice()
     {
         if (closing) return;
+        volumeNotice = null; bluetoothNotice = null;
         deviceNoticeTimer.Stop(); deviceNoticeActive = true;
         playerBanner = "";
         deviceNoticeTimer.Interval = TimeSpan.FromSeconds(5);
@@ -122,7 +124,7 @@ public partial class MainWindow
             if (IsLoaded && !expanded && !HasCompactNotification) UpdateCompactNotification(true);
         }
         if (arrived > 0) ShowIphoneNotice();
-        else if (usbConnections.Count == 0 && deviceNoticeActive&&!deviceNoticeVpn && playerBanner.Length == 0) DismissDeviceNotice(this, EventArgs.Empty);
+        else if (usbConnections.Count == 0 && deviceNoticeActive && volumeNotice == null && bluetoothNotice == null && !deviceNoticeVpn && playerBanner.Length == 0) DismissDeviceNotice(this, EventArgs.Empty);
     }
 
     private void OpenIphoneStatus(object sender, RoutedEventArgs e)
@@ -133,7 +135,7 @@ public partial class MainWindow
 
     private void DismissDeviceNotice(object? sender, EventArgs e)
     {
-        deviceNoticeTimer.Stop(); deviceNoticeActive = false; playerBanner = "";
+        deviceNoticeTimer.Stop(); deviceNoticeActive = false; playerBanner = ""; volumeNotice = null; bluetoothNotice = null;
         UpdateClipboardNoticeVisibility();
     }
 
@@ -160,13 +162,15 @@ public partial class MainWindow
             CompactCardBrand.Source = NotificationBrandIcons.Get(playerBanner == "Spotify" ? "spotify" : "yandex-music");
             CompactCardBrand.Visibility = Visibility.Visible;
         }
+        if (volumeNotice != null) RenderVolumeNotice();
         CompactCardIcon.Stroke = (Brush)FindResource("Ink"); CompactCardIcon.Fill = Brushes.Transparent;
         CompactCardIcon.StrokeDashArray = null; CompactCardIcon.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, null); CompactCardIcon.StrokeDashOffset = 0;
         CompactCardGhostIcon.BeginAnimation(OpacityProperty, null); CompactCardGhostIcon.Opacity = 0;
         CompactCardAction.Visibility = Visibility.Collapsed;
+        RenderBluetoothNotice();
         NoticeQueueCount.Text = ""; NoticeLifetime.Visibility = Visibility.Collapsed;
         NoticeLifetimeScale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null); noticeLifetimeClock = null;
-        compactNotificationWidth = deviceNoticeVpn?440:360; compactNoticeSignature = deviceNoticeVpn?"vpn-state":"iphone-usb";
+        compactNotificationWidth = bluetoothNotice != null ? 460 : deviceNoticeVpn ? 440 : 360; compactNoticeSignature = deviceNoticeVpn?"vpn-state":"iphone-usb";
         if (playerBanner.Length > 0) compactNoticeSignature = "player-" + playerBanner;
         if (!deviceNoticeTimer.IsEnabled && !deviceNoticePaused&&!deviceNoticeVpn) deviceNoticeTimer.Start();
     }
@@ -174,6 +178,7 @@ public partial class MainWindow
     private void StopDeviceNotices()
     {
         StopVpnNotices();
+        StopBluetoothNotices();
         usbPoll.Stop(); usbDebounce.Stop(); deviceNoticeTimer.Stop(); usbCancellation.Cancel();
         usbCancellation.Dispose();
     }

@@ -364,6 +364,10 @@ public partial class MainWindow
             while(ContextMenuService.GetContextMenu(AudioOutputButton)?.IsOpen!=true&&outputWait.ElapsedMilliseconds<3000)await Task.Delay(50);
             var outputMenu=ContextMenuService.GetContextMenu(AudioOutputButton);
             Check("audio output picker exposes devices or an unavailable status with a settings fallback",outputMenu is {IsOpen:true}&&outputMenu.Items.OfType<MenuItem>().Any(x=>x.IsCheckable||!x.IsEnabled)&&outputMenu.Items.OfType<MenuItem>().Any(x=>x.IsEnabled&&x.Header?.ToString()=="Настройки звука Windows"));
+            Check("audio mixer keeps the master slider beside available outputs",
+                outputMenu?.Items.OfType<MenuItem>().Any(item => item.StaysOpenOnClick &&
+                    item.Header is StackPanel mixer && VisualDescendants<Slider>(mixer).Any(slider =>
+                        System.Windows.Automation.AutomationProperties.GetName(slider) == "Общая громкость")) == true);
             if(outputMenu!=null)outputMenu.IsOpen=false;
             SetExpanded(true); await AwaitShellAsync();
             double outgoingHeight = Height;

@@ -18,6 +18,7 @@ public partial class MainWindow
         }
         catch(Exception ex) when(ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidOperationException){menu.Items.Add(new MenuItem{Header="Список устройств недоступен",IsEnabled=false});}
         menu.Items.Add(new Separator());var settingsItem=new MenuItem{Header="Настройки звука Windows"};settingsItem.Click+=OpenSound;menu.Items.Add(settingsItem);
+        AddMixerControls(menu);
         menu.IsOpen=true;
     }
     private void PopulateAudioOutputChoices(ContextMenu menu,AudioOutput[] outputs)

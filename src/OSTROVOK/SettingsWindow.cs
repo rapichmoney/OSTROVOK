@@ -70,7 +70,7 @@ internal sealed partial class SettingsWindow : Window
         captionBrush.Changed += (_, _) => ApplyNativeCaptionPalette();
         ApplyIslandPalette();
         commit.Tick += (_, _) => { commit.Stop(); island.ApplyPreferences(); };
-        clockTimer.Tick += (_, _) => { RefreshUpdateDot(); preview.Refresh();if (discordStatus != null) discordStatus.Text = island.DiscordPresenceStatus; }; clockTimer.Start();
+        clockTimer.Tick += (_, _) => { RefreshBluetoothSettings(); RefreshUpdateDot(); preview.Refresh();if (discordStatus != null) discordStatus.Text = island.DiscordPresenceStatus; }; clockTimer.Start();
         island.WeatherCitiesUpdated += RefreshWeatherCities;
         StateChanged += (_, _) => island.RefreshSettingsLayer();
         Closed += (_, _) => { preview.Dispose();island.WeatherCitiesUpdated -= RefreshWeatherCities; commit.Stop(); clockTimer.Stop(); island.ApplyPreferences(); };
@@ -144,6 +144,7 @@ internal sealed partial class SettingsWindow : Window
 
     private StackPanel CreateSection(int pageId, bool indexing = false)
     {
+        bluetoothSettingsStatus = null;
         weatherCitiesPanel = null;
         discordStatus = null;
         var content = new StackPanel();
@@ -315,6 +316,7 @@ internal sealed partial class SettingsWindow : Window
                 Hint(content, island.ConnectionSummary);
                 Action(content, "Проверить подключения", async () => { await island.AutoConnectAsync(true); BuildPage(); });
                 Section(content, "Устройства");
+                AddBluetoothSettings(content);
                 Toggle(content, "Заряд геймпада", settings.ShowGamepadBattery, x => settings.ShowGamepadBattery = x);
                 Hint(content, "Поддерживаются XInput-геймпады. Windows передаёт уровень заряда, а не точный процент; USB-устройства могут не передавать заряд.");
                 Section(content, "Журнал и сбои");

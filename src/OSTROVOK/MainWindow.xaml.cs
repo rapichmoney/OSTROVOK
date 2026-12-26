@@ -228,6 +228,7 @@ public partial class MainWindow : Window
             RefreshFullscreenOverlay();
             if (DateTime.UtcNow >= nextUpdateCheck) _ = CheckAppUpdatesAsync();
             UpdateClock(); CheckReminders(); downloads.Tick();
+            if (!IsolatedMode) ShowNextBluetoothNotice();
             RefreshIdleContent();
             if (!IsolatedMode)
                 ObservePlayerConnection(media.Available && !media.IsVideo && !string.IsNullOrWhiteSpace(media.Title) ? media.Source : "", Environment.TickCount64);
@@ -415,7 +416,7 @@ public partial class MainWindow : Window
     private void RefreshVolume()
     {
         if(clipMode){RefreshClipPresentation();return;}
-        audio.Refresh(); updatingVolume = true;
+        audio.Refresh(); FollowVolumeEndpoint(); updatingVolume = true;
         double playerVolume = HasYandexVolume ? yandexPlayback!.Volume : audio.Volume;
         bool playerAvailable = HasYandexVolume || audio.Available;
         bool playerMuted = HasYandexVolume ? playerVolume <= .001 : audio.Muted;
@@ -720,6 +721,7 @@ public partial class MainWindow : Window
         offerTimeout.Stop();
         closing = true;browserOverlay?.Dispose();browserOverlay=null;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
         StopFullscreenOverlay();
+        endpointVolumeMonitor.Dispose();
         StopDeviceNotices();
         StopShellMotion(true);
         StopLyrics();

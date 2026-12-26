@@ -121,6 +121,7 @@ public partial class MainWindow
     private async void CompactCardActionClick(object sender, RoutedEventArgs e)
     {
         if (UpdateNoticeActive) { await InstallAppUpdateAsync(); return; }
+        if (DeviceNoticeVisible && bluetoothNotice != null) { Open("ms-settings:bluetooth"); return; }
         if (!telegramNoticeActive && clipboardNoticeActive && copiedNoticeFiles.Length > 0) { AddPaths(copiedNoticeFiles); DismissClipboardNotice(this, EventArgs.Empty); return; }
         if (telegramNoticeActive) OpenTelegram(sender, e);
         else OpenClipboardNotice(sender, new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent });

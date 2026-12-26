@@ -43,6 +43,7 @@ public sealed class AppSettings
     public bool ReducedMotion { get; set; }
     public bool ExpandOnClick { get; set; } = true;
     public int OpeningGestureVersion { get; set; }
+    public bool BluetoothNotifications { get; set; } = true;
     public bool VpnNotifications { get; set; } = true;
     public string OpeningTab { get; set; } = "Последняя вкладка";
     public bool MinimizeToTray { get; set; }

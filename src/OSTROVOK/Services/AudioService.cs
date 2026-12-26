@@ -26,12 +26,12 @@ public sealed class AudioService
     });
     public bool SetVolume(float value) => WithEndpoint(endpoint =>
     {
-        var context = Guid.Empty;
+        var context = EndpointVolumeMonitor.IslandContext;
         Marshal.ThrowExceptionForHR(endpoint.SetMasterVolumeLevelScalar(Math.Clamp(value, 0, 1), ref context));
     });
     public bool SetMuted(bool value) => WithEndpoint(endpoint =>
     {
-        var context = Guid.Empty; Marshal.ThrowExceptionForHR(endpoint.SetMute(value, ref context));
+        var context = EndpointVolumeMonitor.IslandContext; Marshal.ThrowExceptionForHR(endpoint.SetMute(value, ref context));
     });
     private bool WithEndpoint(Action<IAudioEndpointVolume> action)
     {

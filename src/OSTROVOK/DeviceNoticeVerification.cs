@@ -76,6 +76,30 @@ public partial class MainWindow
         Capture(Path.Combine(output,"player-compact.png"));
         check("reconnection announces Spotify again", DeviceNoticeVisible, "");
         DismissDeviceNotice(this,EventArgs.Empty);
+        await AwaitShellAsync();
+        ShowVolumeNotice(.42, false);
+        check("external endpoint volume uses a separate notice", DeviceNoticeVisible &&
+            CompactCardTitle.Text == "Громкость" && CompactCardText.Text == "42%" && CompactCardAction.Visibility == Visibility.Collapsed, "");
+        DismissDeviceNotice(this, EventArgs.Empty);
+        await AwaitShellAsync();
+        var headphones = new Services.BluetoothDeviceSnapshot("test-pair", "Тестовые наушники", true, true, null, null, null);
+        UpdateBluetoothNotices([]);
+        UpdateBluetoothNotices([headphones]);
+        check("Bluetooth notice shows the device and a settings action without a fabricated battery percentage",
+            DeviceNoticeVisible && CompactCardTitle.Text == "Bluetooth подключён" &&
+            CompactCardText.Text == headphones.Name && CompactCardAction.Visibility == Visibility.Visible, "");
+        DismissDeviceNotice(this, EventArgs.Empty);
+        await AwaitShellAsync();
+        UpdateBluetoothNotices([headphones with { BatteryPercent = 19, BatteryReadAtUtc = DateTimeOffset.UtcNow }]);
+        check("Bluetooth warns once on a low reported battery", CompactCardTitle.Text == "Низкий заряд Bluetooth" &&
+            CompactCardText.Text.Contains("19%"), "");
+        DismissDeviceNotice(this, EventArgs.Empty);
+        UpdateBluetoothNotices([headphones with { BatteryPercent = 18, BatteryReadAtUtc = DateTimeOffset.UtcNow }]);
+        check("Bluetooth low battery warning does not repeat for each update", !deviceNoticeActive, "");
+        UpdateBluetoothNotices([]);
+        check("Bluetooth connection loss has a distinct notice", DeviceNoticeVisible &&
+            CompactCardTitle.Text == "Bluetooth отключён", "");
+        DismissDeviceNotice(this, EventArgs.Empty);
         await AwaitShellAsync(); SetExpanded(true); await AwaitShellAsync();
         Motion.Reduced = reduced;
     }
