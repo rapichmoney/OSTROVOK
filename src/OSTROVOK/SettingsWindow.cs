@@ -319,6 +319,11 @@ internal sealed partial class SettingsWindow : Window
                 AddBluetoothSettings(content);
                 Toggle(content, "Заряд геймпада", settings.ShowGamepadBattery, x => settings.ShowGamepadBattery = x);
                 Hint(content, "Поддерживаются XInput-геймпады. Windows передаёт уровень заряда, а не точный процент; USB-устройства могут не передавать заряд.");
+                Section(content, "Активные операции");
+                Toggle(content, "Показывать операции на свёрнутом острове", settings.CompactLiveActivities, x => settings.CompactLiveActivities = x);
+                Toggle(content, "Загрузки в списке операций", settings.DownloadActivities, x => settings.DownloadActivities = x);
+                Toggle(content, "Обновления в списке операций", settings.UpdateActivities, x => settings.UpdateActivities = x);
+                AddActivitySettings(content);
                 Section(content, "Журнал и сбои");
                 Hint(content, "Журнал работы и отчёты о сбоях сохраняются только на этом ПК. Автоотправки нет.");
                 Action(content, "Открыть папку журналов", island.ShowDiagnosticsFolder);

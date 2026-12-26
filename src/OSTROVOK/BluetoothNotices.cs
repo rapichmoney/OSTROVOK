@@ -84,7 +84,7 @@ public partial class MainWindow
     private void ShowNextBluetoothNotice()
     {
         if (!settings.BluetoothNotifications) { bluetoothNotices.Clear(); return; }
-        if (closing || draggingWindow || clipMode || !PlaybackSurfaceVisible || HasCompactNotification ||
+        if (closing || draggingWindow || clipMode || !PlaybackSurfaceVisible || HasPrimaryCompactNotification ||
             !bluetoothNotices.TryDequeue(out var next)) return;
 
         bluetoothNotice = next;

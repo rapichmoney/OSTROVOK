@@ -84,7 +84,7 @@ public partial class MainWindow : Window
         foreach (var item in store.Load("tasks.json", () => new List<TaskItem>()).Where(x => x != null && !string.IsNullOrWhiteSpace(x.Text))) AttachTask(item);
         foreach (var item in store.Load("calendar.json", () => new List<CalendarEntry>()).Where(x => x != null && !string.IsNullOrWhiteSpace(x.Title))) calendar.Add(item);
         Shelf.ItemsSource = files; TaskList.ItemsSource = tasks; ClipboardList.ItemsSource = clipboard;
-        DownloadList.ItemsSource = downloads.Items; ActivityList.ItemsSource = activity;
+        DownloadList.ItemsSource = downloads.Items; ActivityList.ItemsSource = activity; LiveActivityList.ItemsSource = liveActivityRows;
         Pin.IsChecked = settings.Pinned; StayOnTop.IsChecked = settings.Topmost;
         ShowFullscreenOverlay.IsChecked = !settings.HideInFullscreen; WatchClipboard.IsChecked = settings.ClipboardEnabled;
         WatchDownloads.IsChecked = settings.DownloadsEnabled; DownloadFolderText.Text = string.IsNullOrEmpty(settings.DownloadFolder) ? "Папка не выбрана" : settings.DownloadFolder;
@@ -157,6 +157,7 @@ public partial class MainWindow : Window
         if (settings.DownloadsEnabled) StartDownloads();
         RefreshSystem(); RefreshVolume(); UpdateClock(); RefreshIdleContent(); timer.Start();
         InitializeDeviceNotices();
+        ConfigureActivityServer();
         if(IsolatedMode&&Environment.GetCommandLineArgs().Contains("--preview-ui-patterns")){timer.Stop();lyricTimer.Stop();leaveTimer.Stop();Opacity=0;IsHitTestVisible=false;LoadWelcomeReviewPreferences();_ = RunCoreMotionPreviewAsync();return;}
         if (IsolatedMode && Environment.GetCommandLineArgs().Contains("--preview-welcome"))
         {
@@ -227,7 +228,7 @@ public partial class MainWindow : Window
         {
             RefreshFullscreenOverlay();
             if (DateTime.UtcNow >= nextUpdateCheck) _ = CheckAppUpdatesAsync();
-            UpdateClock(); CheckReminders(); downloads.Tick();
+            UpdateClock(); CheckReminders(); downloads.Tick(); CaptureBuiltInActivities();
             if (!IsolatedMode) ShowNextBluetoothNotice();
             RefreshIdleContent();
             if (!IsolatedMode)
@@ -720,6 +721,7 @@ public partial class MainWindow : Window
         FinishClipLayoutMotion();
         offerTimeout.Stop();
         closing = true;browserOverlay?.Dispose();browserOverlay=null;clipView?.Dispose();clipView=null;FinishIslandMove(true); CancelTrackVisualHold(); timer.Stop(); leaveTimer.Stop(); noteTimer.Stop();
+        StopActivityServer();
         StopFullscreenOverlay();
         endpointVolumeMonitor.Dispose();
         StopDeviceNotices();

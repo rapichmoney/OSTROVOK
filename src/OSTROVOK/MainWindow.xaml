@@ -517,8 +517,21 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition/>
               </Grid.RowDefinitions>
-              <TextBlock Text="События приложения" Style="{StaticResource Heading}"/>
-              <TextBlock Grid.Row="1" Text="Напоминания, новые файлы и сообщения OSTROVOK. Уведомления других приложений пока не подключены." Style="{StaticResource MutedText}"/>
+              <TextBlock Text="События" Style="{StaticResource Heading}"/>
+              <ListBox x:Name="LiveActivityList" Grid.Row="1" MaxHeight="152" Margin="0,10,0,0" VirtualizingPanel.ScrollUnit="Pixel">
+                <ListBox.Style><Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                  <Style.Triggers><Trigger Property="HasItems" Value="False"><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+                </Style></ListBox.Style>
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" Style="{StaticResource MutedText}" FontSize="12" Margin="0,4,0,0"/>
+                      <ProgressBar Value="{Binding Progress, TargetNullValue=0}" Visibility="{Binding ProgressVisibility}" Maximum="100" Margin="0,6,0,0"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
               <ListBox x:Name="ActivityList" Grid.Row="2" Margin="0,14,0,0">
                 <ListBox.ItemTemplate>
                   <DataTemplate>

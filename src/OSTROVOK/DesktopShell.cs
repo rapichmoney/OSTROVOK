@@ -297,6 +297,7 @@ public partial class MainWindow
         if (closing) return;
         ConfigureCollapseDelay();
         ConfigureBrowserOverlay();
+        ConfigureActivityServer();
         if (!settings.AutoTranslateClipboard || !settings.ClipboardEnabled) { StopClipboardTranslation(); translationGate.Reset(); }
         settings.CompactScale = Math.Clamp(settings.CompactScale, 75, 150); settings.ExpandedScale = Math.Clamp(settings.ExpandedScale, 80, 150); settings.Radius = Math.Clamp(settings.Radius, 0, 40);
         Pin.IsChecked = settings.Pinned; StayOnTop.IsChecked = settings.Topmost; ShowFullscreenOverlay.IsChecked = !settings.HideInFullscreen;

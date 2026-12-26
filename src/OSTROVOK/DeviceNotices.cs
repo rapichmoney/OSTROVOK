@@ -42,7 +42,7 @@ public partial class MainWindow
             connectedPlayer = player;
             return;
         }
-        if (HasCompactNotification || draggingWindow || shellMoving) return;
+        if (HasPrimaryCompactNotification || draggingWindow || shellMoving) return;
         connectedPlayer = player;
         playerBanner = player;
         deviceNoticeVpn = false;
