@@ -713,6 +713,10 @@ public partial class MainWindow
             RefreshVideoPresentation();await AwaitShellAsync();
             Check("music presentation returns centered after title-only video",ArtworkFrame.Visibility==Visibility.Visible&&ArtworkColumn.Width.Value==0&&Artwork.Width==96&&Artwork.Height==96&&TrackTitle.TextAlignment==TextAlignment.Center&&TrackArtist.TextAlignment==TextAlignment.Center&&System.Windows.Controls.Grid.GetRow(TrackDetails)==1&&VideoSourceBadge.Visibility==Visibility.Collapsed&&Timeline.Visibility==Visibility.Visible&&TransportButtons.Visibility==Visibility.Visible&&OpenYouTubeButton.Visibility==Visibility.Collapsed);
             var savedNeighborFetch=neighborFetch;
+            // This scenario owns its cover. Earlier playback fixtures may end without artwork.
+            Artwork.Source = BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgra32, null,
+                new byte[] { 70, 105, 140, 255, 80, 120, 160, 255, 90, 135, 180, 255, 100, 150, 200, 255 }, 8);
+            ArtFallback.Visibility = Visibility.Collapsed;
             using(var neighborStream=new MemoryStream())
             {
                 var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create((BitmapSource)Artwork.Source));encoder.Save(neighborStream);
