@@ -50,7 +50,7 @@ public partial class MainWindow
                     PolishedMotion.SlideTrack(TrackDetails,commit,direction,incoming,outgoing);
                     RollCoverCarousel(direction,previousArtwork,sourceOrigin);
                 }
-                else PolishedMotion.SlideTrack(TrackIdentity,commit,direction);
+                else PolishedMotion.SlideTrack(TrackIdentity,commit,MusicCarousel && identitySource == media.Source && direction == 0 ? -1 : direction);
             }
             else if(PolishedMotion.IsTrackSliding(TrackIdentity)||PolishedMotion.IsTrackSliding(TrackDetails))commit();
             else if(TrackTitle.Text==media.Title&&TrackArtist.Text==media.Artist)

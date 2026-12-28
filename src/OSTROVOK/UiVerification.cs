@@ -747,7 +747,7 @@ public partial class MainWindow
             var rollingMove=rolling?.Children.OfType<TranslateTransform>().FirstOrDefault();
             var rollingSize=rolling?.Children.OfType<ScaleTransform>().FirstOrDefault();
             Check("lyric player rolls the next side cover towards its centered artwork",rollingMove?.X>0&&rollingSize?.ScaleX<1);
-            Check("new queue data cannot move the starting position of the rolling cover",rollingMove!=null&&Math.Abs(rollingMove.X-(nextOrigin.X-centerOrigin.X))<1&&Math.Abs(rollingMove.Y-(nextOrigin.Y-centerOrigin.Y))<1);
+            Check("new queue data cannot move the starting position of the rolling cover",rollingMove!=null&&Math.Abs(rollingMove.X-(nextOrigin.X-centerOrigin.X))<1&&rollingMove.Y==0);
             await Task.Delay(180);
             double initialOffset=rollingMove?.X??0;
             ShowLyrics(null,"");

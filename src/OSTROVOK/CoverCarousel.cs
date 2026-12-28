@@ -89,7 +89,7 @@ public partial class MainWindow
         coverRollUntil = Environment.TickCount64 + 660;
         RefreshCarouselNeighbors();
         TrackIdentity.UpdateLayout();
-        AnimateCover(ArtworkFrame,side.X-center.X,64/Math.Max(1,ArtworkFrame.ActualWidth),1,side.Y-center.Y);
+        AnimateCover(ArtworkFrame,side.X-center.X,64/Math.Max(1,ArtworkFrame.ActualWidth),1);
         var outgoing=direction<0?PreviousCoverButton:NextCoverButton;
         if(previousArtwork!=null && outgoing.Visibility==Visibility.Visible)
         {
@@ -97,19 +97,18 @@ public partial class MainWindow
             outgoingImage.Source=previousArtwork;
             Motion.ClearContentMotion(outgoingImage);
             var destination=outgoingImage.TranslatePoint(new Point(32,32),TrackIdentity);
-            AnimateCover(outgoingImage,center.X-destination.X,ArtworkFrame.ActualWidth/64,1,center.Y-destination.Y);
+            AnimateCover(outgoingImage,center.X-destination.X,ArtworkFrame.ActualWidth/64,1);
             foreach(var label in new[]{direction<0?PreviousCoverTitle:NextCoverTitle,direction<0?PreviousCoverArtist:NextCoverArtist})
             {label.Opacity=0;Motion.Tween(label,OpacityProperty,1,160,500);}
         }
     }
-    private static void AnimateCover(FrameworkElement element,double from,double scale,double opacity,double fromY=0)
+    private static void AnimateCover(FrameworkElement element,double from,double scale,double opacity)
     {
-        var move=new TranslateTransform(from,fromY);var size=new ScaleTransform(scale,scale);
+        var move=new TranslateTransform(from,0);var size=new ScaleTransform(scale,scale);
         var group=new TransformGroup();group.Children.Add(size);group.Children.Add(move);
         element.RenderTransformOrigin=new Point(.5,.5);element.RenderTransform=group;
         var easing=new System.Windows.Media.Animation.SineEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseInOut};
         Motion.Tween(move,TranslateTransform.XProperty,0,660,easingOverride:easing);
-        Motion.Tween(move,TranslateTransform.YProperty,0,660,easingOverride:easing);
         Motion.Tween(size,ScaleTransform.ScaleXProperty,1,660,easingOverride:easing);
         Motion.Tween(size,ScaleTransform.ScaleYProperty,1,660,easingOverride:easing);
         Motion.Tween(element,OpacityProperty,opacity,240);
