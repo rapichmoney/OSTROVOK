@@ -173,7 +173,10 @@ jobs:
           $exe = Join-Path $PWD 'artifacts/portable/OSTROVOK.exe'
           $process = Start-Process $exe -ArgumentList "--verify-ui --record-track-transition --output `"$output`"" -WindowStyle Hidden -PassThru
           if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Transition recording timed out' }
-          if ($process.ExitCode -ne 0) { throw 'Transition frame checks failed' }
+          if ($process.ExitCode -ne 0) {
+            Get-Content (Join-Path $output 'error.txt'),(Join-Path $output 'capture-report.json') -ErrorAction SilentlyContinue
+            throw 'Transition frame checks failed'
+          }
       - name: Save transition recording
         uses: actions/upload-artifact@v4
         if: always()
