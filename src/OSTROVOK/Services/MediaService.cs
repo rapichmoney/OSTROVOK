@@ -32,6 +32,7 @@ public sealed partial class MediaService : IDisposable
     private int refreshQueued;
     private long nativeRevision;
     private readonly MediaSourceStability sourceStability = new();
+    internal void HoldYandexDuringSkip() => sourceStability.HoldYandexDuringSkip(Environment.TickCount64);
     private string source = "";
     public int SourceChangeCount { get; private set; }
     public string Title { get; private set; } = "Ничего не играет";

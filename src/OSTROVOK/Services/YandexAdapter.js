@@ -124,13 +124,12 @@
         const before = this.playback();
         if (!button || !before?.trackId) return { success: false };
         button.click();
-        for (let attempt = 0; attempt < 30; attempt++) {
-          await new Promise(resolve => setTimeout(resolve, 50));
+        for (let attempt = 0; attempt <= 30; attempt++) {
           const state = this.playback();
-          if (!state?.trackId) continue;
-          if (kind === 'toggle' || state.trackId !== before.trackId ||
-              kind === 'previous' && before.position >= 2 && state.position <= before.position - 2)
+          if (state?.trackId && (kind === 'toggle' && state.playing !== before.playing || state.trackId !== before.trackId ||
+              kind === 'previous' && before.position >= 2 && state.position <= before.position - 2))
             return { success: true, ...state };
+          if (attempt < 30) await new Promise(resolve => setTimeout(resolve, 50));
         }
         return { success: false };
       }

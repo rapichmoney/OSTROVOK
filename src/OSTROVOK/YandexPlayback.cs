@@ -174,6 +174,7 @@ public partial class MainWindow
     {
         if (IsYandexSelected)
         {
+            if (command is "next" or "previous") media.HoldYandexDuringSkip();
             long revision = ++yandexCommandRevision;
             yandexTransportInFlight++;
             try

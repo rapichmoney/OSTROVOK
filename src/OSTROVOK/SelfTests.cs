@@ -176,6 +176,16 @@ internal static class SelfTests
                 MainWindow.ConfirmedTrackDirection("", "", "2", "1", "", "1") == -1 &&
                 MainWindow.ConfirmedTrackDirection("", "", "1", "2", "2", "") == 1 &&
                 MainWindow.ConfirmedTrackDirection("", "", "3", "2", "1", "") == -1);
+            var skipHold = new MediaSourceStability();
+            const string yandexSource = "ru.yandex.desktop.music";
+            skipHold.HoldYandexDuringSkip(1000);
+            Check("a Yandex skip cannot briefly switch to a stale YouTube session",
+                !skipHold.Accept(yandexSource, "youtube.bridge", false, 3000) &&
+                !skipHold.Accept(yandexSource, "youtube.bridge", false, 5000) &&
+                skipHold.Accept(yandexSource, yandexSource, true, 5100));
+            Check("the Yandex skip window expires so genuine source changes can settle",
+                !skipHold.Accept(yandexSource, "youtube.bridge", false, 5500) &&
+                skipHold.Accept(yandexSource, "youtube.bridge", false, 6700));
             var videoHold = new MediaSourceStability();
             Check("video holds through a missed browser sample", !videoHold.Accept("browser","",false,0,true) && !videoHold.Accept("browser","",false,3000,true));
             Check("video recovery resets loss timer", videoHold.Accept("browser","browser",false,3100,true) && !videoHold.Accept("browser","",false,5000,true));
