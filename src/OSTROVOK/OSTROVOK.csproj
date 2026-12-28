@@ -9,6 +9,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Used by the Windows release workflow to version the portable archive. -->
     <Version>1.2.34</Version>
     <Product>OSTROVOK</Product>
     <FileVersion>$(Version).0</FileVersion>
