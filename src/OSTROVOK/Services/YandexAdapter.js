@@ -171,6 +171,13 @@
         snapshot: { ...model.toJSON(), lines: [], currentTrackId: null, loadingState: 'IDLE' } };
       return true;
     },
+    coverUrl(meta) {
+      const albums = Array.isArray(meta?.albums) ? meta.albums : [];
+      const cover = [meta?.coverUri, ...albums.map(album => album?.coverUri)]
+        .find(value => typeof value === 'string' && value.trim());
+      if (!cover) return '';
+      return (cover.startsWith('https://') ? '' : 'https://') + cover.replace('%%', '200x200');
+    },
     metadata(active = this.activePlayback()) {
       const current = this.queueItem(active, 'current');
       const meta = current?.entity?.data?.meta || (active?.playerState ? null : models.state.entityMeta);
@@ -178,7 +185,7 @@
       let audioSource = null;
       try { audioSource = typeof window.__ymspPlaybackSource === 'function' ? window.__ymspPlaybackSource() : null; } catch {}
       return { id: String(meta.realId || meta.id).split(':')[0], title: meta.title || '',
-        artworkUrl: typeof meta.coverUri === 'string' ? (meta.coverUri.startsWith('https://') ? '' : 'https://') + meta.coverUri.replace('%%', '200x200') : '',
+        artworkUrl: this.coverUrl(meta),
         artists: (meta.artists || []).filter(a=>a.name).map(a=>({name:a.name,id:String(a.id || '')})),
         artist: (meta.artists || []).map(a => a.name).filter(Boolean).join(', '),
         duration: Number(audioSource?.duration) > 0 ? Number(audioSource.duration) : Number(meta.durationMs || 0) / 1000,
@@ -197,15 +204,13 @@
       const item=this.queueItem(active, 'previous');
       const raw=item?.entity?.data?.meta,meta=metadataOf(raw);
       if(!currentId||!meta||meta.id===currentId)return null;
-      const cover=raw.coverUri;
-      return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','200x200'):''};
+      return {...meta,artworkUrl:this.coverUrl(raw)};
     },
     nextTrack(active=this.activePlayback(), currentId=this.metadata(active)?.id) {
       const item=this.queueItem(active, 'next');
       const raw=item?.entity?.data?.meta,meta=metadataOf(raw);
       if(!currentId||!meta||meta.id===currentId)return null;
-      const cover=raw.coverUri;
-      return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','200x200'):''};
+      return {...meta,artworkUrl:this.coverUrl(raw)};
     },
     warmNext() {
       const next = this.nextTrack();

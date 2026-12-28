@@ -31,7 +31,7 @@ public partial class MainWindow
         { if (compactReadAlong != null) compactReadAlong.Visibility = Visibility.Collapsed; CompactTrack.Opacity = 1; }
         CompactLyricFill.Effect ??= new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, ShadowDepth = 0, BlurRadius = 4, Opacity = .6 };
         CompactArtworkFrame.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-        CompactPlaybackBars.Visibility = active && playing ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCompactTransport();
         UpdateCompactEqualizer();
         Clock.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
         CompactClockGroup.Visibility = Clock.Visibility;
@@ -49,6 +49,21 @@ public partial class MainWindow
         if (!active || !settings.LyricsOnCompact || lyricsResult?.Synced != true)
             CompactLyricFill.Visibility = Visibility.Collapsed;
         else UpdateCompactLyricProgress(media.Position, currentLyricIndex);
+    }
+
+    private void UpdateCompactTransport()
+    {
+        bool active = CompactArtworkFrame.Visibility == Visibility.Visible;
+        bool show = active && Header.IsMouseOver && settings.ExpandOnClick && !draggingWindow;
+        CompactTransport.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        CompactPlaybackBars.Visibility = active && compactPlaybackPlaying && !show ? Visibility.Visible : Visibility.Collapsed;
+        string label = compactPlaybackPlaying ? "Пауза" : "Продолжить";
+        if (Equals(CompactTogglePlayback.ToolTip, label)) return;
+        CompactTogglePlayback.ToolTip = label;
+        System.Windows.Automation.AutomationProperties.SetName(CompactTogglePlayback, label);
+        CompactToggleGlyph.Data = Geometry.Parse(compactPlaybackPlaying
+            ? "M 2,1 H 5 V 13 H 2 Z M 8,1 H 11 V 13 H 8 Z"
+            : "M 3,1 L 13,7 L 3,13 Z");
     }
 
     private void UpdateCompactEqualizer()

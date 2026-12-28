@@ -88,10 +88,11 @@ internal static class ArtworkTests
         media.RememberNativeCover(preloaded.ArtworkUrl, decodedFallback);
         int fetches = 0;
         media.FetchArtwork = (_, _) => { fetches++; return Task.FromResult(Image(220)); };
-        media.UpdateNativePlayback(preloaded);
+        media.UpdateNativePlayback(retained with { Next = new(preloaded.TrackId, preloaded.Title, preloaded.Artist, preloaded.ArtworkUrl) });
+        media.UpdateNativePlayback(preloaded with { ArtworkUrl = "" });
         check("carousel artwork is immediately ready on promotion without a second fetch",
             media.ArtworkReady && ReferenceEquals(media.Artwork, decodedFallback) && fetches == 0, "");
-        media.UpdateNativePlayback(preloaded with { AudioPending = !preloaded.AudioPending });
+        media.UpdateNativePlayback(preloaded with { ArtworkUrl = "", AudioPending = !preloaded.AudioPending });
         check("audio metadata changes leave the current cover intact",
             ReferenceEquals(media.Artwork, decodedFallback) && fetches == 0, "");
         media.UpdateNativePlayback(retry with { Title = "Changed title", ArtworkUrl = "" });

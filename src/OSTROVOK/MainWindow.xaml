@@ -46,6 +46,21 @@
           <Rectangle Canvas.Left="12" Canvas.Top="2" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource Ink}" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
           <Rectangle Canvas.Left="18" Canvas.Top="2" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource Ink}" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
         </Canvas>
+        <StackPanel x:Name="CompactTransport" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center"
+                    Visibility="Collapsed" Background="Transparent">
+          <Button Style="{StaticResource QuietButton}" Width="30" Height="30" Padding="0" Click="Previous"
+                  IsEnabled="{Binding IsEnabled, ElementName=PreviousButton}" ToolTip="Предыдущий трек" AutomationProperties.Name="Предыдущий трек">
+            <Path Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource Ink}" StrokeThickness="1.5" Data="M 2,1 V 13 M 13,1 L 3,7 L 13,13 Z"/>
+          </Button>
+          <Button x:Name="CompactTogglePlayback" Style="{StaticResource QuietButton}" Width="30" Height="30" Padding="0" Click="TogglePlayback"
+                  IsEnabled="{Binding IsEnabled, ElementName=PlayButton}" ToolTip="Пауза / продолжить" AutomationProperties.Name="Пауза / продолжить">
+            <Path x:Name="CompactToggleGlyph" Width="13" Height="13" Stretch="Uniform" Fill="{StaticResource Ink}" Data="M 2,1 H 5 V 13 H 2 Z M 8,1 H 11 V 13 H 8 Z"/>
+          </Button>
+          <Button Style="{StaticResource QuietButton}" Width="30" Height="30" Padding="0" Click="Next"
+                  IsEnabled="{Binding IsEnabled, ElementName=NextButton}" ToolTip="Следующий трек" AutomationProperties.Name="Следующий трек">
+            <Path Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource Ink}" StrokeThickness="1.5" Data="M 13,1 V 13 M 2,1 L 12,7 L 2,13 Z"/>
+          </Button>
+        </StackPanel>
         <Grid x:Name="CompactNoticeHost" Grid.Column="2" Margin="10,0" VerticalAlignment="Center" Visibility="Collapsed" ClipToBounds="True" Cursor="Hand" MouseLeftButtonDown="OpenClipboardNotice">
           <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
           <Path x:Name="CompactNoticeIcon" Width="18" Height="18" Stretch="Uniform" Stroke="#A8C4D4" StrokeThickness="1.5" RenderTransformOrigin="0.5,0.5"/>

@@ -128,6 +128,14 @@ public sealed partial class MediaService : IDisposable
         if(nativeStalled && state.Playing)state=state with {Playing=false};
         bool audioSourceChanged = lastNativeState?.AudioSource?.Fingerprint != state.AudioSource?.Fingerprint || (lastNativeState?.AudioPending ?? false) != state.AudioPending;
         if (audioSourceChanged || lastNativeState == null || lastNativeState.Playing != state.Playing || lastNativeState.TrackId != state.TrackId || lastNativeState.Title != state.Title || lastNativeState.Artist != state.Artist) nativeRevision++;
+        if (string.IsNullOrWhiteSpace(state.ArtworkUrl) && lastNativeState is { } prior)
+        {
+            string? knownCover = prior.TrackId == state.TrackId && prior.Title == state.Title && prior.Artist == state.Artist
+                ? prior.ArtworkUrl
+                : new[] { prior.Next, prior.Previous }.FirstOrDefault(track => track?.Id == state.TrackId &&
+                    track.Title == state.Title && track.Artist == state.Artist)?.ArtworkUrl;
+            if (ValidNativeArtwork(knownCover ?? "")) state = state with { ArtworkUrl = knownCover! };
+        }
         lastNativeState = state;
         if (ClipOwnerTrackId!=state.TrackId && ResolveSource(Source) != "ru.yandex.desktop.music" && (session != null && !IsVideo || IsVideo && !state.Playing)) return false;
         if (state.Playing) sourceStability.Accept(Source, "ru.yandex.desktop.music", true, Environment.TickCount64);
