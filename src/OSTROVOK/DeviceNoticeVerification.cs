@@ -56,7 +56,10 @@ public partial class MainWindow
         ResumeCompactNotificationTimers();
         ObservePlayerConnection("ru.yandex.desktop.music", 1000);
         await AwaitShellAsync();
-        check("Yandex connection uses the shared notice", DeviceNoticeVisible && CompactCardTitle.Text == "Яндекс Музыка подключена" && CompactCardIcon.Visibility == Visibility.Collapsed && CompactCardBrand.IsVisible && ReferenceEquals(CompactCardBrand.Source, Services.NotificationBrandIcons.Get("yandex-music")), "");
+        watch.Restart();
+        while (DeviceNoticeVisible && !CompactCardBrand.IsVisible && watch.ElapsedMilliseconds < 750) await Task.Delay(25);
+        check("Yandex connection uses the shared notice", DeviceNoticeVisible && CompactCardTitle.Text == "Яндекс Музыка подключена" && CompactCardIcon.Visibility == Visibility.Collapsed && CompactCardBrand.IsVisible && ReferenceEquals(CompactCardBrand.Source, Services.NotificationBrandIcons.Get("yandex-music")),
+            $"notice={DeviceNoticeVisible}, title={CompactCardTitle.Text}, icon={CompactCardIcon.Visibility}, brand={CompactCardBrand.IsVisible}");
         await Task.Delay(650);
         Capture(Path.Combine(output,"player-connected.png"));
         DismissDeviceNotice(this,EventArgs.Empty);
