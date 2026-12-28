@@ -51,12 +51,33 @@ public partial class MainWindow
         else UpdateCompactLyricProgress(media.Position, currentLyricIndex);
     }
 
+    private bool compactTransportShown;
+
     private void UpdateCompactTransport()
     {
         bool active = CompactArtworkFrame.Visibility == Visibility.Visible;
         bool show = active && Header.IsMouseOver && settings.ExpandOnClick && !draggingWindow;
-        CompactTransport.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        CompactPlaybackBars.Visibility = active && compactPlaybackPlaying && !show ? Visibility.Visible : Visibility.Collapsed;
+        if (show != compactTransportShown)
+        {
+            compactTransportShown = show;
+            CompactTransport.IsHitTestVisible = show;
+            if (show) CompactTransportViewport.Visibility = Visibility.Visible;
+            const double duration = 210;
+            Motion.Tween(CompactTransportOffset, TranslateTransform.YProperty, show ? 0 : 14, duration);
+            Motion.Tween(CompactTransport, OpacityProperty, show ? 1 : 0, duration);
+            Motion.Tween(CompactTransportViewport, WidthProperty, show ? 90 : 0, duration, completed: () =>
+            {
+                if (!compactTransportShown) CompactTransportViewport.Visibility = Visibility.Collapsed;
+            });
+        }
+        bool showBars = active && compactPlaybackPlaying;
+        CompactPlaybackBars.Visibility = showBars ? Visibility.Visible : Visibility.Collapsed;
+        double barsOpacity = show ? 0 : 1;
+        if (compactBarsOpacity != barsOpacity)
+        {
+            compactBarsOpacity = barsOpacity;
+            Motion.Tween(CompactPlaybackBars, OpacityProperty, barsOpacity, 160);
+        }
         string label = compactPlaybackPlaying ? "Пауза" : "Продолжить";
         if (Equals(CompactTogglePlayback.ToolTip, label)) return;
         CompactTogglePlayback.ToolTip = label;
@@ -65,6 +86,8 @@ public partial class MainWindow
             ? "M 2,1 H 5 V 13 H 2 Z M 8,1 H 11 V 13 H 8 Z"
             : "M 3,1 L 13,7 L 3,13 Z");
     }
+
+    private double compactBarsOpacity = 1;
 
     private void UpdateCompactEqualizer()
     {
