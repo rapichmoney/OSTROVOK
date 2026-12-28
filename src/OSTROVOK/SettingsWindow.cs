@@ -234,6 +234,7 @@ internal sealed partial class SettingsWindow : Window
                 break;
             case 5:
                 Section(content, "Воспроизведение");
+                Hint(content, string.Join(Environment.NewLine, island.PlaybackHotkeyLabels));
                 Hint(content, "Источник воспроизведения");
                 var players = new ComboBox { ItemsSource = island.PlaybackSources, DisplayMemberPath = "Value", SelectedValuePath = "Key", SelectedValue = island.PlaybackSource, Margin = new Thickness(0, 8, 0, 12) };
                 System.Windows.Automation.AutomationProperties.SetName(players, "Источник воспроизведения");

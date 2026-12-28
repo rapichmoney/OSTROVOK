@@ -122,6 +122,7 @@ public partial class MainWindow : Window
         StartFullscreenOverlay();
         PrepareGlass(false);
         hotkeyRegistered = WindowInterop.RegisterHotKey(handle, WindowInterop.HotkeyId, 0x4003, 0x20);
+        RegisterPlaybackHotkeys();
         if (!hotkeyRegistered) AddActivity("Горячая клавиша", "Ctrl + Alt + Пробел занята другим приложением. Остров можно открыть через трей.");
         UpdateClipboardListener();
         tray = new Forms.NotifyIcon
@@ -585,6 +586,7 @@ public partial class MainWindow : Window
         if (message is 0x007E or 0x02E0) Dispatcher.BeginInvoke(new Action(() => { if (closing || draggingWindow) return; StopShellMotion(true); ApplyShellAppearance(); AnimateExpansion(expanded); ClampToMonitor(); }));
         if (message == WindowInterop.ClipboardMessage && settings.ClipboardEnabled && !IsolatedMode) _ = ReadClipboardAsync();
         if (message == WindowInterop.HotkeyMessage && wParam.ToInt32() == WindowInterop.HotkeyId) { if (IsVisible && !hiding) HideAnimated(); else Reveal(); handled = true; }
+        else if (message == WindowInterop.HotkeyMessage) handled = DispatchPlaybackHotkey(wParam.ToInt32());
         return IntPtr.Zero;
     }
     private async Task ReadClipboardAsync()
@@ -746,6 +748,7 @@ public partial class MainWindow : Window
         SaveSettings(); downloads.Dispose();
         if (clipboardRegistered) WindowInterop.RemoveClipboardFormatListener(handle);
         if (hotkeyRegistered) WindowInterop.UnregisterHotKey(handle, WindowInterop.HotkeyId);
+        UnregisterPlaybackHotkeys();
         source?.RemoveHook(WindowMessage); clipboard.Clear();
         if (tray != null) { tray.Visible = false; tray.ContextMenuStrip?.Dispose(); tray.Icon?.Dispose(); tray.Dispose(); }
     }
