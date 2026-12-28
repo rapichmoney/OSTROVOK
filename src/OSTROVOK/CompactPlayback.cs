@@ -56,7 +56,7 @@ public partial class MainWindow
     private void UpdateCompactTransport()
     {
         bool active = CompactArtworkFrame.Visibility == Visibility.Visible;
-        bool show = active && Header.IsMouseOver && settings.ExpandOnClick && !draggingWindow;
+        bool show = active && Header.IsVisible && Shell.IsMouseOver && settings.ExpandOnClick && !draggingWindow;
         if (show != compactTransportShown)
         {
             compactTransportShown = show;

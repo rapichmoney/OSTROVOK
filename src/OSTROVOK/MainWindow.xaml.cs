@@ -55,8 +55,9 @@ public partial class MainWindow : Window
         if (IsolatedMode) verificationRoot = Path.Combine(Path.GetTempPath(), "DesktopIsland-ui-" + Guid.NewGuid().ToString("N"));
         store = new LocalStore(verificationRoot);
         InitializeComponent();
-        Header.MouseEnter += (_, _) => UpdateCompactTransport();
-        Header.MouseLeave += (_, _) => UpdateCompactTransport();
+        Shell.MouseEnter += (_, _) => UpdateCompactTransport();
+        Shell.MouseLeave += (_, _) => UpdateCompactTransport();
+        Header.IsVisibleChanged += (_, _) => UpdateCompactTransport();
         Icon = BrandIcon;
         processBrand=new WindowBrand(this,false);
         Timeline.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(BeginSeek), true);
