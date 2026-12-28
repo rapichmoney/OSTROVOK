@@ -7,6 +7,14 @@ namespace OSTROVOK.Services;
 public sealed partial class MediaService
 {
     private static readonly HttpClient artworkHttp = new(new SocketsHttpHandler{ConnectTimeout=TimeSpan.FromSeconds(3),PooledConnectionLifetime=TimeSpan.FromMinutes(2)}) { Timeout = TimeSpan.FromSeconds(8) };
+    private readonly Dictionary<string, BitmapImage> nativeCovers = new(StringComparer.Ordinal);
+    internal BitmapImage? CachedNativeCover(string url) => nativeCovers.GetValueOrDefault(url);
+    internal void RememberNativeCover(string url, BitmapImage cover)
+    {
+        if (nativeCovers.Count >= 48 && !nativeCovers.ContainsKey(url))
+            nativeCovers.Remove(nativeCovers.Keys.First());
+        nativeCovers[url] = cover;
+    }
     private string requestedArtwork = "";
     private string artworkOwner = "", completedNativeArtwork = "";
     private long artworkRevision, nextArtworkRetry;
@@ -53,6 +61,14 @@ public sealed partial class MediaService
         var token = artworkCancellation.Token;
         long revision = ++artworkRevision;
         requestedArtwork = request;
+        if (CachedNativeCover(state.ArtworkUrl) is { } cached)
+        {
+            nativeArtworkLoading = false;
+            completedNativeArtwork = request;
+            Artwork = cached;
+            ArtworkReady = true;
+            return;
+        }
         nativeArtworkLoading = true;
         bool current() => !disposed && revision == artworkRevision && requestedArtwork == request && artworkOwner == owner && Source == "ru.yandex.desktop.music" && nativeTrackId == state.TrackId && Title == state.Title && Artist == state.Artist;
         try
@@ -62,6 +78,7 @@ public sealed partial class MediaService
             using var stream = new MemoryStream(bytes);
             var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.DecodePixelWidth = 240; image.StreamSource = stream; image.EndInit(); image.Freeze();
             if (!current()) return;
+            RememberNativeCover(state.ArtworkUrl, image);
             completedNativeArtwork = request; artworkFailures = 0;ArtworkError="";
             Artwork = image; ArtworkReady = true; Updated?.Invoke();
         }

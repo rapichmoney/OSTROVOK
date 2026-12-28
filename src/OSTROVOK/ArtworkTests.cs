@@ -84,6 +84,16 @@ internal static class ArtworkTests
         media.SetPreviewArtwork(fallbackImage);media.FetchArtwork=(_,_)=>delayedRetry.Task;now+=30001;media.UpdateNativePlayback(retained);
         check("retrying the same track retains its Windows fallback artwork",ReferenceEquals(media.Artwork,fallbackImage),"");
         delayedRetry.SetResult(Image(170));await Drain();
+        var preloaded = State("cached", "Preloaded");
+        media.RememberNativeCover(preloaded.ArtworkUrl, decodedFallback);
+        int fetches = 0;
+        media.FetchArtwork = (_, _) => { fetches++; return Task.FromResult(Image(220)); };
+        media.UpdateNativePlayback(preloaded);
+        check("carousel artwork is immediately ready on promotion without a second fetch",
+            media.ArtworkReady && ReferenceEquals(media.Artwork, decodedFallback) && fetches == 0, "");
+        media.UpdateNativePlayback(preloaded with { AudioPending = !preloaded.AudioPending });
+        check("audio metadata changes leave the current cover intact",
+            ReferenceEquals(media.Artwork, decodedFallback) && fetches == 0, "");
         media.UpdateNativePlayback(retry with { Title = "Changed title", ArtworkUrl = "" });
         check("reused track IDs with changed metadata clear stale artwork", media.Artwork == null && media.Title == "Changed title", "");
     }

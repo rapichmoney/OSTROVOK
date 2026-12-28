@@ -350,8 +350,8 @@ public partial class MainWindow : Window
         bool trackChanged = trackKey != displayedTrack;
         if (trackChanged && media.Available && displayedTrack.Length > 0) BeginTrackVisualHold(trackKey);
         displayedTrack = trackKey;
-        // Keep real controls unchanged while artwork loads; never layer a held bitmap over live metadata.
-        if (snapshot.Ready || !previouslyAvailable)
+        // Commit confirmed Yandex metadata while an uncached cover loads.
+        if (snapshot.Ready || !previouslyAvailable || IsYandexSelected)
         {
             bool identityChanged = TrackTitle.Text != snapshot.Title || TrackArtist.Text != snapshot.Artist || !ReferenceEquals(Artwork.Source, snapshot.Cover);
             void CommitIdentity()

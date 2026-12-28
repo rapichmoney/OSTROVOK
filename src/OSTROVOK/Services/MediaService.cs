@@ -133,7 +133,7 @@ public sealed partial class MediaService : IDisposable
         if (state.Playing) sourceStability.Accept(Source, "ru.yandex.desktop.music", true, Environment.TickCount64);
         bool sourceChanged = Source != "ru.yandex.desktop.music";
         bool changed = sourceChanged || audioSourceChanged || !Available || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist || Playing != state.Playing;
-        bool trackChanged = sourceChanged || audioSourceChanged || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist;
+        bool trackChanged = sourceChanged || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist;
         if (trackChanged) { SelectArtworkOwner("ru.yandex.desktop.music\n" + state.Title + "\n" + state.Artist, true); ArtworkReady = string.IsNullOrEmpty(state.ArtworkUrl); Album = ""; }
         if (IsVideo) DisconnectSession();
         windowVideoAvailable = false;

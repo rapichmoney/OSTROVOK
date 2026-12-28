@@ -198,14 +198,14 @@
       const raw=item?.entity?.data?.meta,meta=metadataOf(raw);
       if(!currentId||!meta||meta.id===currentId)return null;
       const cover=raw.coverUri;
-      return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','100x100'):''};
+      return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','200x200'):''};
     },
     nextTrack(active=this.activePlayback(), currentId=this.metadata(active)?.id) {
       const item=this.queueItem(active, 'next');
       const raw=item?.entity?.data?.meta,meta=metadataOf(raw);
       if(!currentId||!meta||meta.id===currentId)return null;
       const cover=raw.coverUri;
-      return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','100x100'):''};
+      return {...meta,artworkUrl:typeof cover==='string'?(cover.startsWith('https://')?'':'https://')+cover.replace('%%','200x200'):''};
     },
     warmNext() {
       const next = this.nextTrack();

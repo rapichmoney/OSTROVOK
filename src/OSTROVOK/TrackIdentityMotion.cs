@@ -4,7 +4,7 @@ public partial class MainWindow
 {
     private string identitySource = "";
     private string identityOwner="",identityNext="",identityPrevious="";
-    private bool WaitingForTrackIdentity=>media.Available&&!media.ArtworkReady&&identityOwner.Length>0&&identityOwner!=media.TrackPageUrl;
+    private bool WaitingForTrackIdentity=>!IsYandexSelected&&media.Available&&!media.ArtworkReady&&identityOwner.Length>0&&identityOwner!=media.TrackPageUrl;
     internal static int TrackSlideDirection(string next,string previous,string selected) =>
         selected.Length == 0 || next == previous ? 0 : selected == next ? -1 : selected == previous ? 1 : 0;
     internal static int ConfirmedTrackDirection(string oldNext, string oldPrevious, string selected,
@@ -54,7 +54,10 @@ public partial class MainWindow
             }
             else if(PolishedMotion.IsTrackSliding(TrackIdentity)||PolishedMotion.IsTrackSliding(TrackDetails))commit();
             else if(TrackTitle.Text==media.Title&&TrackArtist.Text==media.Artist)
-                PolishedMotion.Swap(ArtworkViewport,commit,240,0);
+            {
+                if (IsYandexSelected) commit();
+                else PolishedMotion.Swap(ArtworkViewport,commit,240,0);
+            }
             else PolishedMotion.Swap(TrackDetails,commit,300,0);
         }
         else commit();

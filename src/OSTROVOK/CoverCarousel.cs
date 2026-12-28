@@ -13,7 +13,6 @@ public partial class MainWindow
     private bool CoverRollActive=>Motion.Enabled&&Environment.TickCount64<coverRollUntil;
     private static readonly System.Net.Http.HttpClient neighborHttp=new(){Timeout=TimeSpan.FromSeconds(6)};
     private Func<Uri,Task<byte[]>> neighborFetch=address=>neighborHttp.GetByteArrayAsync(address);
-    private readonly Dictionary<string,BitmapSource> neighborImages=[];
     private readonly HashSet<string> neighborPending=[];
     private readonly Dictionary<string,long> neighborRetry=[];
     private void SetNeighborCover(Button button,Image image,string url,string title,ref string shown,bool enabled,string artist="")
@@ -26,11 +25,11 @@ public partial class MainWindow
             shown=url;image.Source=null;
             if(Uri.TryCreate(url,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&uri.Host.EndsWith(".yandex.net",StringComparison.OrdinalIgnoreCase))
             {
-                if(neighborImages.TryGetValue(url,out var cached))image.Source=cached;
+                if(media.CachedNativeCover(url) is { } cached)image.Source=cached;
             }
         }
         image.Tag=url;
-        if(enabled&&image.Source==null&&neighborImages.TryGetValue(url,out var ready))image.Source=ready;
+        if(enabled&&image.Source==null&&media.CachedNativeCover(url) is { } ready)image.Source=ready;
         if(enabled&&image.Source==null&&Uri.TryCreate(url,UriKind.Absolute,out var address)&&address.Scheme=="https"&&address.Host.EndsWith(".yandex.net",StringComparison.OrdinalIgnoreCase)
             &&!neighborPending.Contains(url)&&(!neighborRetry.TryGetValue(url,out long retry)||Environment.TickCount64>=retry))_ = LoadNeighborCoverAsync(image,address);
         button.Visibility=enabled&&!string.IsNullOrWhiteSpace(title)?Visibility.Visible:Visibility.Collapsed;
@@ -43,8 +42,8 @@ public partial class MainWindow
         {
             byte[] bytes=await neighborFetch(address);
             using var stream=new MemoryStream(bytes);
-            var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=96;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();
-            if(neighborImages.Count>=32)neighborImages.Clear();neighborImages[url]=bitmap;
+            var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=240;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();
+            media.RememberNativeCover(url, bitmap);
             if(!closing&&Equals(image.Tag,url)&&MusicCarousel)
                 image.Source=bitmap;
         }
