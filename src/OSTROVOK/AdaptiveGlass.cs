@@ -59,10 +59,15 @@ public partial class MainWindow
         ApplyShellAppearance();
         MaterialChanged?.Invoke();
     }
-    private static Color GlassTone(Color original, byte level)
+    internal static Color GlassTone(Color original, byte level, bool tinted)
     {
         // Keep a dark base even over white windows. Tint is deliberately limited.
-        byte Channel(byte c) => (byte)(level + Math.Min(12, c * .17));
+        double neutral = (original.R + original.G + original.B) / 3d;
+        byte Channel(byte c)
+        {
+            double chroma = tinted ? Math.Clamp((c - neutral) * 1.55, -12, 42) : 0;
+            return (byte)Math.Round(level + Math.Min(12, tinted ? neutral * .17 : c * .17) + chroma);
+        }
         return Color.FromArgb(175,Channel(original.R),Channel(original.G),(byte)(Channel(original.B)+2));
     }
     private void PrepareGlass(bool explicitSelection)

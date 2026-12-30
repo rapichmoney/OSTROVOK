@@ -15,9 +15,10 @@ public partial class MainWindow
     {
         if (GlassVisible)
         {
-            top=GlassTone(top,21);
-            middle=GlassTone(middle,18);
-            bottom=GlassTone(bottom,15);
+            bool tinted = paletteActive && settings.ArtworkTint && artworkColor.HasValue;
+            top=GlassTone(top,21,tinted);
+            middle=GlassTone(middle,18,tinted);
+            bottom=GlassTone(bottom,15,tinted);
         }
         Color[] targets=[top,middle,bottom];
         if(Shell.Background is not LinearGradientBrush brush||brush.IsFrozen||brush.GradientStops.Count!=3)
