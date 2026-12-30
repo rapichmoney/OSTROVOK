@@ -101,6 +101,12 @@ public sealed partial class MediaService : IDisposable
             FreezeLostPlayback();
     }
 
+    internal void ResetNativePlaybackProgress()
+    {
+        progressOwner = "";
+        nativeStalled = false;
+    }
+
     public bool UpdateNativePlayback(YandexLyricsBridge.PlaybackState state)
         => ApplyNativePlayback(state,Environment.TickCount64,true);
 
@@ -138,13 +144,13 @@ public sealed partial class MediaService : IDisposable
             if (ValidNativeArtwork(knownCover ?? "")) state = state with { ArtworkUrl = knownCover! };
         }
         lastNativeState = state;
-        if (ClipOwnerTrackId!=state.TrackId && ResolveSource(Source) != "ru.yandex.desktop.music" && (session != null && !IsVideo || IsVideo && !state.Playing)) return false;
+        if (ClipOwnerTrackId!=state.TrackId && ResolveSource(Source) != "ru.yandex.desktop.music" && (session != null && !IsVideo && (Playing || !state.Playing) || IsVideo && !state.Playing)) return false;
         if (state.Playing) sourceStability.Accept(Source, "ru.yandex.desktop.music", true, Environment.TickCount64);
         bool sourceChanged = Source != "ru.yandex.desktop.music";
         bool changed = sourceChanged || audioSourceChanged || !Available || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist || Playing != state.Playing;
         bool trackChanged = sourceChanged || nativeTrackId != state.TrackId || Title != state.Title || Artist != state.Artist;
         if (trackChanged) { SelectArtworkOwner("ru.yandex.desktop.music\n" + state.Title + "\n" + state.Artist, true); ArtworkReady = string.IsNullOrEmpty(state.ArtworkUrl); Album = ""; }
-        if (IsVideo) DisconnectSession();
+        if (IsVideo || sourceChanged && ResolveSource(Source) != "ru.yandex.desktop.music") DisconnectSession();
         windowVideoAvailable = false;
         IsVideo = false;
         nativeAvailable = session == null; nativeUpdatedAt = Environment.TickCount64; nativeTrackId = state.TrackId;

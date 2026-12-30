@@ -10,7 +10,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <!-- The release workflow reads Version to name the portable archive. -->
-    <Version>1.2.40</Version>
+    <Version>1.2.41</Version>
     <Product>OSTROVOK</Product>
     <FileVersion>$(Version).0</FileVersion>
     <AssemblyName>OSTROVOK</AssemblyName>

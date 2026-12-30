@@ -3,16 +3,18 @@ namespace OSTROVOK;
 public partial class MainWindow
 {
     private Services.YandexLyricsBridge.PlaybackState? yandexPlayback;
-    private bool pollingYandex, writingYandexVolume, ratingYandex;
+    private bool pollingYandex, writingYandexVolume, ratingYandex, yandexBridgeInterrupted;
     private double? pendingYandexVolume;
     private double lastYandexVolume = .5;
     private long yandexStateAt, yandexCommandRevision;
     private int yandexTransportInFlight;
     private bool HasYandexVolume => IsYandexSelected && yandexPlayback != null && Environment.TickCount64 - yandexStateAt < 8000;
     private bool IsYandexSelected => media.Source == "ru.yandex.desktop.music";
-    private bool CanProbeYandex => IsYandexSelected || media.IsVideo || media.Source.Length==0 ||
+    private bool CanProbeYandex => IsYandexSelected || !media.Playing || media.IsVideo || media.Source.Length==0 ||
         Services.MediaService.GeneratedSource(media.Source);
-    private bool CanSeekSelectedPlayer => media.CanSeek || IsYandexSelected && yandexPlayback != null;
+    private bool HasLiveYandexBridge => IsYandexSelected && settings.YandexLyricsEnabled &&
+        yandexPlayback != null && Environment.TickCount64 - yandexStateAt < 4000;
+    private bool CanSeekSelectedPlayer => media.CanSeek || HasLiveYandexBridge;
 
     private async Task RefreshYandexPlaybackAsync()
     {
@@ -24,7 +26,11 @@ public partial class MainWindow
             yandexLyrics.PrefetchEnabled = settings.LyricsEnabled && settings.YandexLyricsEnabled;
             var state = await yandexLyrics.PlaybackAsync();
             if (closing || !CanProbeYandex || seeking || writingYandexVolume || ratingYandex || revision != yandexCommandRevision) return;
-            if (state == null && Environment.TickCount64 - yandexStateAt < 3200) return;
+            if (state == null)
+            {
+                yandexBridgeInterrupted = true;
+                if (Environment.TickCount64 - yandexStateAt < 3200) return;
+            }
             if(state!=null && Services.MediaService.GeneratedSource(media.Source) &&
                 !Services.MediaService.MatchesYandexSession(media.Source,media.Title,media.Artist,media.Duration,media.Playing,state))
             {
@@ -36,7 +42,10 @@ public partial class MainWindow
             if (state != null)
             {
                 yandexStateAt = Environment.TickCount64;
-                if (media.UpdateNativePlayback(state)) UpdateMedia();
+                bool reconnected = yandexBridgeInterrupted;
+                yandexBridgeInterrupted = false;
+                if (reconnected) media.ResetNativePlaybackProgress();
+                if (media.UpdateNativePlayback(state) || reconnected) UpdateMedia();
             }
             // MediaService commits playback and position together, including stalled samples.
             if (state?.Volume > .001) lastYandexVolume = state.Volume;
@@ -132,7 +141,7 @@ public partial class MainWindow
     private async Task<bool> SeekSelectedPlayerAsync(double seconds)
     {
         long revision = ++yandexCommandRevision;
-        if (IsYandexSelected)
+        if (HasLiveYandexBridge)
         {
             string expected=yandexPlayback?.TrackId??"";
             if(expected.Length==0)return false;
@@ -172,9 +181,9 @@ public partial class MainWindow
     }
     private async Task<bool> CommandSelectedPlayerAsync(string command)
     {
-        if (IsYandexSelected)
+        if (IsYandexSelected && command is ("next" or "previous")) media.HoldYandexDuringSkip();
+        if (HasLiveYandexBridge)
         {
-            if (command is "next" or "previous") media.HoldYandexDuringSkip();
             long revision = ++yandexCommandRevision;
             yandexTransportInFlight++;
             try
