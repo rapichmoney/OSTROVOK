@@ -32,7 +32,8 @@ $captureTemp = Join-Path ([IO.Path]::GetTempPath()) ('OSTROVOK-capture-' + [guid
 New-Item -ItemType Directory -Path $captureTemp | Out-Null
 try {
     $captureZip = Join-Path $captureTemp 'ffmpeg.zip'
-    Invoke-WebRequest 'https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-essentials_build.zip' -OutFile $captureZip
+    & curl.exe -fLsS --retry 3 --connect-timeout 15 --max-time 120 -o $captureZip 'https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-essentials_build.zip'
+    if ($LASTEXITCODE -ne 0) { throw 'FFmpeg capture download failed' }
     Expand-Archive -LiteralPath $captureZip -DestinationPath $captureTemp
     $captureSource = Join-Path $captureTemp 'ffmpeg-7.1.1-essentials_build'
     $captureExe = Join-Path $captureSource 'bin/ffmpeg.exe'
