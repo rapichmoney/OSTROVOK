@@ -60,7 +60,9 @@ public partial class MainWindow
             string flatBody = body.Replace('\r', ' ').Replace('\n', ' ');
             if (CompactCardText.Text != flatBody) PolishedMotion.Swap(CompactCardText, () => CompactCardText.Text = flatBody, 380, 6);
             UpdateNotificationQueue();
-            CompactCardAction.Content = telegramNoticeActive ? "Открыть" : copiedNoticeFiles.Length > 0 ? "На полку" : "Буфер";
+            bool replayCard = !telegramNoticeActive && replayNotice != null && ReferenceEquals(noticeEntry, replayNotice);
+            CompactCardAction.Content = telegramNoticeActive ? "Открыть" : replayCard
+                ? (replayNoticeClip != null ? "Открыть клип" : "Откаты") : copiedNoticeFiles.Length > 0 ? "На полку" : "Буфер";
             if (signature != compactNoticeSignature)
             {
                 compactNoticeSignature = signature;
@@ -75,7 +77,7 @@ public partial class MainWindow
                 StopTelegramPlaneFlight();
                 CompactCardIcon.Fill = Brushes.Transparent;
                 CompactCardIcon.Stroke = (Brush)FindResource(telegramNoticeActive ? "Ink" : "Accent");
-                CompactCardIcon.Data = Geometry.Parse(telegramNoticeActive ? CurrentSocialIcon : busy ? "M 12,2 A 10,10 0 1 1 2,12" : noticeEntry?.Translation.Length > 0 ? "M 2,5 L 15,5 M 8,2 L 8,5 M 5,5 C 5,11 9,15 14,17 M 12,5 C 12,11 8,15 2,17 M 14,22 L 19,10 L 24,22 M 16,18 L 22,18" : "M 7,7 L 21,7 L 21,23 L 7,23 Z M 4,17 L 2,17 L 2,2 L 16,2 L 16,4");
+                CompactCardIcon.Data = Geometry.Parse(telegramNoticeActive ? CurrentSocialIcon : replayNotice != null && ReferenceEquals(noticeEntry, replayNotice) ? ReplayIcon : busy ? "M 12,2 A 10,10 0 1 1 2,12" : noticeEntry?.Translation.Length > 0 ? "M 2,5 L 15,5 M 8,2 L 8,5 M 5,5 C 5,11 9,15 14,17 M 12,5 C 12,11 8,15 2,17 M 14,22 L 19,10 L 24,22 M 16,18 L 22,18" : "M 7,7 L 21,7 L 21,23 L 7,23 Z M 4,17 L 2,17 L 2,2 L 16,2 L 16,4");
                 StartNoticeLifetime(telegramNoticeActive ? telegramNoticeTimer.Interval : clipboardNoticeTimer.Interval);
                 CompactCardGhostIcon.BeginAnimation(OpacityProperty, null); CompactCardGhostIcon.Opacity = 0;
                 if (!telegramNoticeActive && !busy && noticeEntry?.Translation.Length == 0 && Motion.Enabled)

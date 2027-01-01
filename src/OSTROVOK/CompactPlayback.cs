@@ -10,7 +10,7 @@ public partial class MainWindow
     private void UpdateAudioVisualization()
     {
         long now=Environment.TickCount64;double dt=Math.Clamp((now-audioVisualAt)/1000d,0,.05);audioVisualAt=now;
-        bool active=Motion.Enabled&&PlaybackSurfaceVisible&&!draggingWindow&&!expanded&&Header.IsVisible&&compactPlaybackPlaying&&!IsolatedMode;
+        bool active=Motion.Enabled&&PlaybackSurfaceVisible&&!draggingWindow&&!expanded&&Header.IsVisible&&compactPlaybackPlaying&&LivePlaybackEnabled;
         surfaceAudio.SetActive(active);
         if(active&&surfaceAudio.Ready)UpdateMeasuredEqualizer(surfaceAudio,dt);
     }

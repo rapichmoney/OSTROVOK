@@ -35,10 +35,11 @@ public partial class MainWindow
         Refresh();
         panel.Children.Add(hint);
     }
-    private bool GlassVisible => settings.AdaptiveGlass && (demonstration ? previewGlass : expanded ? backdrop.Active : !IsolatedMode && backdrop.CompactAvailable()) && !clipFullscreen;
+    private bool CanUseDesktopGlass => !IsolatedMode || App.ReplayPreview;
+    private bool GlassVisible => settings.AdaptiveGlass && (demonstration ? previewGlass : expanded ? backdrop.Active : CanUseDesktopGlass && backdrop.CompactAvailable()) && !clipFullscreen;
     private void SyncGlass()
     {
-        if (IsolatedMode || closing || handle == IntPtr.Zero || (!backdrop.Active && !settings.AdaptiveGlass)) return;
+        if (!CanUseDesktopGlass || closing || handle == IntPtr.Zero || (!backdrop.Active && !settings.AdaptiveGlass)) return;
         var dpi = VisualTreeHelper.GetDpi(this);
         double scale = Shell.LayoutTransform.Value.M11;
         backdrop.Update(handle,expanded && settings.AdaptiveGlass && !clipFullscreen && !hiddenByFullscreen && !nativeMove,
@@ -53,7 +54,7 @@ public partial class MainWindow
     }
     private void RefreshGlassSupport()
     {
-        if (closing || IsolatedMode) return;
+        if (closing || !CanUseDesktopGlass) return;
         backdrop.Update(handle,false,0,0,0,false);
         backdrop.Retry();
         ApplyShellAppearance();

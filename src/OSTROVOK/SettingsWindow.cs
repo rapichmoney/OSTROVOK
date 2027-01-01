@@ -32,7 +32,7 @@ internal sealed partial class SettingsWindow : Window
     [
         (0, "Остров"), (1, "Внешний вид"), (5, "Музыка и текст"), (6, "Вкладки"),
         (7, "Уведомления"), (3, "Буфер и перевод"), (9, "Файлы и загрузки"), (2, "Погода"),
-        (10, "Steam и браузер"), (8, "Discord"), (4, "Приложение"), (11, "Обновления")
+        (10, "Steam и браузер"), (8, "Discord"), (4, "Приложение"), (11, "Обновления"), (12, "Экспериментальное")
     ];
     private static readonly (string Title, int[] Pages)[] SettingsCategories =
     [
@@ -40,7 +40,8 @@ internal sealed partial class SettingsWindow : Window
         ("Музыка", [5, 10, 8]),
         ("Уведомления", [7]),
         ("Файлы и буфер", [9, 3]),
-        ("Приложение", [4, 11])
+        ("Приложение", [4, 11]),
+        ("Экспериментальное", [12])
     ];
     private int selectedPageId;
     private bool selectingCategory;
@@ -178,6 +179,10 @@ internal sealed partial class SettingsWindow : Window
         content.Children.Add(new TextBlock { Text = title, FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 24) });
         switch (pageId)
         {
+            case 12:
+                Section(content, "Мгновенный повтор");
+                if (!indexing) island.AttachReplaySettings(content);
+                break;
             case 0:
                 Section(content, "Открытие и закрепление");
                 Choice(content, "Как открывать остров", settings.ExpandOnClick ? "Кликом" : "Наведением", ["Наведением", "Кликом"], x => settings.ExpandOnClick = x == "Кликом");

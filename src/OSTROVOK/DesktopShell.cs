@@ -89,17 +89,19 @@ public partial class MainWindow
             if(pin.Content is System.Windows.Shapes.Path glyph){glyph.Stroke=(Brush)FindResource(settings.Pinned?"Accent":"Ink");var rotation=new RotateTransform(settings.Pinned?-18:18);glyph.RenderTransformOrigin=new Point(.5,.5);glyph.RenderTransform=rotation;Motion.Tween(rotation,RotateTransform.AngleProperty,0,380,easingOverride:spring);}
             var press=new ScaleTransform(.82,.82);pin.RenderTransformOrigin=new Point(.5,.5);pin.RenderTransform=press;Motion.Tween(press,ScaleTransform.ScaleXProperty,1,380,easingOverride:spring);Motion.Tween(press,ScaleTransform.ScaleYProperty,1,380,easingOverride:spring);
         };
-        DockPanel.SetDock(pin, Dock.Right); TopNavigation.Children.Add(pin);
         var minimize = IconButton("Свернуть остров", "M 3,12 L 21,12", false);
         minimize.Click += (_, _) => MinimizeFromButton();
-        DockPanel.SetDock(minimize, Dock.Right);
-        TopNavigation.Children.Add(minimize);
+        foreach (var control in new[] { minimize, pin })
+        {
+            DockPanel.SetDock(control, Dock.Right);
+            TopNavigation.Children.Add(control);
+        }
         var gear = IconButton("Настройки", "M 9,2 L 15,2 L 16,6 L 20,8 L 23,12 L 20,16 L 16,18 L 15,22 L 9,22 L 8,18 L 4,16 L 1,12 L 4,8 L 8,6 Z M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8", false);
         if (gear.Content is System.Windows.Shapes.Path cog)
         { cog.Data = SettingsGear(); cog.Width = cog.Height = 16; cog.StrokeThickness = 1.6; }
         System.Windows.Automation.AutomationProperties.SetAutomationId(gear, "OpenSettings");
         gear.Click += (_, _) => TogglePreferences(); DockPanel.SetDock(gear, Dock.Right); TopNavigation.Children.Add(gear);
-        DockPanel.SetDock(more, Dock.Right); TopNavigation.Children.Add(more); ApplyTabVisibility();
+        DockPanel.SetDock(more, Dock.Right); TopNavigation.Children.Add(more); if (App.ReplayPreview || !IsolatedMode) AddReplayMenu(); ApplyTabVisibility();
     }
     private static Geometry SettingsGear()
     {

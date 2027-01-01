@@ -26,3 +26,8 @@ Telegram, ВКонтакте и Discord используются для обоз
 ## Распознавание песен
 
 OSTROVOK использует ShazamIO для поиска по звуковому отпечатку. Лицензии ShazamIO и зависимостей включены в папку recognition/licenses. Shazam принадлежит Apple.
+FFmpeg 7.1.1, Gyan.dev Essentials Windows build (capture/)
+License and build configuration: capture/LICENSE and capture/README.txt
+Upstream binary: https://github.com/GyanD/codexffmpeg/releases/tag/7.1.1
+Corresponding FFmpeg source: https://github.com/FFmpeg/FFmpeg/tree/db69d06eee
+Build scripts and dependency sources: https://github.com/GyanD/codexffmpeg

@@ -6,6 +6,7 @@ public partial class App : System.Windows.Application
     private Mutex? instance;
     private EventWaitHandle? showSignal;
     private RegisteredWaitHandle? wait;
+    internal static bool ReplayPreview { get; private set; }
     internal static bool VerificationMode { get; private set; }
     internal static bool SelfTestMode { get; private set; }
     protected override async void OnStartup(StartupEventArgs e)
@@ -25,7 +26,8 @@ public partial class App : System.Windows.Application
             SelfTestMode = true;
             Shutdown(await SelfTests.RunAsync(e.Args)); return;
         }
-        VerificationMode = e.Args.Contains("--showcase-readalong") || e.Args.Contains("--showcase-weather") || e.Args.Contains("--showcase-update") || e.Args.Contains("--verify-motion") || e.Args.Contains("--verify-ui") || e.Args.Contains("--verify-welcome") || e.Args.Contains("--preview-welcome") || e.Args.Contains("--preview-ui-patterns") || e.Args.Contains("--showcase");
+        ReplayPreview = e.Args.Contains("--preview-replay");
+        VerificationMode = ReplayPreview || e.Args.Contains("--showcase-readalong") || e.Args.Contains("--showcase-weather") || e.Args.Contains("--showcase-update") || e.Args.Contains("--verify-motion") || e.Args.Contains("--verify-ui") || e.Args.Contains("--verify-welcome") || e.Args.Contains("--preview-welcome") || e.Args.Contains("--preview-ui-patterns") || e.Args.Contains("--showcase");
         if (!VerificationMode)
         {
             if(Services.ShellInstallation.RedirectTemporaryOrLegacy(e.Args)){Shutdown();return;}

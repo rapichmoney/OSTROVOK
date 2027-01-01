@@ -32,6 +32,26 @@ internal static class ApplicationAudioMixer
     {
         using var enumerator = new MMDeviceEnumerator();
         using var endpoint = GetDefaultEndpoint(enumerator);
+        return ListActiveSessions(endpoint);
+    }
+
+    internal static IReadOnlyList<ApplicationAudioSession> ListActiveSessionsAcrossOutputs()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        var sessions = new List<ApplicationAudioSession>();
+        foreach (var endpoint in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+        {
+            using (endpoint)
+            {
+                try { sessions.AddRange(ListActiveSessions(endpoint)); }
+                catch (Exception error) when (IsSessionRace(error)) { }
+            }
+        }
+        return sessions;
+    }
+
+    private static IReadOnlyList<ApplicationAudioSession> ListActiveSessions(MMDevice endpoint)
+    {
         using var manager = endpoint.AudioSessionManager;
         var groups = new Dictionary<string, MutableSessionGroup>(StringComparer.OrdinalIgnoreCase);
         var sessions = manager.Sessions;

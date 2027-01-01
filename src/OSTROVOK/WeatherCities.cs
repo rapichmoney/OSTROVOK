@@ -41,7 +41,7 @@ public partial class MainWindow
     }
     private async Task LoadSavedWeatherAsync(bool force)
     {
-        if (IsolatedMode) { RenderSavedWeatherCities(); return; }
+        if (IsolatedMode && !App.ReplayPreview) { RenderSavedWeatherCities(); return; }
         if (weatherBusy) { weatherRefreshQueued = true; weatherForceQueued |= force; return; }
         weatherBusy = true;
         try

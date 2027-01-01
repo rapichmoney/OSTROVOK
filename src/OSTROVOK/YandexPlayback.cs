@@ -16,6 +16,45 @@ public partial class MainWindow
         yandexPlayback != null && Environment.TickCount64 - yandexStateAt < 4000;
     private bool CanSeekSelectedPlayer => media.CanSeek || HasLiveYandexBridge;
 
+    private long nextYandexPortCheck;
+    private bool checkingYandexPort, yandexShortcutsChecked;
+
+    private async Task EnsureYandexPortAsync()
+    {
+        if (!LivePlaybackEnabled || closing || !settings.YandexLyricsEnabled ||
+            checkingYandexPort || Environment.TickCount64 < nextYandexPortCheck) return;
+        nextYandexPortCheck = Environment.TickCount64 + 30000;
+        checkingYandexPort = true;
+        try
+        {
+            if (!yandexShortcutsChecked)
+            {
+                await Task.Run(() => Services.YandexLaunchSetup.Install());
+                yandexShortcutsChecked = true;
+            }
+            if (closing || System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties()
+                .GetActiveTcpListeners().Any(endpoint => endpoint.Port == yandexLyrics.Port)) return;
+            foreach (string name in new[] { "Яндекс Музыка", "YandexMusic" })
+            {
+                var processes = System.Diagnostics.Process.GetProcessesByName(name);
+                try
+                {
+                    if (!processes.Any(process => process.MainWindowHandle != IntPtr.Zero)) continue;
+                    await yandexLyrics.ConnectPlayerAsync();
+                    await RefreshYandexPlaybackAsync();
+                    return;
+                }
+                finally { foreach (var process in processes) process.Dispose(); }
+            }
+        }
+        catch (Exception error) when (Services.YandexLaunchSetup.IsRecoverable(error) ||
+            error is InvalidOperationException or System.Net.NetworkInformation.NetworkInformationException)
+        {
+            App.Diagnostics?.Error(Services.DiagnosticArea.Connections, error);
+        }
+        finally { checkingYandexPort = false; }
+    }
+
     private async Task RefreshYandexPlaybackAsync()
     {
         if (closing || pollingYandex || yandexTransportInFlight > 0 || !CanProbeYandex || !settings.YandexLyricsEnabled || writingYandexVolume || seeking || ratingYandex) return;

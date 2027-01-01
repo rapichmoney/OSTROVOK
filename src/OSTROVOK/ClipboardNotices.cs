@@ -11,6 +11,7 @@ public partial class MainWindow
 {
     private readonly TranslationService translator = new();
     private readonly ClipboardTranslationGate translationGate = new();
+    private bool UseLiveClipboard => !IsolatedMode || (App.ReplayPreview && !demonstration);
     private readonly DoubleCopyHook doubleCopyHook = new();
     private bool doubleCopyPending;
     private int doubleCopyRevision;
@@ -27,7 +28,7 @@ public partial class MainWindow
     private void InitializeClipboardNotices()
     {
         clipboardNoticeTimer.Tick += DismissClipboardNotice;
-        MouseEnter += (_, _) => UpdateTranslationHover(!IsolatedMode);
+        MouseEnter += (_, _) => UpdateTranslationHover(UseLiveClipboard);
         MouseLeave += (_, _) => UpdateTranslationHover(false);
         doubleCopyHook.DoubleCopied += TranslateDoubleCopied;
     }
@@ -122,7 +123,7 @@ public partial class MainWindow
         copiedNoticeFiles = [];
         StopClipboardTranslation(); noticeEntry = entry;
         if (doubleCopyPending) { ShowClipboardNotice(entry, "Текст скопирован", entry.Text, 5); return; }
-        string? target = translationGate.SelectTarget(entry.Text, settings.AutoTranslateClipboard);
+        string? target = translationGate.SelectTarget(entry.Text, settings.AutoTranslateClipboard && !App.ReplayPreview);
         bool translate = target != null;
         entry.TranslationState = translate ? target == "en" ? "Переводим на английский…" : "Переводим на русский…" : entry.Text.Length > 4000 && settings.AutoTranslateClipboard ? "Перевод доступен для текста до 4 000 символов" : "";
         ShowClipboardNotice(entry, "Текст скопирован", entry.Text, 5);
@@ -169,7 +170,7 @@ public partial class MainWindow
             if (!ReferenceEquals(noticeEntry, entry) || closing) return;
             try
             {
-                string current = IsolatedMode ? verificationClipboardText ?? "" : System.Windows.Clipboard.GetText();
+                string current = UseLiveClipboard ? System.Windows.Clipboard.GetText() : verificationClipboardText ?? "";
                 if (current != entry.Text)
                 {
                     ShowClipboardNotice(entry, "Перевод на " + language + " готов", "Буфер уже изменён. Перевод доступен в истории.", 5); return;
@@ -177,12 +178,12 @@ public partial class MainWindow
                 string previous = lastClipboard; lastClipboard = entry.Translation;
                 try
                 {
-                    if (IsolatedMode) verificationClipboardText = entry.Translation;
+                    if (!UseLiveClipboard) verificationClipboardText = entry.Translation;
                     else System.Windows.Clipboard.SetText(entry.Translation);
                 }
                 catch { lastClipboard = previous; throw; }
                 translationGate.Reset();
-                bool pasted = pasteTarget != null && settings.AutoPasteDoubleCopy && !IsolatedMode && await pasteTarget.TryPasteAsync(entry.Translation, token);
+                bool pasted = pasteTarget != null && settings.AutoPasteDoubleCopy && UseLiveClipboard && await pasteTarget.TryPasteAsync(entry.Translation, token);
                 if (pasteTarget != null && settings.AutoPasteDoubleCopy) lastAutoPasteSucceeded = pasted;
                 ShowClipboardNotice(entry, "На " + language + (pasted ? " · вставлено" : " · скопировано"), entry.Translation, 5); return;
             }
@@ -201,7 +202,7 @@ public partial class MainWindow
 
     private void ShowClipboardNotice(ClipboardEntry entry, string title, string text, int seconds, bool busy = false)
     {
-        if (!settings.ClipboardNotifications) return;
+        if (!settings.ClipboardNotifications && !ReferenceEquals(entry, replayNotice)) return;
         noticeEntry = entry; clipboardNoticeActive = true;
         noticeLifetimeGeneration++;
         if (entry.Translation.Length > 0 && Navigation.SelectedIndex == 2 && clipboardReturnTab == null) clipboardReturnTab = lastNonClipboardTab;
@@ -212,7 +213,7 @@ public partial class MainWindow
         StartClipboardCountdown(seconds);
         AnimateClipboardNotice(busy, entry.Translation.Length > 0);
         UpdateClipboardNoticeVisibility();
-        UpdateTranslationHover(IsMouseOver && !IsolatedMode);
+        UpdateTranslationHover(IsMouseOver && UseLiveClipboard);
     }
 
     private void AnimateClipboardNotice(bool busy, bool translated)
@@ -221,7 +222,7 @@ public partial class MainWindow
         string path = busy ? "M 12,2 A 10,10 0 1 1 2,12" : translated ? "M 2,5 L 15,5 M 8,2 L 8,5 M 5,5 C 5,11 9,15 14,17 M 12,5 C 12,11 8,15 2,17 M 14,22 L 19,10 L 24,22 M 16,18 L 22,18" : "M 7,7 L 21,7 L 21,23 L 7,23 Z M 4,17 L 2,17 L 2,2 L 16,2 L 16,4";
         foreach (var icon in new[] { CompactNoticeIcon, ClipboardNoticeIcon })
         {
-            icon.Data = Geometry.Parse(path);
+            icon.Data = Geometry.Parse(replayNotice != null && ReferenceEquals(noticeEntry, replayNotice) ? ReplayIcon : path);
             if (busy)
             {
                 var rotation = new RotateTransform(); icon.RenderTransform = rotation;
@@ -262,12 +263,22 @@ public partial class MainWindow
 
     private void OpenClipboardNotice(object sender, MouseButtonEventArgs e)
     {
+        if (clipboardNoticeActive && replayNotice != null && ReferenceEquals(noticeEntry, replayNotice))
+        {
+            string? clip = replayNoticeClip;
+            DismissClipboardNotice(this, EventArgs.Empty);
+            if (clip != null && File.Exists(clip) && screenReplay != null)
+                new ReplayClipWindow(this, screenReplay, clip).Show();
+            else ShowReplayMenu();
+            e.Handled = true;
+            return;
+        }
         if (clipboardNoticeActive && copiedNoticeFiles.Length > 0) { SetExpanded(true); Navigation.SelectedIndex = 1; e.Handled = true; return; }
         clipboardReturnTab ??= Navigation.SelectedIndex == 2 ? lastNonClipboardTab : Navigation.SelectedIndex;
         navigatingForClipboard = true;
         try { SetExpanded(true); Navigation.SelectedIndex = 2; }
         finally { navigatingForClipboard = false; }
-        if (noticeEntry?.Translation.Length > 0) { StartClipboardCountdown(5); UpdateTranslationHover(IsMouseOver && !IsolatedMode); }
+        if (noticeEntry?.Translation.Length > 0) { StartClipboardCountdown(5); UpdateTranslationHover(IsMouseOver && UseLiveClipboard); }
         e.Handled = true;
     }
 

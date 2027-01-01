@@ -42,7 +42,7 @@ public partial class MainWindow
             ApplyPendingWordTimings();
             UpdateLyricPosition(media.Position);
         };
-        if (!IsolatedMode)
+        if (LivePlaybackEnabled)
         {
             IsVisibleChanged += (_, _) => RefreshPlaybackWork();
             Header.IsVisibleChanged += (_, _) => RefreshPlaybackWork();
@@ -60,7 +60,7 @@ public partial class MainWindow
     }
     private void RefreshTrackLyrics(bool force = false)
     {
-        if (IsolatedMode && !force) return;
+        if (!LivePlaybackEnabled && !force) return;
         if (media.IsVideo)
         {
             requestedLyricsKey = ""; ++lyricsRevision; lyricCancellation?.Cancel();
@@ -172,7 +172,7 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(RefreshLoadingShapes));
         if (!manualLyricsScroll) LyricsScroll.ScrollToHome();
         if (!loading) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryCommitTrackVisual));
-        if (!IsolatedMode && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available && !applyingRemoteTiming) AnimateExpansion(true);
+        if (LivePlaybackEnabled && IsLoaded && expanded && Navigation.SelectedIndex == 0 && media.Available && !applyingRemoteTiming) AnimateExpansion(true);
         if(!loading)RequestRemoteWordTimings();
         UpdateWordTimingIndicator();
         RefreshVideoPresentation();
@@ -226,7 +226,7 @@ public partial class MainWindow
 
     private void RefreshPlaybackWork()
     {
-        if(IsolatedMode || closing)return;
+        if(!LivePlaybackEnabled || closing)return;
         bool compact=!expanded && Header.IsVisible && compactMusicActive && !settings.MiniMode;
         bool lyrics=lyricsResult?.Synced==true && (compact && settings.LyricsOnCompact || expanded && LyricsScroll.IsVisible);
         var work=PlaybackWork(PlaybackSurfaceVisible && !clipMode,media.Playing,compact,

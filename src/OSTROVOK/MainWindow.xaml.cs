@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private readonly bool demonstration;
     private readonly WindowBrand processBrand;
     private bool IsolatedMode => App.VerificationMode || demonstration;
+    private bool LivePlaybackEnabled => !IsolatedMode || (App.ReplayPreview && !demonstration);
     private string lastClipboard = "", previousBattery = "", previousNetwork = "";
     private int tickCount;
     private Point dragStart;
@@ -51,9 +52,23 @@ public partial class MainWindow : Window
     public MainWindow() : this(false) { }
     internal MainWindow(bool demonstration)
     {
-        this.demonstration = demonstration; suppressHover = IsolatedMode;
+        this.demonstration = demonstration; suppressHover = IsolatedMode && !App.ReplayPreview;
         if (IsolatedMode) verificationRoot = Path.Combine(Path.GetTempPath(), "DesktopIsland-ui-" + Guid.NewGuid().ToString("N"));
         store = new LocalStore(verificationRoot);
+        if (App.ReplayPreview && !demonstration)
+        {
+            string installedSettings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "DesktopIsland", "settings.json");
+            try
+            {
+                if (File.Exists(installedSettings))
+                    File.Copy(installedSettings, Path.Combine(store.Root, "settings.json"), overwrite: true);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                App.Diagnostics?.Error(DiagnosticArea.Storage, error);
+            }
+        }
         InitializeComponent();
         Shell.MouseEnter += (_, _) => UpdateCompactTransport();
         Shell.MouseLeave += (_, _) => UpdateCompactTransport();
@@ -121,6 +136,8 @@ public partial class MainWindow : Window
         handle = new WindowInteropHelper(this).Handle;
         WindowInterop.HideFromAltTab(handle);
         source = HwndSource.FromHwnd(handle); source?.AddHook(WindowMessage);
+        RegisterReplayHotkeys();
+        if (App.ReplayPreview) UpdateClipboardListener();
         if (IsolatedMode) return;
         StartFullscreenOverlay();
         PrepareGlass(false);
@@ -148,7 +165,13 @@ public partial class MainWindow : Window
     {
         if (demonstration) { timer.Stop(); lyricTimer.Stop(); leaveTimer.Stop(); return; }
         InitializeIdleGlow();
-        if (settings.Left is double left && settings.Top is double top && double.IsFinite(left) && double.IsFinite(top))
+        if (App.ReplayPreview)
+        {
+            var primary = SystemParameters.WorkArea;
+            Left = primary.Left + (primary.Width - CompactWidth) / 2;
+            Top = primary.Top;
+        }
+        else if (settings.Left is double left && settings.Top is double top && double.IsFinite(left) && double.IsFinite(top))
         {
             Left = left; Top = top;
             // Windows selects the nearest monitor, so disconnected displays are handled too.
@@ -164,6 +187,17 @@ public partial class MainWindow : Window
         InitializeDeviceNotices();
         ConfigureActivityServer();
         ConfigureLocalSend();
+        if (replayEnabled) _ = StartReplayOnLaunchAsync();
+        if (App.ReplayPreview)
+        {
+            _ = LoadWeatherAsync();
+            Title = "OSTROVOK · откаты";
+            ShowInTaskbar = true;
+            await media.InitializeAsync();
+            if (!closing) UpdateMedia();
+
+            return;
+        }
         if(IsolatedMode&&Environment.GetCommandLineArgs().Contains("--preview-ui-patterns")){timer.Stop();lyricTimer.Stop();leaveTimer.Stop();Opacity=0;IsHitTestVisible=false;LoadWelcomeReviewPreferences();_ = RunCoreMotionPreviewAsync();return;}
         if (IsolatedMode && Environment.GetCommandLineArgs().Contains("--preview-welcome"))
         {
@@ -222,6 +256,21 @@ public partial class MainWindow : Window
     private void Tick(object? sender, EventArgs e)
     {
         if(closing)return;
+        if (LivePlaybackEnabled) _ = EnsureYandexPortAsync();
+        if (App.ReplayPreview)
+        {
+            if (!draggingWindow)
+            {
+                UpdateClock();
+                media.CheckPlaybackHealth(Environment.TickCount64);
+                if (!renderingPlayback && !clipMode) ApplyPendingWordTimings();
+                if (!lyricTimer.IsEnabled) UpdateTrackIntroduction();
+                _ = RefreshYandexPlaybackAsync();
+                if (++tickCount % 2 == 0) _ = media.RefreshAsync();
+                if (tickCount % 60 == 0) _ = LoadWeatherAsync();
+            }
+            return;
+        }
         if(!IsolatedMode)
         {
             media.CheckPlaybackHealth(Environment.TickCount64);
@@ -587,9 +636,10 @@ public partial class MainWindow : Window
         if(message==0x0201)RememberIslandPress(hwnd,lParam);
         if (message == 0x0219 && wParam.ToInt64() is 7 or 0x8000 or 0x8004) UsbDevicesChanged();
         if (message is 0x007E or 0x02E0) Dispatcher.BeginInvoke(new Action(() => { if (closing || draggingWindow) return; StopShellMotion(true); ApplyShellAppearance(); AnimateExpansion(expanded); ClampToMonitor(); }));
-        if (message == WindowInterop.ClipboardMessage && settings.ClipboardEnabled && !IsolatedMode) _ = ReadClipboardAsync();
+        if (message == WindowInterop.ClipboardMessage && settings.ClipboardEnabled && (!IsolatedMode || App.ReplayPreview)) _ = ReadClipboardAsync();
         if (message == WindowInterop.HotkeyMessage && wParam.ToInt32() == WindowInterop.HotkeyId) { if (IsVisible && !hiding) HideAnimated(); else Reveal(); handled = true; }
-        else if (message == WindowInterop.HotkeyMessage) handled = DispatchPlaybackHotkey(wParam.ToInt32());
+        else if (message == WindowInterop.HotkeyMessage)
+            handled = DispatchReplayHotkey(wParam.ToInt32()) || DispatchPlaybackHotkey(wParam.ToInt32());
         return IntPtr.Zero;
     }
     private async Task ReadClipboardAsync()
@@ -619,7 +669,7 @@ public partial class MainWindow : Window
     }
     private void UpdateClipboardListener()
     {
-        if (handle == IntPtr.Zero || IsolatedMode) return;
+        if (handle == IntPtr.Zero || IsolatedMode && !App.ReplayPreview) return;
         if (settings.ClipboardEnabled && !clipboardRegistered)
         {
             clipboardRegistered = WindowInterop.AddClipboardFormatListener(handle);
@@ -752,6 +802,9 @@ public partial class MainWindow : Window
         if (clipboardRegistered) WindowInterop.RemoveClipboardFormatListener(handle);
         if (hotkeyRegistered) WindowInterop.UnregisterHotKey(handle, WindowInterop.HotkeyId);
         UnregisterPlaybackHotkeys();
+        foreach (int id in replayKeys) WindowInterop.UnregisterHotKey(handle, id);
+        replayPoll.Stop();
+        screenReplay?.Dispose();
         source?.RemoveHook(WindowMessage); clipboard.Clear();
         if (tray != null) { tray.Visible = false; tray.ContextMenuStrip?.Dispose(); tray.Icon?.Dispose(); tray.Dispose(); }
     }
