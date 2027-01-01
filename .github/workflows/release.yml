@@ -111,7 +111,7 @@ jobs:
           $env:OSTROVOK_DEVICE_FIXTURE = Join-Path $env:RUNNER_TEMP 'device-auth-fixture.json'
           python -m unittest test_metadata_api.MetadataApi.test_csharp_signatures_match_the_server_protocol
           if ($LASTEXITCODE -ne 0) { throw 'App/server signature verification failed' }
-      - name: Check interface and clip presentation
+      - name: Check interface, settings and clip presentation
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'ui-verification'

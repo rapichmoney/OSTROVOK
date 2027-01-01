@@ -297,7 +297,10 @@ public partial class MainWindow
                 var categories = VisualDescendants<System.Windows.Controls.ListBox>(searchRoot)
                     .FirstOrDefault(list => list.Items.OfType<System.Windows.Controls.ListBoxItem>().Any(item =>
                         System.Windows.Automation.AutomationProperties.GetName(item) == "Файлы и буфер"));
-                Check("settings sidebar contains five categories", categories?.Items.Count == 5);
+                Check("settings sidebar includes a separate experimental category",
+                    categories?.Items.Count == 6 &&
+                    categories.Items.OfType<System.Windows.Controls.ListBoxItem>().Any(item =>
+                        System.Windows.Automation.AutomationProperties.GetName(item) == "Экспериментальное"));
                 var appearance = VisualDescendants<System.Windows.Controls.Button>(searchRoot)
                     .FirstOrDefault(button => System.Windows.Automation.AutomationProperties.GetName(button) == "Внешний вид");
                 appearance?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
