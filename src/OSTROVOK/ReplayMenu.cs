@@ -20,7 +20,31 @@ public partial class MainWindow
     private string replayToggleGesture = "", replaySaveGesture = "";
     private const string ReplayIcon = "M 12,2 A 10,10 0 1 1 12,22 A 10,10 0 1 1 12,2 M 12,8 A 4,4 0 1 1 12,16 A 4,4 0 1 1 12,8";
     private Func<Task>? toggleReplay;
-    private bool replayManuallyControlled;
+    private bool replayManuallyControlled, replayStartWithIsland;
+    private bool pendingReplayStartupOffer, replayStartupOfferVisible;
+    private Func<bool, bool>? applyReplayStartupChoice;
+
+    private void TryReplayStartupOffer()
+    {
+        if (!pendingReplayStartupOffer || screenReplay == null || !PlaybackSurfaceVisible || HasCompactNotification ||
+            shellMoving || draggingWindow || clipFullscreen || welcome?.IsVisible == true || preferences?.IsVisible == true) return;
+        pendingReplayStartupOffer = false;
+        replayStartupOfferVisible = true;
+        UpdateCompactNotification(true);
+    }
+
+    private void EnableReplayStartup(object sender, RoutedEventArgs e) => ChooseReplayStartup(true);
+    private void DisableReplayStartup(object sender, RoutedEventArgs e) => ChooseReplayStartup(false);
+
+    private void ChooseReplayStartup(bool start)
+    {
+        if (!replayStartupOfferVisible || applyReplayStartupChoice?.Invoke(start) != true) return;
+        replayStartupOfferVisible = false;
+        settings.ReplayStartupOfferPending = false;
+        SaveSettings();
+        UpdateCompactNotification(true);
+        if (start) _ = StartReplayOnLaunchAsync();
+    }
     private ClipboardEntry? replayNotice;
     private string? replayNoticeClip;
     private bool replaySaving;
@@ -30,7 +54,7 @@ public partial class MainWindow
     private async Task StartReplayOnLaunchAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(10));
-        if (closing || replayManuallyControlled || screenReplay?.Running == true) return;
+        if (closing || !replayStartWithIsland || replayManuallyControlled || screenReplay?.Running == true) return;
         await ToggleReplayAsync(automatic: true);
     }
 
@@ -48,7 +72,7 @@ public partial class MainWindow
     private DateTime replayFeedbackUntil;
     private Action? refreshReplayGallery, refreshReplayControls;
     private sealed record ReplayPreferences(string Monitor = "", int Fps = 30, int Seconds = 60,
-        int Bitrate = 12, string? Microphone = null, bool? Enabled = null, bool? MicrophoneEnabled = null, bool SeparateDiscord = false, bool? CaptureApplications = null,
+        int Bitrate = 12, string? Microphone = null, bool? Enabled = null, bool? MicrophoneEnabled = null, bool SeparateDiscord = false, bool? CaptureApplications = null, bool? StartWithIsland = null,
         string? ToggleHotkey = null, string? SaveHotkey = null, string? MenuHotkey = null);
     private static LocalStore ReplayStore() => new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OSTROVOK-Replay"));
@@ -65,6 +89,8 @@ public partial class MainWindow
         var store = ReplayStore();
         var preferences = store.Load("settings.json", () => new ReplayPreferences());
         replayEnabled = preferences.Enabled ?? App.ReplayPreview;
+        replayStartWithIsland = preferences.StartWithIsland ?? App.ReplayPreview;
+        if (preferences.StartWithIsland.HasValue) pendingReplayStartupOffer = false;
         var button = replayMenuButton = IconButton("Откаты", ReplayIcon, false);
         DockPanel.SetDock(button, Dock.Right);
         TopNavigation.Children.Add(button);
@@ -96,7 +122,10 @@ public partial class MainWindow
         var enabled = new CheckBox { Content = "Включить откаты", IsChecked = replayEnabled,
             Style = (Style)Application.Current.FindResource("SettingsSwitch") };
         panel.Children.Add(enabled);
+        var startup = new CheckBox { Content = "Запускать запись вместе с OSTROVOK", IsChecked = replayStartWithIsland,
+            Style = (Style)Application.Current.FindResource("SettingsSwitch") };
         var actions = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        panel.Children.Add(startup);
         panel.Children.Add(actions);
         var settingsPanel = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
         var controls = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 8, 0, 0) };
@@ -382,6 +411,27 @@ public partial class MainWindow
             }
         }
         refreshReplayControls = Paint;
+        applyReplayStartupChoice = start =>
+        {
+            var next = preferences with { StartWithIsland = start, Enabled = start ? true : preferences.Enabled };
+            if (!store.Save("settings.json", next)) return false;
+            preferences = next;
+            replayStartWithIsland = start;
+            startup.IsChecked = start;
+            pendingReplayStartupOffer = false;
+            if (start)
+            {
+                replayEnabled = true;
+                enabled.IsChecked = true;
+                if (handle != IntPtr.Zero) RegisterReplayHotkeys();
+            }
+            Paint();
+            return true;
+        };
+        startup.Click += (_, _) =>
+        {
+            if (!applyReplayStartupChoice(startup.IsChecked == true)) startup.IsChecked = replayStartWithIsland;
+        };
         if (screenReplay == null) replayStatus.Text = "Модуль записи недоступен";
         enabled.Click += async (_, _) =>
         {

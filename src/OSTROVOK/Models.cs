@@ -22,6 +22,7 @@ public sealed class AppSettings
     public double? Top { get; set; }
     public bool Pinned { get; set; }
     public bool ClipboardEnabled { get; set; }
+    public bool? ReplayStartupOfferPending { get; set; }
     public bool TelegramNotificationsEnabled { get; set; }
     public string[] NotificationSources { get; set; } = ["telegram", "vk", "discord"];
     public string[] AdditionalNotificationApps { get; set; } = [];

@@ -87,6 +87,11 @@ public partial class MainWindow : Window
         if (!IsolatedMode && settings.OpeningGestureVersion < 1) { settings.ExpandOnClick = true; settings.OpeningGestureVersion = 1; }
         if (!IsolatedMode && settings.SurfaceStyleVersion < 1) { settings.IdleGlow = false; settings.SurfaceStyleVersion = 1; }
         InitializeWelcomeState(hadSettings);
+        if (!IsolatedMode)
+        {
+            settings.ReplayStartupOfferPending ??= hadSettings;
+            pendingReplayStartupOffer = settings.ReplayStartupOfferPending == true;
+        }
         pendingMaterialOffer = !IsolatedMode && InitializeMaterial(settings,hadSettings);
         offerTimeout.Tick += (_,_) => CloseMaterialOffer();
         SizeChanged += GlassSizeChanged;
@@ -187,7 +192,7 @@ public partial class MainWindow : Window
         InitializeDeviceNotices();
         ConfigureActivityServer();
         ConfigureLocalSend();
-        if (replayEnabled) _ = StartReplayOnLaunchAsync();
+        if (replayEnabled && replayStartWithIsland) _ = StartReplayOnLaunchAsync();
         if (App.ReplayPreview)
         {
             _ = LoadWeatherAsync();
@@ -288,6 +293,7 @@ public partial class MainWindow : Window
             RefreshIdleContent();
             if (!IsolatedMode)
                 ObservePlayerConnection(media.Available && !media.IsVideo && !string.IsNullOrWhiteSpace(media.Title) ? media.Source : "", Environment.TickCount64);
+            TryReplayStartupOffer();
             if (pendingMaterialOffer && !IsolatedMode && !fullscreenTargetActive) TryMaterialOffer();
             UpdateDiscordPresence();
             if (!IsolatedMode) _ = RefreshYandexPlaybackAsync();
