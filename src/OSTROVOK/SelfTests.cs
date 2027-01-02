@@ -258,8 +258,8 @@ internal static class SelfTests
             Check("Discord music presence contains artist and playback timestamps", playingPresence.Details == "Synthetic title" && playingPresence.State == "Synthetic artist" && playingPresence.Timestamps != null);
             var pausedPresence = DiscordPresenceService.CreatePresence(true, true, false, "Synthetic title", "Synthetic artist", 10, 100, DateTime.UtcNow);
             Check("Discord pause keeps the track position without a running timer", pausedPresence.State == "На паузе · 0:10 / 1:40 · Synthetic artist" && pausedPresence.Timestamps == null);
-            var pausedVideo = DiscordPresenceService.CreatePresence(true, true, false, "Synthetic video", "YouTube", 1034, 1320, DateTime.UtcNow, video: true, applicationActivity: true);
-            Check("Discord video pause shows the actual position in application mode", pausedVideo.State == "На паузе · 17:14 / 22:00 · YouTube" && pausedVideo.Timestamps == null);
+            var pausedVideoPresence = DiscordPresenceService.CreatePresence(true, true, false, "Synthetic video", "YouTube", 1034, 1320, DateTime.UtcNow, video: true, applicationActivity: true);
+            Check("Discord video pause shows the actual position in application mode", pausedVideoPresence.State == "На паузе · 17:14 / 22:00 · YouTube" && pausedVideoPresence.Timestamps == null);
             var coverPresence = DiscordPresenceService.CreatePresence(true, true, true, "Track", "Artist", 10, 100, DateTime.UtcNow, "https://avatars.yandex.net/get-music-content/album/400x400", "https://music.yandex.ru/track/123");
             Check("Discord cover and song link use current public music metadata", coverPresence.Assets.LargeImageKey.StartsWith("https://avatars.yandex.net/") && coverPresence.Assets.SmallImageKey == DiscordPresenceService.ApplicationAsset && coverPresence.Buttons.First().Url == "https://music.yandex.ru/track/123");
             var customApplication=DiscordPresenceService.CreatePresence(true,true,true,"Track","Artist",1,90,DateTime.UtcNow,applicationImage:DiscordPresenceService.ApplicationImage);
