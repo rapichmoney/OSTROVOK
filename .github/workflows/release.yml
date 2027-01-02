@@ -5,7 +5,7 @@ on:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['src/OSTROVOK/OSTROVOK.csproj', '.github/workflows/release.yml', 'build.ps1']
+    paths: ['src/OSTROVOK/OSTROVOK.csproj', '.github/workflows/release.yml', 'build.ps1', 'src/OSTROVOK/SelfTests.cs']
 
 concurrency:
   group: public-release
