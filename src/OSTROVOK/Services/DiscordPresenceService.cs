@@ -31,14 +31,17 @@ public sealed class DiscordPresenceService : IDisposable
         if (available && showTrack)
         {
             presence.Details = Limit(title);
-            bool hasPosition = double.IsFinite(position) && position >= 0;
             bool hasDuration = double.IsFinite(duration) && duration > 0;
-            if (hasPosition && hasDuration) position = Math.Min(position, duration);
+            bool hasTimeline = hasDuration && double.IsFinite(position) && position >= 0;
+            if (hasTimeline) position = Math.Min(position, duration);
             string source = string.IsNullOrWhiteSpace(artist) && video ? "Видео" : artist;
-            string paused = hasPosition ? "На паузе · " + FormatPosition(position) +
-                (hasDuration ? " / " + FormatPosition(duration) : "") : "На паузе";
-            presence.State = Limit(playing ? source : string.IsNullOrWhiteSpace(source) ? paused : paused + " · " + source);
-            presence.Type = applicationActivity?ActivityType.Playing:video ? ActivityType.Watching : ActivityType.Listening;
+            string progress = hasTimeline ? $"{FormatPosition(position)} / {FormatPosition(duration)}" : "";
+            string state = playing ? (applicationActivity && hasTimeline ? progress : "") :
+                hasTimeline ? $"На паузе · {progress}" : "На паузе";
+            presence.State = Limit(string.Join(" · ", new[] { state, source }.Where(value => !string.IsNullOrWhiteSpace(value))));
+            // Discord invents an elapsed session timer for Playing without a media timeline.
+            presence.Type = applicationActivity && playing && hasTimeline
+                ? ActivityType.Playing : video ? ActivityType.Watching : ActivityType.Listening;
             bool validCover = Uri.TryCreate(artworkUrl, UriKind.Absolute, out var cover) && cover.Scheme == "https" && (cover.Host.EndsWith(".yandex.net", StringComparison.OrdinalIgnoreCase) || video && cover.Host == "i.ytimg.com" && System.Text.RegularExpressions.Regex.IsMatch(cover.AbsolutePath, "^/vi/[a-zA-Z0-9_-]{11}/hqdefault[.]jpg$")) && string.IsNullOrEmpty(cover.Query) && string.IsNullOrEmpty(cover.UserInfo);
             presence.Assets = new Assets
             {
@@ -49,7 +52,7 @@ public sealed class DiscordPresenceService : IDisposable
                 presence.Buttons = [new DiscordRPC.Button { Label = "Открыть трек", Url = trackUrl }, github];
             if (video && Uri.TryCreate(trackUrl, UriKind.Absolute, out var youtube) && youtube.Scheme == "https" && youtube.Host == "www.youtube.com" && youtube.AbsolutePath == "/watch" && System.Text.RegularExpressions.Regex.IsMatch(youtube.Query, "^[?]v=[a-zA-Z0-9_-]{11}$") && string.IsNullOrEmpty(youtube.UserInfo))
                 presence.Buttons = [new DiscordRPC.Button { Label = "Открыть видео", Url = trackUrl }, github];
-            if (playing && hasPosition && hasDuration)
+            if (playing && hasTimeline)
                 presence.Timestamps = new Timestamps { Start = now.AddSeconds(-position), End = now.AddSeconds(duration - position) };
         }
         else if (available) presence.State = playing ? "Плеер открыт" : "Музыка на паузе";
