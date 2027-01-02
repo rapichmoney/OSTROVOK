@@ -1,5 +1,6 @@
 using DiscordRPC;
 using System.Text;
+using System.Globalization;
 
 namespace OSTROVOK.Services;
 
@@ -29,9 +30,15 @@ public sealed class DiscordPresenceService : IDisposable
         presence.Buttons = [github];
         if (available && showTrack)
         {
-            presence.Details = Limit(title); presence.State = Limit((playing ? "" : "На паузе · ") + artist);
+            presence.Details = Limit(title);
+            bool hasPosition = double.IsFinite(position) && position >= 0;
+            bool hasDuration = double.IsFinite(duration) && duration > 0;
+            if (hasPosition && hasDuration) position = Math.Min(position, duration);
+            string source = string.IsNullOrWhiteSpace(artist) && video ? "Видео" : artist;
+            string paused = hasPosition ? "На паузе · " + FormatPosition(position) +
+                (hasDuration ? " / " + FormatPosition(duration) : "") : "На паузе";
+            presence.State = Limit(playing ? source : string.IsNullOrWhiteSpace(source) ? paused : paused + " · " + source);
             presence.Type = applicationActivity?ActivityType.Playing:video ? ActivityType.Watching : ActivityType.Listening;
-            if (video && string.IsNullOrWhiteSpace(artist)) presence.State = playing ? "Видео" : "Видео на паузе";
             bool validCover = Uri.TryCreate(artworkUrl, UriKind.Absolute, out var cover) && cover.Scheme == "https" && (cover.Host.EndsWith(".yandex.net", StringComparison.OrdinalIgnoreCase) || video && cover.Host == "i.ytimg.com" && System.Text.RegularExpressions.Regex.IsMatch(cover.AbsolutePath, "^/vi/[a-zA-Z0-9_-]{11}/hqdefault[.]jpg$")) && string.IsNullOrEmpty(cover.Query) && string.IsNullOrEmpty(cover.UserInfo);
             presence.Assets = new Assets
             {
@@ -42,11 +49,15 @@ public sealed class DiscordPresenceService : IDisposable
                 presence.Buttons = [new DiscordRPC.Button { Label = "Открыть трек", Url = trackUrl }, github];
             if (video && Uri.TryCreate(trackUrl, UriKind.Absolute, out var youtube) && youtube.Scheme == "https" && youtube.Host == "www.youtube.com" && youtube.AbsolutePath == "/watch" && System.Text.RegularExpressions.Regex.IsMatch(youtube.Query, "^[?]v=[a-zA-Z0-9_-]{11}$") && string.IsNullOrEmpty(youtube.UserInfo))
                 presence.Buttons = [new DiscordRPC.Button { Label = "Открыть видео", Url = trackUrl }, github];
-            if (playing && duration > 0) presence.Timestamps = new Timestamps { Start = now.AddSeconds(-Math.Clamp(position, 0, duration)), End = now.AddSeconds(Math.Max(0, duration - position)) };
+            if (playing && hasPosition && hasDuration)
+                presence.Timestamps = new Timestamps { Start = now.AddSeconds(-position), End = now.AddSeconds(duration - position) };
         }
         else if (available) presence.State = playing ? "Плеер открыт" : "Музыка на паузе";
         return presence;
     }
+    private static string FormatPosition(double seconds) =>
+        TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+
     public void Update(bool enabled, string id, bool showTrack, MediaService media,bool applicationActivity=true)
     {
         id = string.IsNullOrWhiteSpace(id) ? DefaultApplicationId : id.Trim();
@@ -70,14 +81,17 @@ public sealed class DiscordPresenceService : IDisposable
                 client.OnError += (sender, _) => { if (ReferenceEquals(client, sender)) Status = "Discord отклонил обновление статуса"; };
                 Status = "Подключение к Discord…"; client.Initialize(); updatedAt = 0;
             }
-            if (showTrack && (!media.Available || !media.Playing))
+            if (showTrack && !media.Available)
             {
                 if (LastPresence != null || client.CurrentPresence != null) client.ClearPresence();
                 LastPresence = null; updatedAt = 0;
-                Status = media.Available ? "Подключено к Discord · воспроизведение на паузе" : "Подключено к Discord · нет воспроизведения";
+                Status = "Подключено к Discord · нет воспроизведения";
                 return;
             }
-            if (Environment.TickCount64 - updatedAt < 5000) return;
+            string? lastPlayback = LastPresence?.Assets?.SmallImageText;
+            string expectedPlayback = media.Playing ? "OSTROVOK · воспроизведение" : "OSTROVOK · на паузе";
+            if (Environment.TickCount64 - updatedAt < 5000 &&
+                (!showTrack || lastPlayback == expectedPlayback && LastPresence?.Details == Limit(media.Title))) return;
             updatedAt = Environment.TickCount64;
             var presence = CreatePresence(showTrack, media.Available, media.Playing, media.Title, media.Artist, media.Position, media.Duration, DateTime.UtcNow, media.ArtworkUrl, media.TrackPageUrl, media.IsVideo,id==DefaultApplicationId?ApplicationAsset:ApplicationImage,applicationActivity);
             client.SetPresence(presence); LastPresence = presence;
@@ -86,7 +100,7 @@ public sealed class DiscordPresenceService : IDisposable
     }
     public void Dispose()
     {
-        var previous = client; client = null; applicationId = "";
+        var previous = client; client = null; applicationId = ""; LastPresence = null;
         try { previous?.Dispose(); } catch (Exception) { }
     }
 }
